@@ -1,0 +1,500 @@
+//! Assembler-level processing: statements, macros, directives and labels.
+
+use std::collections::HashMap;
+
+use crate::error::{Error, Result};
+
+const MAX_MACRO_DEPTH: usize = 32;
+
+const UNSUPPORTED: [&str; 8] = [
+    ".rept",
+    ".endr",
+    ".irp",
+    ".irpc",
+    ".set",
+    ".equ",
+    ".altmacro",
+    ".purgem",
+];
+
+/// A single routine reduced to the statements a naked function needs.
+#[derive(Debug, PartialEq)]
+pub struct Routine {
+    pub symbol: String,
+    pub statements: Vec<String>,
+}
+
+struct Macro {
+    params: Vec<(String, Option<String>)>,
+    body: Vec<String>,
+}
+
+/// Splits preprocessed lines into trimmed, non-empty statements.
+pub fn statements(lines: &[String]) -> Vec<String> {
+    lines
+        .iter()
+        .flat_map(|line| line.split(';'))
+        .map(|statement| statement.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|statement| !statement.is_empty())
+        .collect()
+}
+
+/// Expands `.macro` definitions and `.if` blocks.
+pub fn expand_macros(statements: &[String], context: &str) -> Result<Vec<String>> {
+    let mut macros = HashMap::new();
+    let mut body = Vec::new();
+    let mut rest = statements.iter();
+    while let Some(statement) = rest.next() {
+        let Some(header) = statement.strip_prefix(".macro ") else {
+            body.push(statement.clone());
+            continue;
+        };
+        let (name, params) = header.trim().split_once(' ').unwrap_or((header.trim(), ""));
+        let params = params
+            .split([',', ' '])
+            .filter(|param| !param.is_empty())
+            .map(|param| match param.split_once('=') {
+                Some((name, default)) => (name.to_owned(), Some(default.to_owned())),
+                None => (param.to_owned(), None),
+            })
+            .collect();
+        let definition: Vec<String> = rest
+            .by_ref()
+            .take_while(|statement| statement.as_str() != ".endm")
+            .cloned()
+            .collect();
+        if definition
+            .iter()
+            .any(|statement| statement.starts_with(".macro "))
+        {
+            return Err(Error::unsupported(
+                context,
+                format!("nested macro in {name}"),
+            ));
+        }
+        macros.insert(
+            name.to_owned(),
+            Macro {
+                params,
+                body: definition,
+            },
+        );
+    }
+    let mut expanded = Vec::new();
+    expand(&body, &macros, 0, context, &mut expanded)?;
+    Ok(expanded)
+}
+
+fn expand(
+    statements: &[String],
+    macros: &HashMap<String, Macro>,
+    depth: usize,
+    context: &str,
+    expanded: &mut Vec<String>,
+) -> Result<()> {
+    if depth > MAX_MACRO_DEPTH {
+        return Err(Error::unsupported(context, "macros nest too deeply"));
+    }
+    let mut conditions: Vec<bool> = Vec::new();
+    for statement in statements {
+        let (word, operands) = statement.split_once(' ').unwrap_or((statement, ""));
+        match word {
+            ".if" => {
+                let Ok(value) = operands.trim().parse::<i64>() else {
+                    return Err(Error::unsupported(
+                        context,
+                        format!("condition {statement}"),
+                    ));
+                };
+                conditions.push(value != 0);
+            }
+            ".else" | ".endif" => {
+                let Some(condition) = conditions.pop() else {
+                    return Err(Error::unsupported(context, format!("{word} without .if")));
+                };
+                if word == ".else" {
+                    conditions.push(!condition);
+                }
+            }
+            _ if conditions.contains(&false) => {}
+            _ if UNSUPPORTED.contains(&word) => {
+                return Err(Error::unsupported(context, format!("directive {word}")));
+            }
+            _ => match macros.get(word) {
+                Some(definition) => {
+                    let body = substitute(word, definition, operands, context)?;
+                    expand(&body, macros, depth + 1, context, expanded)?;
+                }
+                None => expanded.push(statement.clone()),
+            },
+        }
+    }
+    if conditions.is_empty() {
+        Ok(())
+    } else {
+        Err(Error::unsupported(context, "an .if is not closed"))
+    }
+}
+
+fn substitute(
+    name: &str,
+    definition: &Macro,
+    operands: &str,
+    context: &str,
+) -> Result<Vec<String>> {
+    let arguments = operand_list(operands);
+    if arguments.len() > definition.params.len() {
+        return Err(Error::unsupported(
+            context,
+            format!("too many arguments for {name}"),
+        ));
+    }
+    let mut bound = HashMap::new();
+    for (index, (param, default)) in definition.params.iter().enumerate() {
+        let argument = arguments.get(index).filter(|argument| !argument.is_empty());
+        let Some(value) = argument.or(default.as_ref()) else {
+            return Err(Error::unsupported(
+                context,
+                format!("{name} lacks argument {param}"),
+            ));
+        };
+        bound.insert(param.as_str(), value.as_str());
+    }
+    definition
+        .body
+        .iter()
+        .map(|statement| {
+            let mut pieces = statement.split('\\');
+            let mut substituted = pieces.next().unwrap_or_default().to_owned();
+            for piece in pieces {
+                let split = piece
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .unwrap_or(piece.len());
+                let (param, tail) = piece.split_at(split);
+                let Some(value) = bound.get(param) else {
+                    let message = format!("unknown macro argument \\{param} in {name}");
+                    return Err(Error::unsupported(context, message));
+                };
+                substituted.push_str(value);
+                substituted.push_str(tail);
+            }
+            Ok(substituted)
+        })
+        .collect()
+}
+
+/// Splits operands at the commas outside brackets and parentheses.
+pub fn operand_list(operands: &str) -> Vec<String> {
+    let mut list = Vec::new();
+    let mut current = String::new();
+    let mut depth = 0usize;
+    for c in operands.chars() {
+        match c {
+            ',' if depth == 0 => {
+                list.push(current.trim().to_owned());
+                current.clear();
+                continue;
+            }
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        current.push(c);
+    }
+    if !current.trim().is_empty() || !list.is_empty() {
+        list.push(current.trim().to_owned());
+    }
+    list
+}
+
+fn is_label_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '$')
+}
+
+fn label(statement: &str) -> Option<(&str, &str)> {
+    let (name, rest) = statement.split_once(':')?;
+    let is_name = !name.is_empty()
+        && name.chars().all(is_label_char)
+        && !name.starts_with(|c: char| c.is_ascii_digit());
+    is_name.then_some((name, rest.trim()))
+}
+
+/// Reduces a whole source file to the body of its one exported routine.
+pub fn routine(statements: &[String], context: &str) -> Result<Routine> {
+    let mut exported = Vec::new();
+    let mut symbol = None;
+    let mut body: Vec<String> = Vec::new();
+    let mut is_note = false;
+    let mut is_finished = false;
+    for statement in statements {
+        let (word, operands) = statement.split_once(' ').unwrap_or((statement, ""));
+        if is_note {
+            is_note = word != ".popsection";
+            continue;
+        }
+        let is_trailer = operands.starts_with(".note.GNU-stack");
+        match word {
+            ".pushsection" => is_note = true,
+            ".globl" | ".global" => exported.push(operands.trim().to_owned()),
+            ".hidden" | ".type" | ".size" | ".intel_syntax" => {}
+            _ if word.starts_with(".cfi_") => {}
+            ".arch" | ".arch_extension" | ".cpu" => body.push(statement.clone()),
+            ".section" if is_trailer => is_finished = true,
+            ".text" | ".balign" | ".p2align" if symbol.is_none() => {}
+            ".section" | ".text" | ".data" | ".bss" => {
+                return Err(Error::unsupported(
+                    context,
+                    format!("section change {statement}"),
+                ));
+            }
+            _ if is_finished => {
+                return Err(Error::unsupported(
+                    context,
+                    format!("code after the end: {statement}"),
+                ));
+            }
+            _ => match label(statement) {
+                Some((name, rest)) if exported.iter().any(|export| export == name) => {
+                    if symbol.replace(name.to_owned()).is_some() || !rest.is_empty() {
+                        return Err(Error::unsupported(context, "more than one entry point"));
+                    }
+                }
+                _ if symbol.is_none() => {
+                    return Err(Error::unsupported(
+                        context,
+                        format!("before the entry: {statement}"),
+                    ));
+                }
+                Some((name, rest)) => {
+                    body.push(format!("{name}:"));
+                    if !rest.is_empty() {
+                        body.push(rest.to_owned());
+                    }
+                }
+                None => body.push(statement.clone()),
+            },
+        }
+    }
+    let Some(symbol) = symbol else {
+        return Err(Error::unsupported(context, "no exported entry point"));
+    };
+    let statements = numeric_labels(&body, context)?;
+    Ok(Routine { symbol, statements })
+}
+
+/// Label numbers that no assembler reads as a binary literal.
+fn label_numbers() -> impl Iterator<Item = usize> {
+    (2..).filter(|number| number.to_string().chars().any(|digit| digit > '1'))
+}
+
+fn numeric_labels(body: &[String], context: &str) -> Result<Vec<String>> {
+    let mut definitions = HashMap::new();
+    let mut numbers = label_numbers();
+    for (index, statement) in body.iter().enumerate() {
+        if let Some((name, _)) = label(statement) {
+            let number = numbers.next().unwrap_or_default();
+            if definitions.insert(name, (index, number)).is_some() {
+                return Err(Error::unsupported(
+                    context,
+                    format!("label {name} is defined twice"),
+                ));
+            }
+        } else if statement.ends_with(':') {
+            return Err(Error::unsupported(context, format!("label {statement}")));
+        }
+    }
+    let renamed = body
+        .iter()
+        .enumerate()
+        .map(|(index, statement)| {
+            if let Some((name, _)) = label(statement) {
+                let number = definitions.get(name).map_or(0, |(_, number)| *number);
+                return format!("{number}:");
+            }
+            let mut renamed = String::new();
+            let mut word = String::new();
+            for c in statement.chars().chain([' ']) {
+                if is_label_char(c) {
+                    word.push(c);
+                    continue;
+                }
+                match definitions.get(word.as_str()) {
+                    Some((definition, number)) => {
+                        let direction = if *definition > index { 'f' } else { 'b' };
+                        renamed.push_str(&format!("{number}{direction}"));
+                    }
+                    None => renamed.push_str(&word),
+                }
+                word.clear();
+                renamed.push(c);
+            }
+            renamed.trim_end().to_owned()
+        })
+        .collect();
+    Ok(renamed)
+}
+
+fn vector_register(operand: &str) -> Option<u32> {
+    let number = operand
+        .strip_prefix("ymm")
+        .or_else(|| operand.strip_prefix("xmm"))?;
+    number.parse().ok()
+}
+
+/// Forces the three-byte VEX prefix where LLVM would swap two sources to shorten it.
+///
+/// The proofs cover the encoding of the GNU assembler, which keeps the operand order.
+pub fn force_vex3(statement: &str) -> String {
+    let (mnemonic, operands) = statement.split_once(' ').unwrap_or((statement, ""));
+    let registers: Option<Vec<u32>> = operand_list(operands)
+        .iter()
+        .map(|operand| vector_register(operand))
+        .collect();
+    match registers.as_deref() {
+        Some([_, first, second]) if mnemonic.starts_with('v') && *first < 8 && *second >= 8 => {
+            format!("{{vex3}} {statement}")
+        }
+        _ => statement.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lines(text: &str) -> Vec<String> {
+        text.lines().map(str::to_owned).collect()
+    }
+
+    fn reduce(text: &str) -> Result<Routine> {
+        let expanded = expand_macros(&statements(&lines(text)), "test")?;
+        routine(&expanded, "test")
+    }
+
+    #[test]
+    fn statements_split_at_semicolons_and_normalize_spaces() {
+        let split = statements(&lines("  ret ;   .cfi_endproc\n\n\tmov   x0,  x1\n"));
+        assert_eq!(split, ["ret", ".cfi_endproc", "mov x0, x1"]);
+    }
+
+    #[test]
+    fn macro_arguments_and_defaults_are_substituted() {
+        let source = ".macro bfly l,h,z=ymm1\nvpmuldq ymm13,\\h,\\z\nvpaddd \\l,\\l,\\h\n.endm\nbfly ymm4,ymm8\nbfly ymm5,ymm9,ymm2\n";
+        let expanded = expand_macros(&statements(&lines(source)), "test").unwrap();
+        assert_eq!(
+            expanded,
+            [
+                "vpmuldq ymm13,ymm8,ymm1",
+                "vpaddd ymm4,ymm4,ymm8",
+                "vpmuldq ymm13,ymm9,ymm2",
+                "vpaddd ymm5,ymm5,ymm9"
+            ]
+        );
+    }
+
+    #[test]
+    fn macro_condition_selects_by_argument() {
+        let source =
+            ".macro m flip,a\n.if \\flip\nadd \\a\n.else\nsub \\a\n.endif\n.endm\nm 1,x\nm 0,y\n";
+        let expanded = expand_macros(&statements(&lines(source)), "test").unwrap();
+        assert_eq!(expanded, ["add x", "sub y"]);
+    }
+
+    #[test]
+    fn unknown_macro_argument_is_refused() {
+        let source = ".macro m a\nadd \\b\n.endm\nm 1\n";
+        assert!(expand_macros(&statements(&lines(source)), "test").is_err());
+    }
+
+    #[test]
+    fn repeat_blocks_are_refused() {
+        assert!(expand_macros(&statements(&lines(".rept 4\nnop\n.endr\n")), "test").is_err());
+    }
+
+    #[test]
+    fn routine_keeps_code_and_drops_symbol_and_unwind_directives() {
+        let source = ".globl f\n.type f, %function\n.text\n.balign 4\nf:\n.cfi_startproc\nsub sp, sp, #(64+0) ; .cfi_adjust_cfa_offset 64\nret ; .cfi_endproc\n.size f, .-f\n.section .note.GNU-stack,\"\",%progbits\n";
+        let reduced = reduce(source).unwrap();
+        assert_eq!(reduced.symbol, "f");
+        assert_eq!(reduced.statements, ["sub sp, sp, #(64+0)", "ret"]);
+    }
+
+    #[test]
+    fn routine_drops_the_property_note_of_the_header() {
+        let source =
+            ".pushsection .note.gnu.property, \"a\"\n.long 4\n.popsection\n.globl f\nf:\nret\n";
+        assert_eq!(reduce(source).unwrap().statements, ["ret"]);
+    }
+
+    #[test]
+    fn architecture_extension_before_the_entry_is_kept() {
+        let source =
+            ".globl f\n.arch armv8.4-a+sha3\nf:\neor3 v0.16b, v1.16b, v2.16b, v3.16b\nret\n";
+        let reduced = reduce(source).unwrap();
+        assert_eq!(reduced.statements.first().unwrap(), ".arch armv8.4-a+sha3");
+    }
+
+    #[test]
+    fn alignment_inside_the_routine_is_kept() {
+        let source = ".globl f\n.balign 4\nf:\nb Lend\n.balign 16\nLend:\nret\n";
+        let reduced = reduce(source).unwrap();
+        assert_eq!(reduced.statements, ["b 2f", ".balign 16", "2:", "ret"]);
+    }
+
+    #[test]
+    fn labels_become_numbers_with_direction() {
+        let source = ".globl f\nf:\nLloop:\nsubs x1, x1, #1\nbne Lloop\ncbz x0, Ldone\nb Lloop\nLdone: ret\n";
+        let reduced = reduce(source).unwrap();
+        assert_eq!(
+            reduced.statements,
+            [
+                "2:",
+                "subs x1, x1, #1",
+                "bne 2b",
+                "cbz x0, 3f",
+                "b 2b",
+                "3:",
+                "ret"
+            ]
+        );
+    }
+
+    #[test]
+    fn label_numbers_skip_binary_looking_values() {
+        let numbers: Vec<usize> = label_numbers().take(10).collect();
+        assert_eq!(numbers, [2, 3, 4, 5, 6, 7, 8, 9, 12, 13]);
+    }
+
+    #[test]
+    fn data_section_is_refused() {
+        let source = ".globl f\nf:\nret\n.section .rodata\n.quad 1\n";
+        assert!(reduce(source).is_err());
+    }
+
+    #[test]
+    fn second_entry_point_is_refused() {
+        assert!(reduce(".globl f\n.globl g\nf:\nret\ng:\nret\n").is_err());
+    }
+
+    #[test]
+    fn vex3_is_forced_only_where_llvm_would_swap_sources() {
+        assert_eq!(
+            force_vex3("vpaddd ymm4, ymm4, ymm8"),
+            "{vex3} vpaddd ymm4, ymm4, ymm8"
+        );
+        assert_eq!(
+            force_vex3("vpaddd ymm4, ymm8, ymm4"),
+            "vpaddd ymm4, ymm8, ymm4"
+        );
+        assert_eq!(
+            force_vex3("vpaddd ymm4, ymm9, ymm8"),
+            "vpaddd ymm4, ymm9, ymm8"
+        );
+        assert_eq!(force_vex3("vmovdqa ymm8, ymm1"), "vmovdqa ymm8, ymm1");
+        assert_eq!(
+            force_vex3("vpaddd ymm4, ymm4, [rsi + 32]"),
+            "vpaddd ymm4, ymm4, [rsi + 32]"
+        );
+        assert_eq!(force_vex3("add rax, rbx"), "add rax, rbx");
+    }
+}

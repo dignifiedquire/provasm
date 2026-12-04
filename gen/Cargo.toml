@@ -1,0 +1,12 @@
+[package]
+name = "s2n-bignum-gen"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+derive_more = { version = "2", features = ["display", "error", "from"] }
+object = { version = "0.40", default-features = false, features = ["read", "std"] }
+rustc-demangle = "0.1"
