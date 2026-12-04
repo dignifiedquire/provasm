@@ -1,5 +1,7 @@
 //! Generates the s2n-bignum Rust sources and checks them against the proofs.
 
+extern crate alloc;
+
 mod check;
 mod cpp;
 mod emit;
@@ -10,8 +12,10 @@ mod proof;
 mod source;
 mod tables;
 
-use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::{
+    path::{Path, PathBuf},
+    process::{Command, ExitCode},
+};
 
 use error::{Error, Result};
 

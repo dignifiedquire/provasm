@@ -13,3 +13,6 @@ cpufeatures = "0.3"
 mldsa = []
 mlkem = []
 sha3 = []
+
+[lints]
+workspace = true

@@ -7,7 +7,7 @@ const KEYWORDS: [&str; 12] = [
 ];
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum Type {
+pub(crate) enum Type {
     Scalar(&'static str),
     Pointer {
         element: &'static str,
@@ -17,19 +17,19 @@ pub enum Type {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Argument {
-    pub name: String,
-    pub ty: Type,
+pub(crate) struct Argument {
+    pub(crate) name: String,
+    pub(crate) ty: Type,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Prototype {
-    pub result: Option<&'static str>,
-    pub arguments: Vec<Argument>,
+pub(crate) struct Prototype {
+    pub(crate) result: Option<&'static str>,
+    pub(crate) arguments: Vec<Argument>,
 }
 
 /// Returns the prototypes in preprocessed header lines, by function name.
-pub fn prototypes(lines: &[String]) -> HashMap<String, Prototype> {
+pub(crate) fn prototypes(lines: &[String]) -> HashMap<String, Prototype> {
     let text = lines.join(" ");
     let mut prototypes = HashMap::new();
     for declaration in text.split(';') {

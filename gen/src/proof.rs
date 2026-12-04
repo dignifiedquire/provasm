@@ -2,12 +2,14 @@
 
 use std::path::Path;
 
-use crate::error::{Result, read};
-use crate::source::Arch;
+use crate::{
+    error::{Result, read},
+    source::Arch,
+};
 
 /// Where the machine code of a proof comes from.
 #[derive(Debug, PartialEq)]
-pub enum Code {
+pub(crate) enum Code {
     /// The proof file lists the bytes, checked against the object file upstream.
     Listed(Vec<u8>),
     /// The proof loads the bytes from the object file.
@@ -19,17 +21,17 @@ pub enum Code {
 }
 
 #[derive(Debug)]
-pub struct Proof {
-    pub code: Code,
-    pub is_correct: bool,
-    pub is_safe: bool,
+pub(crate) struct Proof {
+    pub(crate) code: Code,
+    pub(crate) is_correct: bool,
+    pub(crate) is_safe: bool,
     /// The argument names of each distinct `C_ARGUMENTS` list in the file.
-    pub arguments: Vec<Vec<String>>,
+    pub(crate) arguments: Vec<Vec<String>>,
     /// Every `aligned <bytes> <name>` condition in the file.
-    pub alignments: Vec<(String, u32)>,
+    pub(crate) alignments: Vec<(String, u32)>,
 }
 
-pub fn load(root: &Path, arch: Arch, family: &str, stem: &str) -> Result<Proof> {
+pub(crate) fn load(root: &Path, arch: Arch, family: &str, stem: &str) -> Result<Proof> {
     let path = root
         .join(arch.dir())
         .join("proofs")

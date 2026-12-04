@@ -2,9 +2,11 @@
 
 use std::path::Path;
 
-use crate::error::{Error, Result, read};
-use crate::header::Type;
-use crate::source::{Arch, Routine};
+use crate::{
+    error::{Error, Result, read},
+    header::Type,
+    source::{Arch, Routine},
+};
 
 /// Which table of which proof file a routine takes for an argument.
 ///
@@ -83,13 +85,13 @@ impl Binding {
 
 /// A table of a proof file, as the routine named in `routine` takes it.
 #[derive(Debug, PartialEq)]
-pub struct Table {
-    pub family: &'static str,
-    pub arch: Arch,
-    pub name: String,
-    pub element: &'static str,
-    pub values: Vec<i128>,
-    pub source: String,
+pub(crate) struct Table {
+    pub(crate) family: &'static str,
+    pub(crate) arch: Arch,
+    pub(crate) name: String,
+    pub(crate) element: &'static str,
+    pub(crate) values: Vec<i128>,
+    pub(crate) source: String,
     /// The routines that take the table, each with the argument it is passed as.
     pub users: Vec<(String, &'static str)>,
 }
@@ -167,7 +169,7 @@ fn fits(element: &str, value: i128) -> bool {
 ///
 /// If the proof of a routine does not name its bound table, or if the table is absent, has
 /// another length than the argument, or holds a value outside the element type.
-pub fn load(root: &Path, routines: &[Routine]) -> Result<Vec<Table>> {
+pub(crate) fn load(root: &Path, routines: &[Routine]) -> Result<Vec<Table>> {
     let mut tables: Vec<Table> = Vec::new();
     for binding in &BINDINGS {
         let proof = format!("{}/proofs/{}.ml", binding.arch.dir(), binding.stem);

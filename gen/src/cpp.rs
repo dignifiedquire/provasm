@@ -1,7 +1,9 @@
 //! A C preprocessor for the subset the s2n-bignum sources use.
 
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use crate::error::{Error, Result, read};
 
@@ -57,13 +59,13 @@ impl Position<'_> {
 }
 
 /// Expands includes, conditionals and macros of an assembly source.
-pub struct Preprocessor {
+pub(crate) struct Preprocessor {
     include_dir: PathBuf,
     macros: HashMap<String, Macro>,
 }
 
 impl Preprocessor {
-    pub fn new(include_dir: &Path, defines: &[(&str, &str)]) -> Self {
+    pub(crate) fn new(include_dir: &Path, defines: &[(&str, &str)]) -> Self {
         let macros = defines
             .iter()
             .map(|(name, value)| {
@@ -78,7 +80,7 @@ impl Preprocessor {
     }
 
     /// Returns the lines of `path` that remain after preprocessing.
-    pub fn run(&mut self, path: &Path) -> Result<Vec<String>> {
+    pub(crate) fn run(&mut self, path: &Path) -> Result<Vec<String>> {
         let mut lines = Vec::new();
         self.file(path, 0, &mut lines)?;
         Ok(lines)
@@ -427,7 +429,7 @@ struct Expression {
     position: usize,
 }
 
-type Value = std::result::Result<i64, String>;
+type Value = core::result::Result<i64, String>;
 
 impl Expression {
     fn new(tokens: &[Token]) -> Self {
@@ -534,12 +536,12 @@ impl Expression {
 
 #[cfg(test)]
 mod tests {
+    use core::sync::atomic::{AtomicUsize, Ordering};
     use std::fs;
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
 
-    fn preprocess(source: &str, defines: &[(&str, &str)]) -> Result<Vec<String>> {
+    fn setup_source(source: &str) -> PathBuf {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("s2n-bignum-gen-{}-{id}", std::process::id()));
@@ -549,8 +551,13 @@ mod tests {
             "#define TWO(a, b) a ; b\n#define REG x0\n",
         )
         .unwrap();
+        fs::write(dir.join("source.S"), source).unwrap();
+        dir
+    }
+
+    fn preprocess(source: &str, defines: &[(&str, &str)]) -> Result<Vec<String>> {
+        let dir = setup_source(source);
         let path = dir.join("source.S");
-        fs::write(&path, source).unwrap();
         let lines = Preprocessor::new(&dir, defines).run(&path);
         lines.map(|lines| {
             lines

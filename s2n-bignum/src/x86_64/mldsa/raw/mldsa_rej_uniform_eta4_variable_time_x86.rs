@@ -38,6 +38,7 @@
 /// # Safety
 ///
 /// The arguments must meet the preconditions of the theorem `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT`.
+#[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_rej_uniform_eta4_variable_time_x86(r: *mut i32, buf: *const u8, table: *const u8) -> u64 {
     core::arch::naked_asm!(

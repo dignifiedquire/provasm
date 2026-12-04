@@ -2,13 +2,15 @@
 
 use std::path::Path;
 
-use crate::cpp::Preprocessor;
-use crate::error::{Error, Result, read};
-use crate::gas;
-use crate::header::{self, Prototype};
-use crate::proof::{self, Proof};
+use crate::{
+    cpp::Preprocessor,
+    error::{Error, Result, read},
+    gas,
+    header::{self, Prototype},
+    proof::{self, Proof},
+};
 
-pub const FAMILIES: [&str; 3] = ["mldsa", "mlkem", "sha3"];
+pub(crate) const FAMILIES: [&str; 3] = ["mldsa", "mlkem", "sha3"];
 
 const COMMON_DEFINES: [(&str, &str); 5] = [
     ("WINDOWS_ABI", "0"),
@@ -19,16 +21,16 @@ const COMMON_DEFINES: [(&str, &str); 5] = [
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Arch {
+pub(crate) enum Arch {
     Aarch64,
     X86_64,
 }
 
 impl Arch {
-    pub const ALL: [Self; 2] = [Self::Aarch64, Self::X86_64];
+    pub(crate) const ALL: [Self; 2] = [Self::Aarch64, Self::X86_64];
 
     /// Returns the directory of this architecture in s2n-bignum.
-    pub fn dir(self) -> &'static str {
+    pub(crate) fn dir(self) -> &'static str {
         match self {
             Self::Aarch64 => "arm",
             Self::X86_64 => "x86",
@@ -36,7 +38,7 @@ impl Arch {
     }
 
     /// Returns the Rust module of this architecture.
-    pub fn module(self) -> &'static str {
+    pub(crate) fn module(self) -> &'static str {
         match self {
             Self::Aarch64 => "aarch64",
             Self::X86_64 => "x86_64",
@@ -44,7 +46,7 @@ impl Arch {
     }
 
     /// Returns the calling convention the upstream theorems are stated for.
-    pub fn abi(self) -> &'static str {
+    pub(crate) fn abi(self) -> &'static str {
         match self {
             Self::Aarch64 => "C",
             Self::X86_64 => "sysv64",
@@ -66,10 +68,10 @@ impl Arch {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum License {
+pub(crate) enum License {
     /// May be offered under any terms.
     Free,
-    /// Permissive, and the copyright notice must stay.
+    /// Requires the copyright notice to stay.
     Notice,
     /// Has no option compatible with `MIT OR Apache-2.0`.
     Excluded,
@@ -92,16 +94,16 @@ impl License {
     }
 }
 
-/// A CPU extension that a routine cannot run without.
+/// A CPU extension a routine needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Feature {
+pub(crate) enum Feature {
     Avx2,
     Sha3,
 }
 
 impl Feature {
     /// Returns the name of the token type in the library.
-    pub fn token(self) -> &'static str {
+    pub(crate) fn token(self) -> &'static str {
         match self {
             Self::Avx2 => "Avx2",
             Self::Sha3 => "Sha3",
@@ -139,38 +141,38 @@ fn alignments(proof: &Proof, count: usize, source: &str) -> Result<Vec<Option<u3
 }
 
 #[derive(Debug)]
-pub struct Routine {
-    pub arch: Arch,
-    pub family: &'static str,
-    pub stem: String,
-    pub symbol: String,
-    pub license: License,
-    pub banner: Vec<String>,
-    pub statements: Vec<String>,
-    pub prototype: Prototype,
-    pub proof: Proof,
-    pub feature: Option<Feature>,
+pub(crate) struct Routine {
+    pub(crate) arch: Arch,
+    pub(crate) family: &'static str,
+    pub(crate) stem: String,
+    pub(crate) symbol: String,
+    pub(crate) license: License,
+    pub(crate) banner: Vec<String>,
+    pub(crate) statements: Vec<String>,
+    pub(crate) prototype: Prototype,
+    pub(crate) proof: Proof,
+    pub(crate) feature: Option<Feature>,
     /// The alignment in bytes the proof asks of each argument.
-    pub alignments: Vec<Option<u32>>,
+    pub(crate) alignments: Vec<Option<u32>>,
 }
 
 impl Routine {
     /// Returns the name of the Rust function, the upstream symbol in lower case.
-    pub fn name(&self) -> String {
+    pub(crate) fn name(&self) -> String {
         self.symbol.to_lowercase()
     }
 
     /// Returns the path of the upstream source, relative to the checkout.
-    pub fn source(&self) -> String {
+    pub(crate) fn source(&self) -> String {
         format!("{}/{}/{}.S", self.arch.dir(), self.family, self.stem)
     }
 }
 
 /// A source file the generator leaves out.
 #[derive(Debug)]
-pub struct Skipped {
-    pub source: String,
-    pub reason: &'static str,
+pub(crate) struct Exclusion {
+    pub(crate) source: String,
+    pub(crate) reason: &'static str,
 }
 
 fn banner(text: &str) -> Vec<String> {
@@ -182,7 +184,7 @@ fn banner(text: &str) -> Vec<String> {
 }
 
 /// Returns every routine of the supported families, and the files left out.
-pub fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Skipped>)> {
+pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
     let mut routines = Vec::new();
     let mut skipped = Vec::new();
     for arch in Arch::ALL {
@@ -212,7 +214,7 @@ pub fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Skipped>)> {
                 let license = License::of(&banner);
                 if license == License::Excluded {
                     let reason = "no licence option compatible with MIT OR Apache-2.0";
-                    skipped.push(Skipped { source, reason });
+                    skipped.push(Exclusion { source, reason });
                     continue;
                 }
                 let lines = arch.preprocessor(root).run(&path)?;

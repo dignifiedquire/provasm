@@ -13,6 +13,7 @@ pub struct Avx2(());
 #[cfg(target_arch = "x86_64")]
 impl Avx2 {
     /// Returns the token if the CPU has AVX2.
+    #[must_use]
     pub fn detect() -> Option<Self> {
         avx2::get().then_some(Self(()))
     }
@@ -22,6 +23,7 @@ impl Avx2 {
     /// # Safety
     ///
     /// The CPU must have AVX2.
+    #[must_use]
     pub const unsafe fn new_unchecked() -> Self {
         Self(())
     }
@@ -35,6 +37,7 @@ pub struct Sha3(());
 #[cfg(target_arch = "aarch64")]
 impl Sha3 {
     /// Returns the token if the CPU has the SHA3 extension.
+    #[must_use]
     pub fn detect() -> Option<Self> {
         sha3::get().then_some(Self(()))
     }
@@ -44,6 +47,7 @@ impl Sha3 {
     /// # Safety
     ///
     /// The CPU must have the SHA3 extension.
+    #[must_use]
     pub const unsafe fn new_unchecked() -> Self {
         Self(())
     }

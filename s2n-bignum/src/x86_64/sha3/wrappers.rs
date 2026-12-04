@@ -7,9 +7,8 @@ use crate::Avx2;
 ///
 /// The result is the one `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn sha3_keccak4_f1600(a: &mut [u64; 100], _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::sha3_keccak4_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr()) }
 }
 
@@ -17,8 +16,7 @@ pub fn sha3_keccak4_f1600(a: &mut [u64; 100], _cpu: Avx2) {
 ///
 /// The result is the one `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn sha3_keccak4_f1600_alt(a: &mut [u64; 100], _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::sha3_keccak4_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr(), tables::RHO8_CONSTANT.0.as_ptr(), tables::RHO56_CONSTANT.0.as_ptr()) }
 }

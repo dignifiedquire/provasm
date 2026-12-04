@@ -8,9 +8,8 @@ use crate::Avx2;
 ///
 /// The result is the one `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mlkem_basemul_k2(r: &mut Aligned<[i16; 256]>, a: &Aligned<[i16; 512]>, b: &Aligned<[i16; 512]>, bt: &Aligned<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_basemul_k2(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) }
 }
 
@@ -18,9 +17,8 @@ pub fn mlkem_basemul_k2(r: &mut Aligned<[i16; 256]>, a: &Aligned<[i16; 512]>, b:
 ///
 /// The result is the one `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mlkem_basemul_k3(r: &mut Aligned<[i16; 256]>, a: &Aligned<[i16; 768]>, b: &Aligned<[i16; 768]>, bt: &Aligned<[i16; 384]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_basemul_k3(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) }
 }
 
@@ -28,9 +26,8 @@ pub fn mlkem_basemul_k3(r: &mut Aligned<[i16; 256]>, a: &Aligned<[i16; 768]>, b:
 ///
 /// The result is the one `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mlkem_basemul_k4(r: &mut Aligned<[i16; 256]>, a: &Aligned<[i16; 1024]>, b: &Aligned<[i16; 1024]>, bt: &Aligned<[i16; 512]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_basemul_k4(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) }
 }
 
@@ -38,9 +35,8 @@ pub fn mlkem_basemul_k4(r: &mut Aligned<[i16; 256]>, a: &Aligned<[i16; 1024]>, b
 ///
 /// The result is the one `MLKEM_FROMBYTES_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mlkem_frombytes(r: &mut Aligned<[i16; 256]>, a: &[u8; 384], _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_frombytes(r.0.as_mut_ptr(), a.as_ptr()) }
 }
 
@@ -48,9 +44,8 @@ pub fn mlkem_frombytes(r: &mut Aligned<[i16; 256]>, a: &[u8; 384], _cpu: Avx2) {
 ///
 /// The result is the one `MLKEM_INTT_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mlkem_intt_x86(a: &mut Aligned<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_intt_x86(a.0.as_mut_ptr(), tables::QDATA_FULL.0.as_ptr()) }
 }
 
@@ -58,9 +53,8 @@ pub fn mlkem_intt_x86(a: &mut Aligned<[i16; 256]>, _cpu: Avx2) {
 ///
 /// The result is the one `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mlkem_mulcache_compute_x86(x: &mut Aligned<[i16; 128]>, a: &Aligned<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_mulcache_compute_x86(x.0.as_mut_ptr(), a.0.as_ptr(), tables::QDATA_FULL.0.as_ptr()) }
 }
 
@@ -68,9 +62,8 @@ pub fn mlkem_mulcache_compute_x86(x: &mut Aligned<[i16; 128]>, a: &Aligned<[i16;
 ///
 /// The result is the one `MLKEM_NTT_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mlkem_ntt_x86(a: &mut Aligned<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_ntt_x86(a.0.as_mut_ptr(), tables::QDATA_FULL.0.as_ptr()) }
 }
 
@@ -78,9 +71,8 @@ pub fn mlkem_ntt_x86(a: &mut Aligned<[i16; 256]>, _cpu: Avx2) {
 ///
 /// The result is the one `MLKEM_REDUCE_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mlkem_reduce(a: &mut Aligned<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_reduce(a.0.as_mut_ptr()) }
 }
 
@@ -88,9 +80,8 @@ pub fn mlkem_reduce(a: &mut Aligned<[i16; 256]>, _cpu: Avx2) {
 ///
 /// The result is the one `MLKEM_TOBYTES_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mlkem_tobytes(r: &mut [u8; 384], a: &Aligned<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_tobytes(r.as_mut_ptr(), a.0.as_ptr()) }
 }
 
@@ -98,9 +89,8 @@ pub fn mlkem_tobytes(r: &mut [u8; 384], a: &Aligned<[i16; 256]>, _cpu: Avx2) {
 ///
 /// The result is the one `MLKEM_TOMONT_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mlkem_tomont(a: &mut Aligned<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_tomont(a.0.as_mut_ptr()) }
 }
 
@@ -108,8 +98,7 @@ pub fn mlkem_tomont(a: &mut Aligned<[i16; 256]>, _cpu: Avx2) {
 ///
 /// The result is the one `MLKEM_UNPACK_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mlkem_unpack(a: &mut Aligned<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_unpack(a.0.as_mut_ptr()) }
 }

@@ -1,4 +1,10 @@
+//! Keccak permutations against a portable reference.
 #![cfg(feature = "sha3")]
+#![allow(clippy::unwrap_used, reason = "tests")]
+#![allow(
+    clippy::integer_division_remainder_used,
+    reason = "reference arithmetic on public test values"
+)]
 
 #[cfg(target_arch = "aarch64")]
 use s2n_bignum::aarch64::sha3;
@@ -79,7 +85,7 @@ fn states<const N: usize>() -> impl Iterator<Item = [u64; N]> {
     })
 }
 
-fn expected<const N: usize>(input: &[u64; N]) -> [u64; N] {
+fn permute_each_state<const N: usize>(input: &[u64; N]) -> [u64; N] {
     let mut output = *input;
     for chunk in output.as_chunks_mut::<25>().0 {
         reference(chunk);
@@ -105,14 +111,14 @@ fn every_permutation_variant_equals_the_reference_on_each_state() {
         sha3::sha3_keccak_f1600(plain);
         sha3::sha3_keccak_f1600_alt(alt, token);
         sha3::sha3_keccak_f1600_alt2(alt2);
-        assert_eq!(outputs, [expected(&input); 3]);
+        assert_eq!(outputs, [permute_each_state(&input); 3]);
     }
     for input in states::<50>() {
         let mut outputs = [input; 2];
         let [plain, alt] = &mut outputs;
         sha3::sha3_keccak2_f1600(plain, token);
         sha3::sha3_keccak2_f1600_alt(alt, token);
-        assert_eq!(outputs, [expected(&input); 2]);
+        assert_eq!(outputs, [permute_each_state(&input); 2]);
     }
     for input in states::<100>() {
         let mut outputs = [input; 3];
@@ -120,7 +126,7 @@ fn every_permutation_variant_equals_the_reference_on_each_state() {
         sha3::sha3_keccak4_f1600(plain, token);
         sha3::sha3_keccak4_f1600_alt(alt);
         sha3::sha3_keccak4_f1600_alt2(alt2, token);
-        assert_eq!(outputs, [expected(&input); 3]);
+        assert_eq!(outputs, [permute_each_state(&input); 3]);
     }
 }
 
@@ -131,9 +137,9 @@ fn every_permutation_variant_equals_the_reference_on_each_state() {
     for input in states::<100>() {
         let mut state = input;
         sha3::sha3_keccak4_f1600(&mut state, token);
-        assert_eq!(state, expected(&input));
+        assert_eq!(state, permute_each_state(&input));
         let mut state = input;
         sha3::sha3_keccak4_f1600_alt(&mut state, token);
-        assert_eq!(state, expected(&input));
+        assert_eq!(state, permute_each_state(&input));
     }
 }

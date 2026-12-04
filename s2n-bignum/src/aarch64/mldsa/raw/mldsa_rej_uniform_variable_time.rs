@@ -35,6 +35,7 @@
 /// # Safety
 ///
 /// The arguments must meet the preconditions of the theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT`.
+#[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_rej_uniform_variable_time(r: *mut i32, buf: *const u8, buflen: u64, table: *const u8) -> u64 {
     core::arch::naked_asm!(

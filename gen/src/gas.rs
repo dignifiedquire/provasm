@@ -19,9 +19,9 @@ const UNSUPPORTED: [&str; 8] = [
 
 /// A single routine reduced to the statements a naked function needs.
 #[derive(Debug, PartialEq)]
-pub struct Routine {
-    pub symbol: String,
-    pub statements: Vec<String>,
+pub(crate) struct Routine {
+    pub(crate) symbol: String,
+    pub(crate) statements: Vec<String>,
 }
 
 struct Macro {
@@ -30,7 +30,7 @@ struct Macro {
 }
 
 /// Splits preprocessed lines into trimmed, non-empty statements.
-pub fn statements(lines: &[String]) -> Vec<String> {
+pub(crate) fn statements(lines: &[String]) -> Vec<String> {
     lines
         .iter()
         .flat_map(|line| line.split(';'))
@@ -40,7 +40,7 @@ pub fn statements(lines: &[String]) -> Vec<String> {
 }
 
 /// Expands `.macro` definitions and `.if` blocks.
-pub fn expand_macros(statements: &[String], context: &str) -> Result<Vec<String>> {
+pub(crate) fn expand_macros(statements: &[String], context: &str) -> Result<Vec<String>> {
     let mut macros = HashMap::new();
     let mut body = Vec::new();
     let mut rest = statements.iter();
@@ -184,7 +184,7 @@ fn substitute(
 }
 
 /// Splits operands at the commas outside brackets and parentheses.
-pub fn operand_list(operands: &str) -> Vec<String> {
+pub(crate) fn operand_list(operands: &str) -> Vec<String> {
     let mut list = Vec::new();
     let mut current = String::new();
     let mut depth = 0usize;
@@ -220,7 +220,7 @@ fn label(statement: &str) -> Option<(&str, &str)> {
 }
 
 /// Reduces a whole source file to the body of its one exported routine.
-pub fn routine(statements: &[String], context: &str) -> Result<Routine> {
+pub(crate) fn routine(statements: &[String], context: &str) -> Result<Routine> {
     let mut exported = Vec::new();
     let mut symbol = None;
     let mut body: Vec<String> = Vec::new();
@@ -342,9 +342,8 @@ fn vector_register(operand: &str) -> Option<u32> {
 }
 
 /// Forces the three-byte VEX prefix where LLVM would swap two sources to shorten it.
-///
-/// The proofs cover the encoding of the GNU assembler, which keeps the operand order.
-pub fn force_vex3(statement: &str) -> String {
+pub(crate) fn force_vex3(statement: &str) -> String {
+    // The proofs cover the GNU assembler's encoding, and that assembler keeps the operand order.
     let (mnemonic, operands) = statement.split_once(' ').unwrap_or((statement, ""));
     let registers: Option<Vec<u32>> = operand_list(operands)
         .iter()

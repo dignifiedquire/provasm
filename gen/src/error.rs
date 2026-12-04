@@ -1,12 +1,11 @@
-use std::io;
-use std::path::PathBuf;
+use std::{io, path::PathBuf};
 
 use derive_more::{Display, Error};
 
-pub type Result<T> = std::result::Result<T, Error>;
+pub(crate) type Result<T> = core::result::Result<T, Error>;
 
 #[derive(Debug, Display, Error)]
-pub enum Error {
+pub(crate) enum Error {
     #[display("{}: {source}", path.display())]
     Io { path: PathBuf, source: io::Error },
     #[display("{file}:{line}: {message}")]
@@ -22,7 +21,7 @@ pub enum Error {
 }
 
 impl Error {
-    pub fn unsupported(context: impl Into<String>, message: impl Into<String>) -> Self {
+    pub(crate) fn unsupported(context: impl Into<String>, message: impl Into<String>) -> Self {
         Self::Unsupported {
             context: context.into(),
             message: message.into(),
@@ -30,7 +29,7 @@ impl Error {
     }
 }
 
-pub fn read(path: &std::path::Path) -> Result<String> {
+pub(crate) fn read(path: &std::path::Path) -> Result<String> {
     std::fs::read_to_string(path).map_err(|source| Error::Io {
         path: path.to_owned(),
         source,

@@ -1,19 +1,23 @@
 //! Compares the machine code of a built library with the proved bytes.
 
-use std::collections::HashMap;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::{
+    collections::HashMap,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use object::{Object, ObjectSection, ObjectSymbol};
 
-use crate::error::{Error, Result};
-use crate::proof::Code;
-use crate::source::{Arch, FAMILIES, Routine};
+use crate::{
+    error::{Error, Result},
+    proof::Code,
+    source::{Arch, FAMILIES, Routine},
+};
 
 const CRATE: &str = "s2n_bignum";
 
-pub const TARGETS: [(&str, Arch); 4] = [
+pub(crate) const TARGETS: [(&str, Arch); 4] = [
     ("aarch64-unknown-linux-gnu", Arch::Aarch64),
     ("aarch64-apple-darwin", Arch::Aarch64),
     ("x86_64-unknown-linux-gnu", Arch::X86_64),
@@ -22,10 +26,10 @@ pub const TARGETS: [(&str, Arch); 4] = [
 
 /// The outcome of comparing the routines of a single target.
 #[derive(Debug, Default)]
-pub struct Report {
-    pub identical: usize,
-    pub unlisted: Vec<String>,
-    pub different: Vec<String>,
+pub(crate) struct Report {
+    pub(crate) identical: usize,
+    pub(crate) unlisted: Vec<String>,
+    pub(crate) different: Vec<String>,
 }
 
 fn failure(message: impl Into<String>) -> Error {
@@ -165,7 +169,12 @@ fn compare(routines: &[Routine], arch: Arch, functions: &HashMap<String, Vec<u8>
 }
 
 /// Builds the library for `target` and compares every routine with its proof.
-pub fn check(workspace: &Path, routines: &[Routine], target: &str, arch: Arch) -> Result<Report> {
+pub(crate) fn check(
+    workspace: &Path,
+    routines: &[Routine],
+    target: &str,
+    arch: Arch,
+) -> Result<Report> {
     let object = build(workspace, target)?;
     let data = fs::read(&object).map_err(|source| Error::Io {
         path: object,

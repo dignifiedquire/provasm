@@ -8,19 +8,18 @@ use crate::Avx2;
 ///
 /// The result is the one `MLDSA_CADDQ_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_caddq(a: &mut Aligned<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_caddq(a.0.as_mut_ptr()) }
 }
 
 /// Runs [`raw::mldsa_chknorm`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLDSA_CHKNORM_SUBROUTINE_CORRECT` states if its conditions on values hold.
+#[must_use]
 pub fn mldsa_chknorm(a: &[i32; 256], bound: u64, _cpu: Avx2) -> u64 {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_chknorm(a.as_ptr(), bound) }
 }
 
@@ -28,9 +27,8 @@ pub fn mldsa_chknorm(a: &[i32; 256], bound: u64, _cpu: Avx2) -> u64 {
 ///
 /// The result is the one `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_decompose_32(a1: &mut Aligned<[i32; 256]>, a0: &mut Aligned<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_decompose_32(a1.0.as_mut_ptr(), a0.0.as_mut_ptr()) }
 }
 
@@ -38,9 +36,8 @@ pub fn mldsa_decompose_32(a1: &mut Aligned<[i32; 256]>, a0: &mut Aligned<[i32; 2
 ///
 /// The result is the one `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_decompose_88(a1: &mut Aligned<[i32; 256]>, a0: &mut Aligned<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_decompose_88(a1.0.as_mut_ptr(), a0.0.as_mut_ptr()) }
 }
 
@@ -48,9 +45,8 @@ pub fn mldsa_decompose_88(a1: &mut Aligned<[i32; 256]>, a0: &mut Aligned<[i32; 2
 ///
 /// The result is the one `MLDSA_INTT_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_intt(a: &mut Aligned<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_intt(a.0.as_mut_ptr(), tables::MLDSA_COMPLETE_QDATA.0.as_ptr()) }
 }
 
@@ -58,9 +54,8 @@ pub fn mldsa_intt(a: &mut Aligned<[i32; 256]>, _cpu: Avx2) {
 ///
 /// The result is the one `MLDSA_NTT_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_ntt(a: &mut Aligned<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_ntt(a.0.as_mut_ptr(), tables::MLDSA_COMPLETE_QDATA.0.as_ptr()) }
 }
 
@@ -68,9 +63,8 @@ pub fn mldsa_ntt(a: &mut Aligned<[i32; 256]>, _cpu: Avx2) {
 ///
 /// The result is the one `MLDSA_NTTUNPACK_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_nttunpack(a: &mut Aligned<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_nttunpack(a.0.as_mut_ptr()) }
 }
 
@@ -78,9 +72,8 @@ pub fn mldsa_nttunpack(a: &mut Aligned<[i32; 256]>, _cpu: Avx2) {
 ///
 /// The result is the one `MLDSA_POINTWISE_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_pointwise_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32; 256]>, b: &Aligned<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_pointwise_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_CONSTS.0.as_ptr()) }
 }
 
@@ -88,9 +81,8 @@ pub fn mldsa_pointwise_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32; 256]>,
 ///
 /// The result is the one `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32; 1024]>, b: &Aligned<[i32; 1024]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_pointwise_acc_l4_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) }
 }
 
@@ -98,9 +90,8 @@ pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32;
 ///
 /// The result is the one `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32; 1280]>, b: &Aligned<[i32; 1280]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_pointwise_acc_l5_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) }
 }
 
@@ -108,9 +99,8 @@ pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32;
 ///
 /// The result is the one `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_pointwise_acc_l7_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32; 1792]>, b: &Aligned<[i32; 1792]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_pointwise_acc_l7_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) }
 }
 
@@ -118,9 +108,8 @@ pub fn mldsa_pointwise_acc_l7_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32;
 ///
 /// The result is the one `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_poly_use_hint_32(a: &mut Aligned<[i32; 256]>, h: &Aligned<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_poly_use_hint_32(a.0.as_mut_ptr(), h.0.as_ptr()) }
 }
 
@@ -128,9 +117,8 @@ pub fn mldsa_poly_use_hint_32(a: &mut Aligned<[i32; 256]>, h: &Aligned<[i32; 256
 ///
 /// The result is the one `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_poly_use_hint_88(a: &mut Aligned<[i32; 256]>, h: &Aligned<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_poly_use_hint_88(a.0.as_mut_ptr(), h.0.as_ptr()) }
 }
 
@@ -138,9 +126,8 @@ pub fn mldsa_poly_use_hint_88(a: &mut Aligned<[i32; 256]>, h: &Aligned<[i32; 256
 ///
 /// The result is the one `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_polyz_unpack_17_x86(r: &mut Aligned<[i32; 256]>, b: &[u8; 576], _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_polyz_unpack_17_x86(r.0.as_mut_ptr(), b.as_ptr()) }
 }
 
@@ -148,9 +135,8 @@ pub fn mldsa_polyz_unpack_17_x86(r: &mut Aligned<[i32; 256]>, b: &[u8; 576], _cp
 ///
 /// The result is the one `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned<[i32; 256]>, b: &[u8; 640], _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_polyz_unpack_19_x86(r.0.as_mut_ptr(), b.as_ptr()) }
 }
 
@@ -158,38 +144,37 @@ pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned<[i32; 256]>, b: &[u8; 640], _cp
 ///
 /// The result is the one `MLDSA_REDUCE_SUBROUTINE_CORRECT` states if its conditions on values hold.
 pub fn mldsa_reduce(a: &mut Aligned<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_reduce(a.0.as_mut_ptr()) }
 }
 
 /// Runs [`raw::mldsa_rej_uniform_variable_time_x86`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` states if its conditions on values hold.
+#[must_use]
 pub fn mldsa_rej_uniform_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 840], _cpu: Avx2) -> u32 {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_rej_uniform_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE.0.as_ptr()) }
 }
 
 /// Runs [`raw::mldsa_rej_uniform_eta2_variable_time_x86`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` states if its conditions on values hold.
+#[must_use]
 pub fn mldsa_rej_uniform_eta2_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 136], _cpu: Avx2) -> u64 {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_rej_uniform_eta2_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE_U8.0.as_ptr()) }
 }
 
 /// Runs [`raw::mldsa_rej_uniform_eta4_variable_time_x86`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` states if its conditions on values hold.
+#[must_use]
 pub fn mldsa_rej_uniform_eta4_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 272], _cpu: Avx2) -> u64 {
-    // SAFETY: the types give the lengths and alignments the theorem asks for, the
-    // references do not overlap, a table is the one the theorem names, and a token
-    // shows that the CPU has the extension the code uses.
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_rej_uniform_eta4_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE_U8.0.as_ptr()) }
 }

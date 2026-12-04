@@ -28,6 +28,7 @@
 /// # Safety
 ///
 /// The arguments must meet the preconditions of the theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT`.
+#[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_chknorm(a: *const i32, bound: u64) -> u64 {
     core::arch::naked_asm!(

@@ -10,3 +10,6 @@ publish = false
 derive_more = { version = "2", features = ["display", "error", "from"] }
 object = { version = "0.40", default-features = false, features = ["read", "std"] }
 rustc-demangle = "0.1"
+
+[lints]
+workspace = true
