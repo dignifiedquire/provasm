@@ -1,18 +1,18 @@
 //! Tokens showing that the CPU has an extension.
 
 #[cfg(target_arch = "x86_64")]
-cpufeatures::new!(avx2, "avx2");
+cpufeatures::new!(avx2, "avx2", "bmi2", "popcnt", "sse4.1", "ssse3");
 #[cfg(target_arch = "aarch64")]
 cpufeatures::new!(sha3, "sha3");
 
-/// Shows that the CPU has AVX2.
+/// Shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 #[cfg(target_arch = "x86_64")]
 #[derive(Clone, Copy, Debug)]
 pub struct Avx2(());
 
 #[cfg(target_arch = "x86_64")]
 impl Avx2 {
-    /// Returns the token if the CPU has AVX2.
+    /// Returns the token if the CPU has every extension it covers.
     #[must_use]
     pub fn detect() -> Option<Self> {
         avx2::get().then_some(Self(()))
@@ -22,7 +22,7 @@ impl Avx2 {
     ///
     /// # Safety
     ///
-    /// The CPU must have AVX2.
+    /// The CPU must have every extension the token covers.
     #[must_use]
     pub const unsafe fn new_unchecked() -> Self {
         Self(())

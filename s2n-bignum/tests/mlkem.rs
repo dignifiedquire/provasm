@@ -55,6 +55,10 @@ mod routines {
         mlkem::mlkem_tobytes(r, &a.0);
     }
 
+    pub(crate) fn rej_uniform(r: &mut [i16; 256], buf: &[u8; 504]) -> u64 {
+        mlkem::mlkem_rej_uniform_variable_time(r, buf)
+    }
+
     pub(crate) fn basemul_k2(
         r: &mut Polynomial,
         a: &Aligned<[i16; 512]>,
@@ -130,6 +134,10 @@ mod routines {
 
     pub(crate) fn tobytes(r: &mut [u8; 384], a: &Polynomial) {
         mlkem::mlkem_tobytes(r, a, cpu());
+    }
+
+    pub(crate) fn rej_uniform(r: &mut [i16; 256], buf: &[u8; 504]) -> u64 {
+        mlkem::mlkem_rej_uniform_variable_time(r, buf, cpu())
     }
 
     pub(crate) fn frombytes(r: &mut Polynomial, a: &[u8; 384]) {
@@ -356,6 +364,30 @@ fn tobytes_packs_each_coefficient_into_12_bits() {
             let coefficient = input.0[routines::packed_position(i)];
             assert_eq!(i64::from(field), i64::from(coefficient));
         }
+    }
+}
+
+#[test]
+fn rej_uniform_keeps_the_first_256_fields_below_the_modulus() {
+    let mut random = Random(6);
+    for case in 0..64 {
+        let bytes = core::array::from_fn(|_| {
+            let [byte, choice, ..] = random.next().to_le_bytes();
+            match case {
+                0 => 0x00,
+                1 => 0xff,
+                2..16 if choice < 128 => 0xff,
+                _ => byte,
+            }
+        });
+        let mut r = [0; 256];
+        let count = usize::try_from(routines::rej_uniform(&mut r, &bytes)).unwrap();
+        let candidates = fields(&bytes).into_iter().filter(|field| *field < 3329);
+        let expected: Vec<i16> = candidates
+            .take(256)
+            .map(|field| i16::try_from(field).unwrap())
+            .collect();
+        assert_eq!(r.get(..count), Some(expected.as_slice()));
     }
 }
 

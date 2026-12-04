@@ -6,8 +6,8 @@ use std::{fs, path::Path};
 
 use crate::{
     error::{Error, Result},
-    header::Type,
-    proof::Code,
+    header::{Prototype, Type},
+    proof::{Code, Proof},
     source::{Arch, Exclusion, FAMILIES, License, Routine},
     tables::Table,
 };
@@ -167,12 +167,74 @@ fn family_file(family: &str, has_tables: bool) -> String {
     text
 }
 
+/// An input the routine reads through a pointer and a byte count.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Buffer {
+    /// The position of the pointer argument.
+    pointer: usize,
+    /// The position of the byte count argument.
+    length: usize,
+    multiple: u64,
+    minimum: u64,
+}
+
+/// Returns the buffer the proof states, if a byte array of constant length can replace the buffer.
+fn buffer(proof: &Proof, prototype: &Prototype) -> Option<Buffer> {
+    let [names] = proof.arguments.as_slice() else {
+        return None;
+    };
+    let mut lengths = proof
+        .lengths
+        .iter()
+        .filter(|length| !length.pointers.is_empty());
+    let (Some(stated), None) = (lengths.next(), lengths.next()) else {
+        return None;
+    };
+    let ([pointer], [multiple]) = (stated.pointers.as_slice(), stated.multiples.as_slice()) else {
+        return None;
+    };
+    let is_implied = |ratio: &u64| *ratio > 0 && (8 * multiple).is_multiple_of(*ratio);
+    if stated.has_other_use || !stated.ratios.iter().all(is_implied) {
+        return None;
+    }
+    let pointer = names.iter().position(|name| name == pointer)?;
+    let length = names.iter().position(|name| *name == stated.name)?;
+    let bytes = Type::Pointer {
+        element: "u8",
+        is_mutable: false,
+        len: None,
+    };
+    let types = (
+        &prototype.arguments.get(pointer)?.ty,
+        &prototype.arguments.get(length)?.ty,
+    );
+    (types == (&bytes, &Type::Scalar("u64"))).then_some(Buffer {
+        pointer,
+        length,
+        multiple: *multiple,
+        minimum: stated.minimums.iter().copied().max().unwrap_or(0),
+    })
+}
+
+/// Returns the conditions on the length `N` of the array standing for `buffer`.
+fn conditions(buffer: Buffer) -> Vec<String> {
+    let mut conditions = vec![format!("N.is_multiple_of({})", buffer.multiple)];
+    if buffer.minimum > 0 {
+        conditions.push(format!("N >= {}", buffer.minimum));
+    }
+    conditions
+}
+
 /// Returns the safe function for `routine`, or `None` if its types cannot carry the contract.
 fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
     let name = routine.name();
     let mut params = Vec::new();
     let mut arguments = Vec::new();
-    for (argument, alignment) in routine.prototype.arguments.iter().zip(&routine.alignments) {
+    let buffer = buffer(&routine.proof, &routine.prototype);
+    let mut length = String::new();
+    for (position, (argument, alignment)) in
+        (routine.prototype.arguments.iter().zip(&routine.alignments)).enumerate()
+    {
         let param = &argument.name;
         let table = tables.iter().find(|table| {
             let users = &table.users;
@@ -182,6 +244,17 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
         });
         match (&argument.ty, table) {
             (_, Some(table)) => arguments.push(format!("tables::{}.0.as_ptr()", table.name)),
+            (_, None) if buffer.is_some_and(|b| b.length == position) => {
+                length = format!(
+                    "    #[allow(clippy::as_conversions, reason = \"usize is at most 64 bits wide\")]\n    let {param} = const {{\n        assert!({});\n        N as u64\n    }};\n",
+                    conditions(buffer?).join(" && ")
+                );
+                arguments.push(param.clone());
+            }
+            (_, None) if buffer.is_some_and(|b| b.pointer == position) => {
+                params.push(format!("{param}: &[u8; N]"));
+                arguments.push(format!("{param}.as_ptr()"));
+            }
             (Type::Scalar(scalar), None) => {
                 params.push(format!("{param}: {scalar}"));
                 arguments.push(param.clone());
@@ -233,10 +306,28 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
         text,
         "/// The result is the one `{theorem}` states if its conditions on values hold."
     );
+    if let Some(buffer) = buffer {
+        let _ = writeln!(text, "///");
+        let _ = writeln!(
+            text,
+            "/// A build fails unless `{}`.",
+            conditions(buffer).join(" && ")
+        );
+    }
     if !result.is_empty() {
         let _ = writeln!(text, "#[must_use]");
     }
-    let _ = writeln!(text, "pub fn {name}({}){result} {{", params.join(", "));
+    let generics = if buffer.is_some() {
+        "<const N: usize>"
+    } else {
+        ""
+    };
+    let _ = writeln!(
+        text,
+        "pub fn {name}{generics}({}){result} {{",
+        params.join(", ")
+    );
+    text.push_str(&length);
     let _ = writeln!(
         text,
         "    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,"
@@ -415,6 +506,7 @@ pub(crate) fn generate(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{header::Argument, proof::Length};
 
     #[test]
     fn literal_escapes_what_a_format_string_would_interpret() {
@@ -423,5 +515,96 @@ mod tests {
             "{{vex3}} vpaddd ymm4, ymm4, ymm8"
         );
         assert_eq!(literal(".asciz \"a\\n\""), ".asciz \\\"a\\\\n\\\"");
+    }
+
+    fn setup_sampler(length: Length, length_type: Type) -> (Proof, Prototype) {
+        let names = ["res", "buf", "buflen"].map(str::to_owned).to_vec();
+        let bytes = Type::Pointer {
+            element: "u8",
+            is_mutable: false,
+            len: None,
+        };
+        let types = [bytes.clone(), bytes, length_type];
+        let arguments = names.iter().cloned().zip(types);
+        let proof = Proof {
+            code: Code::Missing,
+            is_correct: true,
+            is_safe: true,
+            arguments: vec![names.clone()],
+            alignments: Vec::new(),
+            lengths: vec![length],
+        };
+        let prototype = Prototype {
+            result: Some("u64"),
+            arguments: arguments.map(|(name, ty)| Argument { name, ty }).collect(),
+        };
+        (proof, prototype)
+    }
+
+    fn stated_length() -> Length {
+        Length {
+            name: "buflen".to_owned(),
+            pointers: vec!["buf".to_owned()],
+            multiples: vec![24],
+            minimums: vec![8],
+            ratios: vec![12],
+            has_other_use: false,
+        }
+    }
+
+    #[test]
+    fn buffer_carries_the_positions_and_conditions_the_proof_states() {
+        let (proof, prototype) = setup_sampler(stated_length(), Type::Scalar("u64"));
+        let expected = Buffer {
+            pointer: 1,
+            length: 2,
+            multiple: 24,
+            minimum: 8,
+        };
+        assert_eq!(buffer(&proof, &prototype), Some(expected));
+        assert_eq!(conditions(expected), ["N.is_multiple_of(24)", "N >= 8"]);
+    }
+
+    #[test]
+    fn buffer_is_refused_when_a_condition_on_its_length_is_not_understood() {
+        let variants = [
+            Length {
+                has_other_use: true,
+                ..stated_length()
+            },
+            Length {
+                multiples: vec![8, 24],
+                ..stated_length()
+            },
+            Length {
+                multiples: Vec::new(),
+                ..stated_length()
+            },
+            Length {
+                ratios: vec![7],
+                ..stated_length()
+            },
+            Length {
+                pointers: vec!["buf".to_owned(), "res".to_owned()],
+                ..stated_length()
+            },
+        ];
+        for length in variants {
+            let (proof, prototype) = setup_sampler(length, Type::Scalar("u64"));
+            assert_eq!(buffer(&proof, &prototype), None);
+        }
+    }
+
+    #[test]
+    fn buffer_is_refused_when_the_header_gives_the_pointer_a_length_or_the_count_another_type() {
+        let (proof, prototype) = setup_sampler(stated_length(), Type::Scalar("u32"));
+        assert_eq!(buffer(&proof, &prototype), None);
+        let (proof, mut prototype) = setup_sampler(stated_length(), Type::Scalar("u64"));
+        prototype.arguments[1].ty = Type::Pointer {
+            element: "u8",
+            is_mutable: false,
+            len: Some(136),
+        };
+        assert_eq!(buffer(&proof, &prototype), None);
     }
 }

@@ -29,6 +29,24 @@ pub(crate) struct Proof {
     pub(crate) arguments: Vec<Vec<String>>,
     /// Every `aligned <bytes> <name>` condition in the file.
     pub(crate) alignments: Vec<(String, u32)>,
+    /// The byte counts the subroutine theorems state conditions on.
+    pub(crate) lengths: Vec<Length>,
+}
+
+/// What the subroutine theorems state about a byte count.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Length {
+    pub(crate) name: String,
+    /// The pointers of the `(<pointer>,val <length>)` regions.
+    pub(crate) pointers: Vec<String>,
+    /// The counts of the `<count> divides val <length>` conditions.
+    pub(crate) multiples: Vec<u64>,
+    /// The counts of the `<count> <= val <length>` conditions.
+    pub(crate) minimums: Vec<u64>,
+    /// The counts of the `8 * val <length> = <count> * LENGTH <list>` conditions.
+    pub(crate) ratios: Vec<u64>,
+    /// Whether a theorem uses the byte count in a form not listed above.
+    pub(crate) has_other_use: bool,
 }
 
 pub(crate) fn load(root: &Path, arch: Arch, family: &str, stem: &str) -> Result<Proof> {
@@ -98,7 +116,92 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
         is_safe: text.contains("_SUBROUTINE_SAFE ="),
         arguments,
         alignments,
+        lengths: lengths(&text),
     }
+}
+
+/// Returns the statement of each `..._SUBROUTINE_CORRECT` theorem for the standard ABI.
+fn statements(text: &str) -> Vec<&str> {
+    let theorems = text.split("\nlet ").filter(|theorem| {
+        let name = theorem.split_whitespace().next().unwrap_or_default();
+        name.ends_with("_SUBROUTINE_CORRECT") && !name.contains("WINDOWS")
+    });
+    theorems
+        .filter_map(|theorem| theorem.split('`').nth(1))
+        .collect()
+}
+
+fn lengths(text: &str) -> Vec<Length> {
+    let mut lengths: Vec<Length> = Vec::new();
+    for statement in statements(text) {
+        let words: Vec<&str> = statement.split_whitespace().collect();
+        for (position, word) in words.iter().enumerate() {
+            let region = word.strip_suffix(",val");
+            if region.is_none() && word.trim_start_matches('(') != "val" {
+                continue;
+            }
+            let word_at = |offset: isize| {
+                let index = position.checked_add_signed(offset)?;
+                words.get(index).copied()
+            };
+            let number_at = |offset| word_at(offset)?.trim_start_matches('(').parse::<u64>().ok();
+            let name = identifier(word_at(1).unwrap_or_default());
+            let length = match lengths.iter_mut().find(|length| length.name == name) {
+                Some(length) => length,
+                None => {
+                    lengths.push(Length {
+                        name,
+                        ..Length::default()
+                    });
+                    let Some(length) = lengths.last_mut() else {
+                        continue;
+                    };
+                    length
+                }
+            };
+            let (list, value, is_new) = if let Some(pointer) = region {
+                let pointer = pointer
+                    .rsplit(['(', '['])
+                    .next()
+                    .unwrap_or(pointer)
+                    .to_owned();
+                let is_new = !length.pointers.contains(&pointer);
+                if is_new {
+                    length.pointers.push(pointer);
+                }
+                continue;
+            } else if let (Some(count), Some("divides")) = (number_at(-2), word_at(-1)) {
+                (&mut length.multiples, count, true)
+            } else if let (Some(count), Some("<=")) = (number_at(-2), word_at(-1)) {
+                (&mut length.minimums, count, true)
+            } else if let (Some(8), Some("*"), Some("="), Some(count), Some("*"), Some("LENGTH")) = (
+                number_at(-2),
+                word_at(-1),
+                word_at(2),
+                number_at(3),
+                word_at(4),
+                word_at(5),
+            ) {
+                (&mut length.ratios, count, true)
+            } else if let (Some("LENGTH"), Some("="), Some(_), Some("*")) =
+                (word_at(-5), word_at(-3), number_at(-2), word_at(-1))
+            {
+                continue;
+            } else {
+                length.has_other_use = true;
+                continue;
+            };
+            if is_new && !list.contains(&value) {
+                list.push(value);
+            }
+        }
+    }
+    lengths
+}
+
+fn identifier(word: &str) -> String {
+    let is_part = |c: &char| c.is_ascii_alphanumeric() || *c == '_';
+    word.chars().take_while(is_part).collect()
 }
 
 fn bytes(list: &str, arch: Arch) -> Vec<u8> {
@@ -169,6 +272,47 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
         let expected = [("a", 32), ("zetas", 32), ("stackpointer", 16)];
         let expected: Vec<(String, u32)> = expected.map(|(n, b)| (n.to_owned(), b)).to_vec();
         assert_eq!(proof.alignments, expected);
+    }
+
+    fn length(statement: &str) -> Length {
+        let text = format!("\nlet F_SUBROUTINE_CORRECT = prove\n (`{statement}`,\n TAC);;");
+        let mut lengths = lengths(&text);
+        assert_eq!(lengths.len(), 1);
+        lengths.remove(0)
+    }
+
+    #[test]
+    fn region_and_conditions_of_a_byte_count_are_collected_once() {
+        let stated = length(
+            "8 divides val buflen /\\ 8 <= val buflen /\\ LENGTH l = 2 * val buflen /\\ [(buf,val buflen); (table,4096)] ==> read(memory :> bytes(buf,val buflen)) s = x",
+        );
+        let expected = Length {
+            name: "buflen".to_owned(),
+            pointers: vec!["buf".to_owned()],
+            multiples: vec![8],
+            minimums: vec![8],
+            ratios: vec![],
+            has_other_use: false,
+        };
+        assert_eq!(stated, expected);
+    }
+
+    #[test]
+    fn relation_to_the_list_length_is_kept_as_a_ratio() {
+        let stated = length("24 divides val buflen /\\ 8 * val buflen = 12 * LENGTH inlist");
+        assert_eq!((stated.multiples, stated.ratios), (vec![24], vec![12]));
+        assert!(!stated.has_other_use);
+    }
+
+    #[test]
+    fn upper_bound_on_a_byte_count_is_reported_as_another_use() {
+        assert!(length("8 divides val buflen /\\ val buflen <= 4096").has_other_use);
+    }
+
+    #[test]
+    fn conditions_outside_the_subroutine_theorems_are_ignored() {
+        let text = "\nlet F_CORRECT = prove\n (`val buflen < 7`, TAC);;\nlet F_WINDOWS_SUBROUTINE_CORRECT = prove\n (`val buflen < 9`, TAC);;";
+        assert_eq!(lengths(text), []);
     }
 
     #[test]

@@ -31,9 +31,9 @@ Columns:
 | aarch64 | mldsa | `mldsa_poly_use_hint_88` | yes | yes | no | 308 listed | yes | safe |  |
 | aarch64 | mldsa | `mldsa_polyz_unpack_17_arm` | yes | yes | no | 152 listed | yes | safe |  |
 | aarch64 | mldsa | `mldsa_polyz_unpack_19_arm` | yes | yes | no | 140 listed | yes | safe |  |
-| aarch64 | mldsa | `mldsa_rej_uniform_variable_time` | yes | yes | yes | 580 listed | yes | raw |  |
-| aarch64 | mldsa | `mldsa_rej_uniform_eta2_variable_time` | yes | yes | yes | 372 listed | yes | raw |  |
-| aarch64 | mldsa | `mldsa_rej_uniform_eta4_variable_time` | yes | yes | yes | 344 listed | yes | raw |  |
+| aarch64 | mldsa | `mldsa_rej_uniform_variable_time` | yes | yes | yes | 580 listed | yes | safe |  |
+| aarch64 | mldsa | `mldsa_rej_uniform_eta2_variable_time` | yes | yes | yes | 372 listed | yes | safe |  |
+| aarch64 | mldsa | `mldsa_rej_uniform_eta4_variable_time` | yes | yes | yes | 344 listed | yes | safe |  |
 | aarch64 | mlkem | `mlkem_basemul_k2` | yes | yes | no | 664 listed | yes | safe |  |
 | aarch64 | mlkem | `mlkem_basemul_k3` | yes | yes | no | 880 listed | yes | safe |  |
 | aarch64 | mlkem | `mlkem_basemul_k4` | yes | yes | no | 1096 listed | yes | safe |  |
@@ -41,7 +41,7 @@ Columns:
 | aarch64 | mlkem | `mlkem_mulcache_compute` | yes | yes | no | 108 listed | yes | safe |  |
 | aarch64 | mlkem | `mlkem_ntt` | yes | yes | no | 1284 listed | yes | safe |  |
 | aarch64 | mlkem | `mlkem_reduce` | yes | yes | no | 292 listed | yes | safe |  |
-| aarch64 | mlkem | `mlkem_rej_uniform_variable_time` | yes | yes | yes | 600 listed | yes | raw |  |
+| aarch64 | mlkem | `mlkem_rej_uniform_variable_time` | yes | yes | yes | 600 listed | yes | safe |  |
 | aarch64 | mlkem | `mlkem_tobytes` | yes | yes | no | 344 listed | yes | safe |  |
 | aarch64 | mlkem | `mlkem_tomont` | yes | yes | no | 212 listed | yes | safe |  |
 | aarch64 | sha3 | `sha3_keccak2_f1600` | yes | yes | no | 644 listed | yes | safe | Sha3 |
@@ -79,7 +79,7 @@ Columns:
 | x86_64 | mlkem | `mlkem_mulcache_compute_x86` | yes | no | no | 328 listed | yes | safe | Avx2 |
 | x86_64 | mlkem | `mlkem_ntt_x86` | no | no | no | 3074 listed | yes | safe | Avx2 |
 | x86_64 | mlkem | `mlkem_reduce` | yes | yes | no | 859 listed | yes | safe | Avx2 |
-| x86_64 | mlkem | `mlkem_rej_uniform_variable_time` | yes | yes | yes | 260 listed | yes | raw |  |
+| x86_64 | mlkem | `mlkem_rej_uniform_variable_time` | yes | yes | yes | 260 listed | yes | safe | Avx2 |
 | x86_64 | mlkem | `mlkem_tobytes` | yes | no | no | 769 listed | yes | safe | Avx2 |
 | x86_64 | mlkem | `mlkem_tomont` | yes | no | no | 549 listed | yes | safe | Avx2 |
 | x86_64 | mlkem | `mlkem_unpack` | yes | no | no | 759 listed | yes | safe | Avx2 |

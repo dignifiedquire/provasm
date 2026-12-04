@@ -128,3 +128,54 @@ pub fn mldsa_polyz_unpack_19_arm(r: &mut [i32; 256], b: &[u8; 640]) {
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_polyz_unpack_19_arm(r.as_mut_ptr(), b.as_ptr(), tables::MLDSA_POLYZ_UNPACK_19_INDICES.0.as_ptr()) }
 }
+
+/// Runs [`raw::mldsa_rej_uniform_variable_time`] on arguments of the lengths and alignments it needs.
+///
+/// The result is the one `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` states if its conditions on values hold.
+///
+/// A build fails unless `N.is_multiple_of(24)`.
+#[must_use]
+pub fn mldsa_rej_uniform_variable_time<const N: usize>(r: &mut [i32; 256], buf: &[u8; N]) -> u64 {
+    #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
+    let buflen = const {
+        assert!(N.is_multiple_of(24));
+        N as u64
+    };
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
+    unsafe { raw::mldsa_rej_uniform_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLDSA_REJ_UNIFORM_TABLE.0.as_ptr()) }
+}
+
+/// Runs [`raw::mldsa_rej_uniform_eta2_variable_time`] on arguments of the lengths and alignments it needs.
+///
+/// The result is the one `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` states if its conditions on values hold.
+///
+/// A build fails unless `N.is_multiple_of(8) && N >= 8`.
+#[must_use]
+pub fn mldsa_rej_uniform_eta2_variable_time<const N: usize>(r: &mut [i32; 256], buf: &[u8; N]) -> u64 {
+    #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
+    let buflen = const {
+        assert!(N.is_multiple_of(8) && N >= 8);
+        N as u64
+    };
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
+    unsafe { raw::mldsa_rej_uniform_eta2_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLDSA_REJ_UNIFORM_ETA_TABLE.0.as_ptr()) }
+}
+
+/// Runs [`raw::mldsa_rej_uniform_eta4_variable_time`] on arguments of the lengths and alignments it needs.
+///
+/// The result is the one `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` states if its conditions on values hold.
+///
+/// A build fails unless `N.is_multiple_of(8) && N >= 8`.
+#[must_use]
+pub fn mldsa_rej_uniform_eta4_variable_time<const N: usize>(r: &mut [i32; 256], buf: &[u8; N]) -> u64 {
+    #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
+    let buflen = const {
+        assert!(N.is_multiple_of(8) && N >= 8);
+        N as u64
+    };
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
+    unsafe { raw::mldsa_rej_uniform_eta4_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLDSA_REJ_UNIFORM_ETA_TABLE.0.as_ptr()) }
+}

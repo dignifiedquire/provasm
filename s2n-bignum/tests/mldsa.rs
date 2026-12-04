@@ -94,6 +94,18 @@ mod routines {
     pub(crate) fn polyz_unpack_19(r: &mut Polynomial, b: &[u8; 640]) {
         mldsa::mldsa_polyz_unpack_19_arm(&mut r.0, b);
     }
+
+    pub(crate) fn rej_uniform(r: &mut [i32; 256], buf: &[u8; 840]) -> u64 {
+        mldsa::mldsa_rej_uniform_variable_time(r, buf)
+    }
+
+    pub(crate) fn rej_uniform_eta2(r: &mut [i32; 256], buf: &[u8; 136]) -> u64 {
+        mldsa::mldsa_rej_uniform_eta2_variable_time(r, buf)
+    }
+
+    pub(crate) fn rej_uniform_eta4(r: &mut [i32; 256], buf: &[u8; 272]) -> u64 {
+        mldsa::mldsa_rej_uniform_eta4_variable_time(r, buf)
+    }
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -535,7 +547,6 @@ fn nttunpack_moves_each_coefficient_to_the_position_in_the_proof() {
     }
 }
 
-#[cfg(target_arch = "x86_64")]
 fn check_sampler<const N: usize>(
     routine: fn(&mut [i32; 256], &[u8; N]) -> u64,
     width: usize,
@@ -550,7 +561,6 @@ fn check_sampler<const N: usize>(
     }
 }
 
-#[cfg(target_arch = "x86_64")]
 #[test]
 fn rej_uniform_keeps_the_first_256_values_below_the_modulus() {
     check_sampler(routines::rej_uniform, 24, |field| {
@@ -559,7 +569,6 @@ fn rej_uniform_keeps_the_first_256_values_below_the_modulus() {
     });
 }
 
-#[cfg(target_arch = "x86_64")]
 #[test]
 fn rej_uniform_eta2_maps_each_accepted_nibble_as_fips204_does() {
     check_sampler(routines::rej_uniform_eta2, 4, |nibble| {
@@ -567,7 +576,6 @@ fn rej_uniform_eta2_maps_each_accepted_nibble_as_fips204_does() {
     });
 }
 
-#[cfg(target_arch = "x86_64")]
 #[test]
 fn rej_uniform_eta4_maps_each_accepted_nibble_as_fips204_does() {
     check_sampler(routines::rej_uniform_eta4, 4, |nibble| {

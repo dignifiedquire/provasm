@@ -76,6 +76,23 @@ pub fn mlkem_reduce(a: &mut Aligned<[i16; 256]>, _cpu: Avx2) {
     unsafe { raw::mlkem_reduce(a.0.as_mut_ptr()) }
 }
 
+/// Runs [`raw::mlkem_rej_uniform_variable_time`] on arguments of the lengths and alignments it needs.
+///
+/// The result is the one `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` states if its conditions on values hold.
+///
+/// A build fails unless `N.is_multiple_of(12)`.
+#[must_use]
+pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: &[u8; N], _cpu: Avx2) -> u64 {
+    #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
+    let buflen = const {
+        assert!(N.is_multiple_of(12));
+        N as u64
+    };
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
+    unsafe { raw::mlkem_rej_uniform_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLKEM_REJ_UNIFORM_TABLE.0.as_ptr()) }
+}
+
 /// Runs [`raw::mlkem_tobytes`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLKEM_TOBYTES_SUBROUTINE_CORRECT` states if its conditions on values hold.

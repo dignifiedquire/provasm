@@ -42,7 +42,7 @@
 /// The arguments must meet the preconditions of the theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT`.
 #[must_use]
 #[unsafe(naked)]
-pub unsafe extern "C" fn mldsa_rej_uniform_eta2_variable_time(r: *mut i32, buf: *const u8, buflen: u32, table: *const u8) -> u64 {
+pub unsafe extern "C" fn mldsa_rej_uniform_eta2_variable_time(r: *mut i32, buf: *const u8, buflen: u64, table: *const u8) -> u64 {
     core::arch::naked_asm!(
         "sub sp, sp, #0x240",
         "mov x7, #0x1",
