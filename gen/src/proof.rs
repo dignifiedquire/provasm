@@ -8,24 +8,31 @@ use crate::{
 };
 
 /// Where the machine code of a proof comes from.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Code {
     /// The proof file lists the bytes, checked against the object file upstream.
     Listed(Vec<u8>),
     /// The proof loads the bytes from the object file.
     FromObject,
-    /// The proof is stated for any address of the data the code refers to.
-    Relocated,
+    /// The proof lists the bytes and is stated for any address of the data they refer to.
+    Relocated {
+        /// The code as an object file holds it, each reference with a displacement of zero.
+        bytes: Vec<u8>,
+        /// The offset of each field the linker fills in.
+        references: Vec<usize>,
+    },
     /// The proof file names no machine code for this routine.
     Missing,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Proof {
     pub(crate) code: Code,
     pub(crate) is_correct: bool,
     pub(crate) is_safe: bool,
-    /// The argument names of each distinct `C_ARGUMENTS` list in the file.
+    /// The `..._SUBROUTINE_CORRECT` and `..._SUBROUTINE_SAFE` theorems the file proves.
+    pub(crate) theorems: Vec<String>,
+    /// The argument names of each distinct `C_ARGUMENTS` list in the subroutine theorems.
     pub(crate) arguments: Vec<Vec<String>>,
     /// Every `aligned <bytes> <name>` condition in the file.
     pub(crate) alignments: Vec<(String, u32)>,
@@ -34,7 +41,7 @@ pub(crate) struct Proof {
 }
 
 /// What the subroutine theorems state about a byte count.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Length {
     pub(crate) name: String,
     /// The pointers of the `(<pointer>,val <length>)` regions.
@@ -67,7 +74,7 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
     ]
     .iter()
     .find_map(|keyword| {
-        let (_, list) = text.match_indices(keyword).find_map(|(start, _)| {
+        let (head, list) = text.match_indices(keyword).find_map(|(start, _)| {
             let rest = text.get(start + keyword.len()..)?;
             let rest = rest.strip_prefix(|c: char| c.is_whitespace())?;
             let end = rest.find(['[', ';']).unwrap_or(rest.len());
@@ -77,12 +84,20 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
         Some(match *keyword {
             "define_assert_from_elf" => Code::Listed(bytes(list, arch)),
             "define_from_elf" => Code::FromObject,
-            _ => Code::Relocated,
+            _ => {
+                let relocated = match arch {
+                    Arch::Aarch64 => relocated_words(list),
+                    Arch::X86_64 => relocated_bytes(&text, head, list),
+                };
+                let (bytes, references) = relocated?;
+                Code::Relocated { bytes, references }
+            }
         })
     })
     .unwrap_or(Code::Missing);
     let mut arguments: Vec<Vec<String>> = Vec::new();
-    for (_, list) in text.split("C_ARGUMENTS").skip(1).filter_map(|rest| {
+    let stated = statements(&text).join(" ");
+    for (_, list) in stated.split("C_ARGUMENTS").skip(1).filter_map(|rest| {
         rest.trim_start()
             .strip_prefix('[')?
             .split_once(']')
@@ -114,10 +129,87 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
         code,
         is_correct: text.contains("_SUBROUTINE_CORRECT ="),
         is_safe: text.contains("_SUBROUTINE_SAFE ="),
+        theorems: theorems(&text),
         arguments,
         alignments,
         lengths: lengths(&text),
     }
+}
+
+fn theorems(text: &str) -> Vec<String> {
+    let names = text
+        .split("\nlet ")
+        .filter_map(|theorem| theorem.split_whitespace().next());
+    names
+        .filter(|name| name.ends_with("_SUBROUTINE_CORRECT") || name.ends_with("_SUBROUTINE_SAFE"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Returns the code and the reference offsets of an `aarch64` list with relocated instructions.
+fn relocated_words(list: &str) -> Option<(Vec<u8>, Vec<usize>)> {
+    let (list, _) = list.strip_prefix('[')?.split_once("]);;")?;
+    let mut bytes = Vec::new();
+    let mut references = Vec::new();
+    for entry in list.split(';').map(str::trim) {
+        let numbers = || {
+            let (_, numbers) = entry.split_once("`:num`),")?;
+            let numbers = numbers.strip_suffix(')')?.split(',');
+            let numbers: Option<Vec<u32>> = numbers.map(|n| n.trim().parse().ok()).collect();
+            numbers
+        };
+        let word = if let Some(word) = entry.strip_prefix("w 0x") {
+            u32::from_str_radix(word, 16).ok()?
+        } else if entry.starts_with("ADRP ") {
+            let [0, offset, register @ 0..32] = *numbers()?.as_slice() else {
+                return None;
+            };
+            if usize::try_from(offset).ok()? != bytes.len() {
+                return None;
+            }
+            references.push(bytes.len());
+            0x9000_0000 | register
+        } else if entry.starts_with("ADD_rri64 ") {
+            let [0, to @ 0..32, from] = *numbers()?.as_slice() else {
+                return None;
+            };
+            if to != from {
+                return None;
+            }
+            references.push(bytes.len());
+            0x9100_0000 | (from << 5) | to
+        } else {
+            return None;
+        };
+        bytes.extend(word.to_le_bytes());
+    }
+    Some((bytes, references))
+}
+
+/// Returns the code and the reference offsets of an `x86_64` body the definition at `head` uses.
+fn relocated_bytes(text: &str, head: &str, prefix: &str) -> Option<(Vec<u8>, Vec<usize>)> {
+    let body = head
+        .split_whitespace()
+        .find(|word| word.ends_with("_body"))?;
+    let (_, definition) = text.split_once(&format!("\nlet {body} "))?;
+    let (_, definition) = definition.split_once("fun prefix b ADDR ->")?;
+    let (definition, _) = definition.split_once("]];;")?;
+    let (prefix, _) = prefix.strip_prefix('[')?.split_once(']')?;
+    let mut code = bytes(prefix, Arch::X86_64);
+    let mut references = Vec::new();
+    for (index, segment) in definition.split("ADDR").enumerate() {
+        if index > 0 {
+            let (reference, _) = segment.split_once("b[")?;
+            let reference: String = reference.split_whitespace().collect();
+            if !(reference.starts_with("(\"") && reference.ends_with(",(-4));")) {
+                return None;
+            }
+            references.push(code.len());
+            code.extend([0; 4]);
+        }
+        code.extend(bytes(segment, Arch::X86_64));
+    }
+    Some((code, references))
 }
 
 /// Returns the statement of each `..._SUBROUTINE_CORRECT` theorem for the standard ABI.
@@ -266,7 +358,7 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
 
     #[test]
     fn argument_order_and_alignment_conditions_are_collected() {
-        let text = "aligned 32 a /\\ aligned 32 zetas /\\ (aligned 16 stackpointer) ==> C_ARGUMENTS [a; zetas] s /\\ WINDOWS_C_ARGUMENTS [a; zetas] s /\\ aligned_bytes_loaded s";
+        let text = "\nlet F_LEMMA = prove\n (`C_ARGUMENTS [z; k; x] s`, TAC);;\nlet F_SUBROUTINE_CORRECT = prove\n (`!a zetas. aligned 32 a /\\ aligned 32 zetas /\\ (aligned 16 stackpointer) ==> C_ARGUMENTS [a; zetas] s /\\ WINDOWS_C_ARGUMENTS [a; zetas] s /\\ aligned_bytes_loaded s`, TAC);;";
         let proof = parse(text, "\"x86/f.o\"", Arch::X86_64);
         assert_eq!(proof.arguments, [["a", "zetas"]]);
         let expected = [("a", 32), ("zetas", 32), ("stackpointer", 16)];
@@ -332,10 +424,68 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
     }
 
     #[test]
-    fn relocated_code_is_distinguished() {
-        let text = "let k_mc, _ = define_assert_relocs_from_elf \"k_mc\"\n \"x86/curve25519/k.o\" (fun b -> []);;";
-        let proof = parse(text, "\"x86/curve25519/k.o\"", Arch::X86_64);
-        assert_eq!(proof.code, Code::Relocated);
+    fn relocated_words_keep_the_register_and_drop_the_displacement() {
+        let text = "let k_mc,data =\n  define_assert_relocs_from_elf\n    ~map_symbol_name:(function | s -> failwith (\"unknown: \" ^ s))\n    \"k_mc\"\n    \"arm/curve25519/k.o\"\n(fun w BL ADR ADRP ADD_rri64 -> [\n  w 0xd10703ff;\n  ADRP (mk_var(\"k_data\",`:num`),0,4,19);\n  ADD_rri64 (mk_var(\"k_data\",`:num`),0,19,19);\n  w 0xd65f03c0\n]);;";
+        let proof = parse(text, "\"arm/curve25519/k.o\"", Arch::Aarch64);
+        let bytes = [0xd107_03ffu32, 0x9000_0013, 0x9100_0273, 0xd65f_03c0];
+        let expected = Code::Relocated {
+            bytes: bytes.into_iter().flat_map(u32::to_le_bytes).collect(),
+            references: vec![4, 8],
+        };
+        assert_eq!(proof.code, expected);
+    }
+
+    #[test]
+    fn relocated_words_at_another_offset_or_between_registers_are_missing() {
+        let list = |entries: &str| format!("[\n  w 0xd10703ff;\n  {entries}\n]);;");
+        let reference = "(mk_var(\"k_data\",`:num`)";
+        assert!(relocated_words(&list(&format!("ADRP {reference},0,4,19)"))).is_some());
+        assert_eq!(
+            relocated_words(&list(&format!("ADRP {reference},0,8,19)"))),
+            None
+        );
+        assert_eq!(
+            relocated_words(&list(&format!("ADRP {reference},8,4,19)"))),
+            None
+        );
+        assert_eq!(
+            relocated_words(&list(&format!("ADD_rri64 {reference},0,19,20)"))),
+            None
+        );
+        assert_eq!(
+            relocated_words(&list("BL (mk_var(\"f\",`:num`),0,4)")),
+            None
+        );
+    }
+
+    const X86: &str = "\nlet k_body : 'a. int list -> 'a list =\n  fun prefix b ADDR -> [b(prefix @ [\n  0x53;\n  0x4c; 0x8d; 0x15]); ADDR (\"WHOLE_READONLY_data\",(-4)); b[\n  0xc3\n]];;\nlet k_mc, _ =\n    define_assert_relocs_from_elf \"k_mc\"\n    \"x86/curve25519/k.o\"\n    (fun b ADDR -> k_body\n       [0xf3; 0x0f; 0x1e; 0xfa]\n       b ADDR);;\nlet k_windows_mc, _ =\n    define_assert_relocs_from_elf \"k_windows_mc\"\n    \"x86/curve25519/k.obj\"\n    (fun b ADDR -> k_body\n       [0xf3; 0x0f; 0x1e; 0xfa; 0x57]\n       b ADDR);;";
+
+    #[test]
+    fn relocated_bytes_follow_the_prefix_of_the_standard_abi() {
+        let proof = parse(X86, "\"x86/curve25519/k.o\"", Arch::X86_64);
+        let expected = Code::Relocated {
+            bytes: vec![
+                0xf3, 0x0f, 0x1e, 0xfa, 0x53, 0x4c, 0x8d, 0x15, 0, 0, 0, 0, 0xc3,
+            ],
+            references: vec![8],
+        };
+        assert_eq!(proof.code, expected);
+    }
+
+    #[test]
+    fn relocated_bytes_with_another_addend_are_missing() {
+        let text = X86.replace("(-4)", "(-8)");
+        let proof = parse(&text, "\"x86/curve25519/k.o\"", Arch::X86_64);
+        assert_eq!(proof.code, Code::Missing);
+    }
+
+    #[test]
+    fn theorems_of_both_kinds_are_named() {
+        let text = "\nlet F_SUBROUTINE_CORRECT = prove(`x`, T);;\nlet F_CORRECT = prove(`x`, T);;\nlet F_BYTE_SUBROUTINE_SAFE = prove(`x`, T);;";
+        assert_eq!(
+            theorems(text),
+            ["F_SUBROUTINE_CORRECT", "F_BYTE_SUBROUTINE_SAFE"]
+        );
     }
 
     #[test]

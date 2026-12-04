@@ -21,7 +21,17 @@ const UNSUPPORTED: [&str; 8] = [
 #[derive(Debug, PartialEq)]
 pub(crate) struct Routine {
     pub(crate) symbol: String,
+    /// The other exported labels at the address of the entry.
+    pub(crate) aliases: Vec<String>,
     pub(crate) statements: Vec<String>,
+    pub(crate) data: Option<Data>,
+}
+
+/// The read-only words a source defines after its code.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Data {
+    pub(crate) symbol: String,
+    pub(crate) words: Vec<u64>,
 }
 
 struct Macro {
@@ -219,13 +229,26 @@ fn label(statement: &str) -> Option<(&str, &str)> {
     is_name.then_some((name, rest.trim()))
 }
 
+fn word(text: &str) -> Option<u64> {
+    let text = text.trim();
+    match text.strip_prefix("0x") {
+        Some(hex) => u64::from_str_radix(hex, 16).ok(),
+        None => text.parse().ok(),
+    }
+}
+
 /// Reduces a whole source file to the body of its one exported routine.
 pub(crate) fn routine(statements: &[String], context: &str) -> Result<Routine> {
+    let unsupported = |message: String| Error::unsupported(context, message);
     let mut exported = Vec::new();
     let mut symbol = None;
+    let mut aliases = Vec::new();
+    let mut entry = 0;
     let mut body: Vec<String> = Vec::new();
+    let mut data: Option<Data> = None;
     let mut is_note = false;
     let mut is_finished = false;
+    let mut is_data = false;
     for statement in statements {
         let (word, operands) = statement.split_once(' ').unwrap_or((statement, ""));
         if is_note {
@@ -238,32 +261,50 @@ pub(crate) fn routine(statements: &[String], context: &str) -> Result<Routine> {
             ".globl" | ".global" => exported.push(operands.trim().to_owned()),
             ".hidden" | ".type" | ".size" | ".intel_syntax" => {}
             _ if word.starts_with(".cfi_") => {}
-            ".arch" | ".arch_extension" | ".cpu" => body.push(statement.clone()),
             ".section" if is_trailer => is_finished = true,
+            ".section" if is_finished && !is_data && operands.trim() == ".rodata" => is_data = true,
+            ".quad" if is_data => {
+                let Some(data) = &mut data else {
+                    return Err(unsupported("data before its label".to_owned()));
+                };
+                for item in operands.split(',') {
+                    let value =
+                        self::word(item).ok_or_else(|| unsupported(format!("data item {item}")))?;
+                    data.words.push(value);
+                }
+            }
+            _ if is_data => match label(statement) {
+                Some((name, "")) if data.is_none() => {
+                    data = Some(Data {
+                        symbol: name.to_owned(),
+                        words: Vec::new(),
+                    });
+                }
+                _ => return Err(unsupported(format!("in the data: {statement}"))),
+            },
+            ".arch" | ".arch_extension" | ".cpu" => body.push(statement.clone()),
             ".text" | ".balign" | ".p2align" if symbol.is_none() => {}
             ".section" | ".text" | ".data" | ".bss" => {
-                return Err(Error::unsupported(
-                    context,
-                    format!("section change {statement}"),
-                ));
+                return Err(unsupported(format!("section change {statement}")));
             }
             _ if is_finished => {
-                return Err(Error::unsupported(
-                    context,
-                    format!("code after the end: {statement}"),
-                ));
+                return Err(unsupported(format!("code after the end: {statement}")));
             }
             _ => match label(statement) {
                 Some((name, rest)) if exported.iter().any(|export| export == name) => {
-                    if symbol.replace(name.to_owned()).is_some() || !rest.is_empty() {
-                        return Err(Error::unsupported(context, "more than one entry point"));
+                    if !rest.is_empty() || (symbol.is_some() && body.len() != entry) {
+                        return Err(unsupported("more than one entry point".to_owned()));
+                    }
+                    match &symbol {
+                        Some(_) => aliases.push(name.to_owned()),
+                        None => {
+                            symbol = Some(name.to_owned());
+                            entry = body.len();
+                        }
                     }
                 }
                 _ if symbol.is_none() => {
-                    return Err(Error::unsupported(
-                        context,
-                        format!("before the entry: {statement}"),
-                    ));
+                    return Err(unsupported(format!("before the entry: {statement}")));
                 }
                 Some((name, rest)) => {
                     body.push(format!("{name}:"));
@@ -276,10 +317,15 @@ pub(crate) fn routine(statements: &[String], context: &str) -> Result<Routine> {
         }
     }
     let Some(symbol) = symbol else {
-        return Err(Error::unsupported(context, "no exported entry point"));
+        return Err(unsupported("no exported entry point".to_owned()));
     };
     let statements = numeric_labels(&body, context)?;
-    Ok(Routine { symbol, statements })
+    Ok(Routine {
+        symbol,
+        aliases,
+        statements,
+        data,
+    })
 }
 
 /// Label numbers that no assembler reads as a binary literal.
@@ -465,9 +511,30 @@ mod tests {
     }
 
     #[test]
-    fn data_section_is_refused() {
-        let source = ".globl f\nf:\nret\n.section .rodata\n.quad 1\n";
-        assert!(reduce(source).is_err());
+    fn data_after_the_code_is_collected_under_its_label() {
+        let source = ".globl f\nf:\nadrp x1, f_constant\nret\n.section .note.GNU-stack,\"\",%progbits\n.section .rodata\n.type f_constant, %object\nf_constant:\n.quad 0x10\n.quad 2, 3\n";
+        let reduced = reduce(source).unwrap();
+        assert_eq!(reduced.statements, ["adrp x1, f_constant", "ret"]);
+        let data = reduced.data.unwrap();
+        assert_eq!(data.symbol, "f_constant");
+        assert_eq!(data.words, [16, 2, 3]);
+    }
+
+    #[test]
+    fn data_of_an_unread_form_is_refused() {
+        let end = ".globl f\nf:\nret\n.section .note.GNU-stack,\"\",%progbits\n.section .rodata\n";
+        assert!(reduce(&format!("{end}.quad 1\n")).is_err());
+        assert!(reduce(&format!("{end}t:\n.byte 1\n")).is_err());
+        assert!(reduce(&format!("{end}t:\n.quad 1\nu:\n.quad 2\n")).is_err());
+        assert!(reduce(&format!("{end}t:\n.quad 1+1\n")).is_err());
+        assert!(reduce(".globl f\nf:\nret\n.section .rodata\nt:\n.quad 1\n").is_err());
+    }
+
+    #[test]
+    fn exported_label_at_the_entry_is_an_alias() {
+        let reduced = reduce(".globl f\n.globl g\nf:\ng:\nret\n").unwrap();
+        assert_eq!(reduced.symbol, "f");
+        assert_eq!(reduced.aliases, ["g"]);
     }
 
     #[test]

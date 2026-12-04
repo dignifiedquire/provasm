@@ -9,7 +9,11 @@ description = "Formally verified assembly routines from s2n-bignum, exposed in R
 [dependencies]
 cpufeatures = "0.3"
 
+[dev-dependencies]
+num-bigint = "0.4"
+
 [features]
+curve25519 = []
 mldsa = []
 mlkem = []
 sha3 = []

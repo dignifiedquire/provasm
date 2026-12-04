@@ -94,6 +94,8 @@ pub(crate) struct Table {
     pub(crate) source: String,
     /// The routines that take the table, each with the argument it is passed as.
     pub users: Vec<(String, &'static str)>,
+    /// The routines whose code refers to the table.
+    pub(crate) readers: Vec<String>,
 }
 
 /// Returns the values of the list that `text` defines as `name`.
@@ -163,7 +165,9 @@ fn fits(element: &str, value: i128) -> bool {
     (min..=max).contains(&value)
 }
 
-/// Returns the tables bound to the arguments of `routines`.
+/// Returns the tables bound to the arguments of `routines` and those their sources define.
+///
+/// Sources defining the same words share a table.
 ///
 /// # Errors
 ///
@@ -242,6 +246,28 @@ pub(crate) fn load(root: &Path, routines: &[Routine]) -> Result<Vec<Table>> {
                 values,
                 source: binding.file.to_owned(),
                 users: vec![user],
+                readers: Vec::new(),
+            }),
+        }
+    }
+    for routine in routines {
+        let Some(data) = &routine.data else { continue };
+        let values: Vec<i128> = data.words.iter().copied().map(i128::from).collect();
+        let is_same = |table: &&mut Table| {
+            let is_beside = table.arch == routine.arch && table.family == routine.family;
+            is_beside && !table.readers.is_empty() && table.values == values
+        };
+        match tables.iter_mut().find(is_same) {
+            Some(table) => table.readers.push(routine.name()),
+            None => tables.push(Table {
+                family: routine.family,
+                arch: routine.arch,
+                name: data.symbol.to_uppercase(),
+                element: "u64",
+                values,
+                source: routine.source(),
+                users: Vec::new(),
+                readers: vec![routine.name()],
             }),
         }
     }

@@ -59,12 +59,13 @@ fn run(command: &str, workspace: &Path, targets: &[String]) -> Result<bool> {
             Ok(true)
         }
         "check" => {
+            let tables = tables::load(&checkout, &routines)?;
             let mut is_clean = true;
             let selected = check::TARGETS
                 .into_iter()
                 .filter(|(target, _)| targets.is_empty() || targets.iter().any(|t| t == target));
             for (target, arch) in selected {
-                let report = check::check(workspace, &routines, target, arch)?;
+                let report = check::check(workspace, &routines, &tables, target, arch)?;
                 println!(
                     "{target}: {} identical, {} different, {} without listed bytes",
                     report.identical,

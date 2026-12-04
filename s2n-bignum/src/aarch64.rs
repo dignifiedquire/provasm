@@ -2,6 +2,9 @@
 
 //! Routines for `aarch64`.
 
+#[cfg(feature = "curve25519")]
+pub mod curve25519;
+
 #[cfg(feature = "mldsa")]
 pub mod mldsa;
 

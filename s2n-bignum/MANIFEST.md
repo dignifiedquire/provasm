@@ -8,7 +8,9 @@ Columns:
 - *Timing and bounds proof*: it has a `SUBROUTINE_SAFE` theorem, which states that
   branches and addresses depend on public values only and that accesses stay in bounds.
   This is not Rust's notion of safety.
-- *Bytes*: where the proved machine code comes from.
+- *Bytes*: where the proved machine code comes from. A routine with the bytes of
+  another is a second label at the same address. Relocated code refers to a table
+  of the crate, and its theorem holds for any address of the table within reach.
 - *Notice*: the licence of the source requires the copyright notice to be kept.
 - *Rust function*: `safe` if the crate has a safe function whose types carry the
   lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`
@@ -17,6 +19,56 @@ Columns:
 
 | Architecture | Family | Routine | Functional proof | Timing and bounds proof | Variable time | Bytes | Notice | Rust function | CPU |
 |---|---|---|---|---|---|---|---|---|---|
+| aarch64 | curve25519 | `bignum_add_p25519` | yes | no | no | 80 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_cmul_p25519` | yes | no | no | 136 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_cmul_p25519_alt` | yes | no | no | of `bignum_cmul_p25519` | no | safe |  |
+| aarch64 | curve25519 | `bignum_double_p25519` | yes | no | no | 72 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_inv_p25519` | yes | yes | no | 4132 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_invsqrt_p25519` | yes | no | no | 2060 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_invsqrt_p25519_alt` | yes | no | no | 1512 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_madd_n25519` | yes | yes | no | 1052 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_madd_n25519_alt` | yes | yes | no | 780 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_mod_m25519` | yes | yes | no | 264 listed | no | raw |  |
+| aarch64 | curve25519 | `bignum_mod_m25519_4` | yes | no | no | 88 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_mod_n25519` | yes | yes | no | 304 listed | no | raw |  |
+| aarch64 | curve25519 | `bignum_mod_n25519_4` | yes | no | no | 128 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_mod_p25519_4` | yes | no | no | 76 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_mul_p25519` | yes | no | no | 724 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_mul_p25519_alt` | yes | no | no | 404 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_neg_p25519` | yes | yes | no | 80 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_optneg_p25519` | yes | no | no | 84 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_sqr_p25519` | yes | no | no | 556 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_sqr_p25519_alt` | yes | no | no | 316 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_sqrt_p25519` | yes | no | no | 2088 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_sqrt_p25519_alt` | yes | no | no | 1540 listed | no | safe |  |
+| aarch64 | curve25519 | `bignum_sub_p25519` | yes | no | no | 72 listed | no | safe |  |
+| aarch64 | curve25519 | `curve25519_ladderstep` | yes | no | no | 6444 listed | no | safe |  |
+| aarch64 | curve25519 | `curve25519_ladderstep_alt` | yes | no | no | 3924 listed | no | safe |  |
+| aarch64 | curve25519 | `curve25519_pxscalarmul` | yes | no | no | 6524 listed | no | safe |  |
+| aarch64 | curve25519 | `curve25519_pxscalarmul_alt` | yes | no | no | 4004 listed | no | safe |  |
+| aarch64 | curve25519 | `curve25519_x25519` | yes | no | no | 9520 listed | no | safe |  |
+| aarch64 | curve25519 | `curve25519_x25519_alt` | yes | no | no | 15052 listed | no | safe |  |
+| aarch64 | curve25519 | `curve25519_x25519_byte` | yes | yes | no | 10232 listed | no | safe |  |
+| aarch64 | curve25519 | `curve25519_x25519_byte_alt` | yes | yes | no | 15764 listed | no | safe |  |
+| aarch64 | curve25519 | `curve25519_x25519base` | yes | no | no | 11292 listed, relocated | no | safe |  |
+| aarch64 | curve25519 | `curve25519_x25519base_alt` | yes | no | no | 8788 listed, relocated | no | safe |  |
+| aarch64 | curve25519 | `curve25519_x25519base_byte` | yes | yes | no | 11772 listed, relocated | no | safe |  |
+| aarch64 | curve25519 | `curve25519_x25519base_byte_alt` | yes | yes | no | 9268 listed, relocated | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_decode` | yes | yes | no | 2516 listed | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_decode_alt` | yes | yes | no | 1968 listed | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_encode` | yes | yes | no | 264 listed | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_epadd` | yes | no | no | 6920 listed | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_epadd_alt` | yes | no | no | 4080 listed | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_epdouble` | yes | no | no | 5340 listed | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_epdouble_alt` | yes | no | no | 3132 listed | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_pdouble` | yes | no | no | 4620 listed | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_pdouble_alt` | yes | no | no | 2732 listed | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_pepadd` | yes | no | no | 5368 listed | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_pepadd_alt` | yes | no | no | 3152 listed | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_scalarmulbase` | yes | yes | no | 12072 listed, relocated | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_scalarmulbase_alt` | yes | yes | no | 9248 listed, relocated | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_scalarmuldouble` | yes | yes | no | 32168 listed, relocated | no | safe |  |
+| aarch64 | curve25519 | `edwards25519_scalarmuldouble_alt` | yes | yes | no | 22184 listed, relocated | no | safe |  |
 | aarch64 | mldsa | `mldsa_caddq` | yes | yes | no | 92 listed | yes | safe |  |
 | aarch64 | mldsa | `mldsa_chknorm` | yes | yes | no | 100 listed | yes | safe |  |
 | aarch64 | mldsa | `mldsa_decompose_32` | yes | yes | no | 208 listed | yes | safe |  |
@@ -52,6 +104,56 @@ Columns:
 | aarch64 | sha3 | `sha3_keccak_f1600` | yes | yes | no | 1152 listed | yes | safe |  |
 | aarch64 | sha3 | `sha3_keccak_f1600_alt` | yes | yes | no | 428 listed | yes | safe | Sha3 |
 | aarch64 | sha3 | `sha3_keccak_f1600_alt2` | yes | yes | no | 976 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_add_p25519` | yes | no | no | 94 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_cmul_p25519` | yes | no | no | 118 listed | no | safe | Adx |
+| x86_64 | curve25519 | `bignum_cmul_p25519_alt` | yes | no | no | 138 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_double_p25519` | yes | no | no | 91 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_inv_p25519` | yes | yes | no | 5052 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_invsqrt_p25519` | yes | no | no | 1942 listed | no | safe | Adx |
+| x86_64 | curve25519 | `bignum_invsqrt_p25519_alt` | yes | no | no | 1990 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_madd_n25519` | yes | yes | no | 1035 listed | no | safe | Adx |
+| x86_64 | curve25519 | `bignum_madd_n25519_alt` | yes | yes | no | 1006 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_mod_m25519` | yes | yes | no | 338 listed | no | raw |  |
+| x86_64 | curve25519 | `bignum_mod_m25519_4` | yes | no | no | 103 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_mod_n25519` | yes | yes | no | 392 listed | no | raw |  |
+| x86_64 | curve25519 | `bignum_mod_n25519_4` | yes | no | no | 157 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_mod_p25519_4` | yes | no | no | 93 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_mul_p25519` | yes | no | no | 455 listed | no | safe | Adx |
+| x86_64 | curve25519 | `bignum_mul_p25519_alt` | yes | no | no | 460 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_neg_p25519` | yes | yes | no | 86 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_optneg_p25519` | yes | no | no | 116 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_sqr_p25519` | yes | no | no | 391 listed | no | safe | Adx |
+| x86_64 | curve25519 | `bignum_sqr_p25519_alt` | yes | no | no | 417 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_sqrt_p25519` | yes | no | no | 1956 listed | no | safe | Adx |
+| x86_64 | curve25519 | `bignum_sqrt_p25519_alt` | yes | no | no | 2004 listed | no | safe |  |
+| x86_64 | curve25519 | `bignum_sub_p25519` | yes | no | no | 76 listed | no | safe |  |
+| x86_64 | curve25519 | `curve25519_ladderstep` | yes | no | no | 5370 listed | no | safe | Adx |
+| x86_64 | curve25519 | `curve25519_ladderstep_alt` | yes | no | no | 5550 listed | no | safe |  |
+| x86_64 | curve25519 | `curve25519_pxscalarmul` | yes | no | no | 5664 listed | no | safe | Adx |
+| x86_64 | curve25519 | `curve25519_pxscalarmul_alt` | yes | no | no | 5842 listed | no | safe |  |
+| x86_64 | curve25519 | `curve25519_x25519` | yes | yes | no | 20950 listed | no | safe | Adx |
+| x86_64 | curve25519 | `curve25519_x25519_byte` | yes | no | no | of `curve25519_x25519` | no | safe | Adx |
+| x86_64 | curve25519 | `curve25519_x25519_alt` | yes | yes | no | 21815 listed | no | safe |  |
+| x86_64 | curve25519 | `curve25519_x25519_byte_alt` | yes | no | no | of `curve25519_x25519_alt` | no | safe |  |
+| x86_64 | curve25519 | `curve25519_x25519base` | yes | yes | no | 11896 listed, relocated | no | safe | Adx |
+| x86_64 | curve25519 | `curve25519_x25519base_byte` | yes | no | no | of `curve25519_x25519base` | no | safe | Adx |
+| x86_64 | curve25519 | `curve25519_x25519base_alt` | yes | yes | no | 12109 listed, relocated | no | safe |  |
+| x86_64 | curve25519 | `curve25519_x25519base_byte_alt` | yes | no | no | of `curve25519_x25519base_alt` | no | safe |  |
+| x86_64 | curve25519 | `edwards25519_decode` | yes | yes | no | 2434 listed | no | safe | Adx |
+| x86_64 | curve25519 | `edwards25519_decode_alt` | yes | yes | no | 2482 listed | no | safe |  |
+| x86_64 | curve25519 | `edwards25519_encode` | yes | yes | no | 51 listed | no | safe |  |
+| x86_64 | curve25519 | `edwards25519_epadd` | yes | no | no | 4920 listed | no | safe | Adx |
+| x86_64 | curve25519 | `edwards25519_epadd_alt` | yes | no | no | 5089 listed | no | safe |  |
+| x86_64 | curve25519 | `edwards25519_epdouble` | yes | no | no | 3839 listed | no | safe | Adx |
+| x86_64 | curve25519 | `edwards25519_epdouble_alt` | yes | no | no | 4023 listed | no | safe |  |
+| x86_64 | curve25519 | `edwards25519_pdouble` | yes | no | no | 3355 listed | no | safe | Adx |
+| x86_64 | curve25519 | `edwards25519_pdouble_alt` | yes | no | no | 3498 listed | no | safe |  |
+| x86_64 | curve25519 | `edwards25519_pepadd` | yes | no | no | 3913 listed | no | safe | Adx |
+| x86_64 | curve25519 | `edwards25519_pepadd_alt` | yes | no | no | 3942 listed | no | safe |  |
+| x86_64 | curve25519 | `edwards25519_scalarmulbase` | yes | yes | no | 12410 listed, relocated | no | safe | Adx |
+| x86_64 | curve25519 | `edwards25519_scalarmulbase_alt` | yes | yes | no | 12664 listed, relocated | no | safe |  |
+| x86_64 | curve25519 | `edwards25519_scalarmuldouble` | yes | yes | no | 28133 listed, relocated | no | safe | Adx |
+| x86_64 | curve25519 | `edwards25519_scalarmuldouble_alt` | yes | yes | no | 28621 listed, relocated | no | safe |  |
 | x86_64 | mldsa | `mldsa_caddq` | yes | yes | no | 880 listed | yes | safe | Avx2 |
 | x86_64 | mldsa | `mldsa_chknorm` | yes | yes | no | 562 listed | yes | safe | Avx2 |
 | x86_64 | mldsa | `mldsa_decompose_32` | yes | yes | no | 2148 listed | yes | safe | Avx2 |

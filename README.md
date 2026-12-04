@@ -22,12 +22,15 @@ The status is experimental. Nothing is published, and the interface will change.
 
 | Family | Feature | aarch64 | x86_64 |
 |---|---|---|---|
+| Curve25519 | `curve25519` | 50 routines | 50 routines |
 | ML-DSA | `mldsa` | 17 routines | 19 routines |
 | ML-KEM | `mlkem` | 10 routines | 12 routines |
 | Keccak | `sha3` | 8 routines | 2 routines |
 
 `s2n-bignum/MANIFEST.md` lists every routine with its proof status. The other families of
 s2n-bignum are not generated yet.
+
+Two routines of `curve25519` take a number of any length and have only a raw function.
 
 ## What the proofs cover
 
@@ -37,6 +40,8 @@ The upstream proofs are written in HOL Light and are about bytes of machine code
   its arguments.
 - **Timing and bounds proof.** Most routines also have a theorem stating constant time and
   memory safety. The manifest shows which do not.
+- **Table addresses.** Fourteen `curve25519` routines refer to a table by address. Their
+  theorems hold for any address the instruction can reach, and the linker fails otherwise.
 - **Not covered.** The safe functions, the tables as Rust statics, and the CPU detection
   are ordinary Rust code. Tests cover them, proofs do not.
 

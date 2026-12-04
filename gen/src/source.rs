@@ -10,16 +10,21 @@ use crate::{
     proof::{self, Proof},
 };
 
-pub(crate) const FAMILIES: [&str; 3] = ["mldsa", "mlkem", "sha3"];
+pub(crate) const FAMILIES: [&str; 4] = ["curve25519", "mldsa", "mlkem", "sha3"];
 
 /// The instructions every `x86_64` CPU has.
-const BASELINE: [&str; 33] = [
-    "add", "and", "cmova", "cmp", "imul", "inc", "ja", "jae", "jb", "jmp", "jne", "jz", "mov",
-    "movabs", "movd", "movdqa", "movdqu", "movq", "movzx", "or", "pand", "pcmpgtw", "pmovmskb",
-    "psrlw", "repz", "ret", "setne", "shl", "shr", "sub", "test", "xor", "endbr64",
+const BASELINE: [&str; 61] = [
+    "adc", "add", "and", "bt", "btc", "btr", "bts", "call", "cmova", "cmovb", "cmovc", "cmove",
+    "cmovnc", "cmovns", "cmovnz", "cmovs", "cmovz", "cmp", "dec", "endbr64", "imul", "inc", "ja",
+    "jae", "jb", "jc", "jmp", "jnc", "jne", "jnz", "jz", "lea", "mov", "movabs", "movd", "movdqa",
+    "movdqu", "movq", "movzx", "mul", "neg", "not", "or", "pand", "pcmpgtw", "pmovmskb", "pop",
+    "psrlw", "push", "repz", "ret", "sar", "sbb", "setne", "shl", "shld", "shr", "shrd", "sub",
+    "test", "xor",
 ];
 /// The BMI2, POPCNT, SSSE3 and SSE4.1 instructions the `Avx2` token covers.
 const COVERED: [&str; 6] = ["pblendw", "pext", "pinsrd", "pinsrq", "popcnt", "pshufb"];
+/// The ADX and BMI2 instructions the `Adx` token covers.
+const ADX: [&str; 3] = ["adcx", "adox", "mulx"];
 const COMMON_DEFINES: [(&str, &str); 5] = [
     ("WINDOWS_ABI", "0"),
     ("S2N_BN_HIDE_SYMBOLS", "1"),
@@ -105,6 +110,7 @@ impl License {
 /// A CPU extension a routine needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Feature {
+    Adx,
     Avx2,
     Sha3,
 }
@@ -113,6 +119,7 @@ impl Feature {
     /// Returns the name of the token type in the library.
     pub(crate) fn token(self) -> &'static str {
         match self {
+            Self::Adx => "Adx",
             Self::Avx2 => "Avx2",
             Self::Sha3 => "Sha3",
         }
@@ -125,29 +132,36 @@ impl Feature {
                 Ok(directives.any(|s| s.contains("sha3")).then_some(Self::Sha3))
             }
             Arch::X86_64 => {
-                let mut has_extension = false;
+                let mut needed = None;
                 for statement in statements {
-                    has_extension |= is_x86_extension(statement, source)?;
+                    let feature = x86_extension(statement, source)?;
+                    if needed.is_some() && feature.is_some() && feature != needed {
+                        let message = "no token covers both kinds of extension";
+                        return Err(Error::unsupported(source, message));
+                    }
+                    needed = needed.or(feature);
                 }
-                Ok(has_extension.then_some(Self::Avx2))
+                Ok(needed)
             }
         }
     }
 }
 
-/// Returns whether `statement` needs an extension the `Avx2` token covers.
+/// Returns the token covering the extension `statement` needs.
 ///
 /// # Errors
 ///
 /// If the instruction is in neither list, because LLVM assembles any extension unasked.
-fn is_x86_extension(statement: &str, source: &str) -> Result<bool> {
+fn x86_extension(statement: &str, source: &str) -> Result<Option<Feature>> {
     let statement = statement.strip_prefix("{vex3} ").unwrap_or(statement);
     let mnemonic = statement.split_whitespace().next().unwrap_or_default();
     let is_wider_than_avx2 = statement.contains("zmm") || mnemonic.starts_with("vf");
     if mnemonic.ends_with(':') || mnemonic.starts_with('.') || BASELINE.contains(&mnemonic) {
-        Ok(false)
+        Ok(None)
     } else if (mnemonic.starts_with('v') && !is_wider_than_avx2) || COVERED.contains(&mnemonic) {
-        Ok(true)
+        Ok(Some(Feature::Avx2))
+    } else if ADX.contains(&mnemonic) {
+        Ok(Some(Feature::Adx))
     } else {
         let message = format!("no CPU extension is recorded for `{statement}`");
         Err(Error::unsupported(source, message))
@@ -205,6 +219,11 @@ pub(crate) struct Routine {
     pub(crate) feature: Option<Feature>,
     /// The alignment in bytes the proof asks of each argument.
     pub(crate) alignments: Vec<Option<u32>>,
+    /// The theorem stating the result.
+    pub(crate) theorem: String,
+    /// The routine whose code a second label at its entry address names.
+    pub(crate) alias_of: Option<String>,
+    pub(crate) data: Option<gas::Data>,
 }
 
 impl Routine {
@@ -217,6 +236,47 @@ impl Routine {
     pub(crate) fn source(&self) -> String {
         format!("{}/{}/{}.S", self.arch.dir(), self.family, self.stem)
     }
+}
+
+/// Returns the routine a second label at the entry of `routine` names.
+///
+/// # Errors
+///
+/// If no theorem covers the label: neither one of its own nor, with the same interface, the
+/// one of `routine`.
+fn alias(routine: &Routine, symbol: String, prototype: Prototype) -> Result<Routine> {
+    let stated = |kind: &str| {
+        let theorem = format!("{}_SUBROUTINE_{kind}", symbol.to_uppercase());
+        routine.proof.theorems.contains(&theorem).then_some(theorem)
+    };
+    let is_same = prototype == routine.prototype;
+    let theorem = match stated("CORRECT") {
+        Some(theorem) => theorem,
+        None if is_same && routine.proof.is_correct => routine.theorem.clone(),
+        None => {
+            let message = format!("no theorem states the result of {symbol}");
+            return Err(Error::unsupported(routine.source(), message));
+        }
+    };
+    let mut proof = routine.proof.clone();
+    proof.is_correct = true;
+    proof.is_safe = stated("SAFE").is_some() || (is_same && proof.is_safe);
+    Ok(Routine {
+        arch: routine.arch,
+        family: routine.family,
+        stem: routine.stem.clone(),
+        symbol,
+        license: routine.license,
+        banner: routine.banner.clone(),
+        statements: Vec::new(),
+        prototype,
+        proof,
+        feature: routine.feature,
+        alignments: Vec::new(),
+        theorem,
+        alias_of: Some(routine.name()),
+        data: None,
+    })
 }
 
 /// A source file the generator leaves out.
@@ -279,25 +339,40 @@ pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
                         .map(|s| gas::force_vex3(s))
                         .collect(),
                 };
-                let Some(prototype) = prototypes.get(&reduced.symbol).cloned() else {
-                    let message = format!("no usable prototype for {}", reduced.symbol);
-                    return Err(Error::unsupported(source, message));
+                let prototype = |symbol: &str| match prototypes.get(symbol).cloned() {
+                    Some(prototype) => widen(prototype, &source),
+                    None => {
+                        let message = format!("no usable prototype for {symbol}");
+                        Err(Error::unsupported(source.as_str(), message))
+                    }
                 };
-                let prototype = widen(prototype, &source)?;
                 let proof = proof::load(root, arch, family, &stem)?;
-                routines.push(Routine {
+                let routine = Routine {
                     arch,
                     family,
                     feature: Feature::of(arch, &statements, &source)?,
-                    alignments: alignments(&proof, prototype.arguments.len(), &source)?,
+                    prototype: prototype(&reduced.symbol)?,
+                    alignments: Vec::new(),
+                    theorem: format!("{}_SUBROUTINE_CORRECT", stem.to_uppercase()),
+                    alias_of: None,
+                    data: reduced.data,
                     proof,
                     stem,
                     symbol: reduced.symbol,
                     license,
                     banner,
                     statements,
-                    prototype,
-                });
+                };
+                let mut entries = vec![];
+                for symbol in reduced.aliases {
+                    entries.push(alias(&routine, symbol.clone(), prototype(&symbol)?)?);
+                }
+                entries.insert(0, routine);
+                for mut routine in entries {
+                    let count = routine.prototype.arguments.len();
+                    routine.alignments = alignments(&routine.proof, count, &source)?;
+                    routines.push(routine);
+                }
             }
         }
     }
@@ -343,17 +418,30 @@ mod tests {
 
     #[test]
     fn baseline_and_covered_instructions_are_told_apart() {
-        let needs = |statement| is_x86_extension(statement, "f.S").unwrap();
-        assert!(!needs("mov rax, rdi"));
-        assert!(!needs("1:"));
-        assert!(needs("{vex3} vpaddd ymm0, ymm1, ymm9"));
-        assert!(needs("pext rax, rax, r9"));
+        let needs = |statement| x86_extension(statement, "f.S").unwrap();
+        assert_eq!(needs("mov rax, rdi"), None);
+        assert_eq!(needs("1:"), None);
+        assert_eq!(needs("{vex3} vpaddd ymm0, ymm1, ymm9"), Some(Feature::Avx2));
+        assert_eq!(needs("pext rax, rax, r9"), Some(Feature::Avx2));
+        assert_eq!(needs("mulx r8, r9, [rsi]"), Some(Feature::Adx));
     }
 
     #[test]
     fn instruction_of_an_unrecorded_extension_is_refused() {
-        assert!(is_x86_extension("mulx r8, r9, [rsi]", "f.S").is_err());
-        assert!(is_x86_extension("vpaddd zmm0, zmm1, zmm2", "f.S").is_err());
+        assert!(x86_extension("pdep r8, r9, r10", "f.S").is_err());
+        assert!(x86_extension("vpaddd zmm0, zmm1, zmm2", "f.S").is_err());
+    }
+
+    #[test]
+    fn routine_needing_two_tokens_is_refused() {
+        let statements = |list: [&str; 2]| list.map(str::to_owned).to_vec();
+        let one = statements(["adcx rax, rbx", "mulx r8, r9, [rsi]"]);
+        assert_eq!(
+            Feature::of(Arch::X86_64, &one, "f.S").unwrap(),
+            Some(Feature::Adx)
+        );
+        let two = statements(["adcx rax, rbx", "pext rax, rax, r9"]);
+        assert!(Feature::of(Arch::X86_64, &two, "f.S").is_err());
     }
 
     fn prototype(ty: Type) -> Prototype {

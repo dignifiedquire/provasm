@@ -74,15 +74,93 @@ fn signature(routine: &Routine) -> String {
     format!("{}({}){result}", routine.name(), arguments.join(", "))
 }
 
-fn routine_file(routine: &Routine, commit: &str) -> String {
+/// Returns the call passing the arguments of `prototype` to the routine `name` of `target`.
+fn forward(prototype: &Prototype, name: &str, target: &Prototype) -> String {
+    let pairs = prototype.arguments.iter().zip(&target.arguments);
+    let arguments: Vec<String> = pairs
+        .map(|(argument, expected)| {
+            if argument.ty == expected.ty {
+                argument.name.clone()
+            } else {
+                format!("{}.cast()", argument.name)
+            }
+        })
+        .collect();
+    format!("super::{name}({})", arguments.join(", "))
+}
+
+/// Returns the template line of `statement`, with a reference to `symbol` as a table operand.
+fn template(statement: &str, symbol: Option<&str>, source: &str) -> Result<String> {
+    let text = literal(statement);
+    let Some(symbol) = symbol.filter(|symbol| statement.contains(symbol)) else {
+        return Ok(format!("\"{text}\""));
+    };
+    let line = if let Some(start) = text.strip_suffix(&format!(":lo12:{symbol}")) {
+        format!("concat!(\"{start}\", table_offset!())")
+    } else if let Some(start) = text.strip_suffix(symbol).filter(|s| s.starts_with("adrp ")) {
+        format!("concat!(\"{start}\", table_page!())")
+    } else if let Some((start, "")) = text.split_once(&format!("[rip+{symbol}]")) {
+        format!("\"{start}[rip+{{table}}]\"")
+    } else {
+        let message = format!("reference to the data in `{statement}`");
+        return Err(Error::unsupported(source, message));
+    };
+    Ok(line)
+}
+
+/// The macros giving the two halves of a table address in the syntax of the object format.
+const TABLE_MACROS: &str = r#"
+#[cfg(target_vendor = "apple")]
+macro_rules! table_page {
+    () => {
+        "{table}@PAGE"
+    };
+}
+#[cfg(target_vendor = "apple")]
+macro_rules! table_offset {
+    () => {
+        "{table}@PAGEOFF"
+    };
+}
+#[cfg(not(target_vendor = "apple"))]
+macro_rules! table_page {
+    () => {
+        "{table}"
+    };
+}
+#[cfg(not(target_vendor = "apple"))]
+macro_rules! table_offset {
+    () => {
+        ":lo12:{table}"
+    };
+}
+"#;
+
+/// Returns the source file of `routine`.
+fn routine_file(
+    routine: &Routine,
+    target: Option<&Routine>,
+    table: Option<&str>,
+    commit: &str,
+) -> Result<String> {
     let mut text = String::new();
     let source = routine.source();
-    let theorem = format!("{}_SUBROUTINE_CORRECT", routine.stem.to_uppercase());
+    if routine.alias_of.is_some() && target.is_none() {
+        return Err(Error::unsupported(
+            source,
+            "the routine of the entry is absent",
+        ));
+    }
+    let theorem = &routine.theorem;
     let _ = writeln!(text, "{NOTE}");
     let _ = writeln!(text, "// Source: {source} of s2n-bignum {commit}.");
     let _ = writeln!(text, "//");
     for line in &routine.banner {
         let _ = writeln!(text, "{line}");
+    }
+    let symbol = routine.data.as_ref().map(|data| data.symbol.as_str());
+    if symbol.is_some() && routine.arch == Arch::Aarch64 {
+        text.push_str(TABLE_MACROS);
     }
     let _ = writeln!(text);
     let _ = writeln!(
@@ -91,6 +169,14 @@ fn routine_file(routine: &Routine, commit: &str) -> String {
         routine.symbol
     );
     let _ = writeln!(text, "///");
+    if let Some(target) = target {
+        let _ = writeln!(
+            text,
+            "/// It has the code of [`{0}`](super::{0}()).",
+            target.name()
+        );
+        let _ = writeln!(text, "///");
+    }
     let _ = writeln!(text, "/// # Safety");
     let _ = writeln!(text, "///");
     let _ = writeln!(
@@ -99,6 +185,18 @@ fn routine_file(routine: &Routine, commit: &str) -> String {
     );
     if routine.prototype.result.is_some() {
         let _ = writeln!(text, "#[must_use]");
+    }
+    if let Some(target) = target {
+        let _ = writeln!(text, "#[inline]");
+        let _ = writeln!(text, "pub unsafe fn {} {{", signature(routine));
+        let _ = writeln!(
+            text,
+            "    // SAFETY: the caller meets the theorem, which is about the code entered here."
+        );
+        let call = forward(&routine.prototype, &target.name(), &target.prototype);
+        let _ = writeln!(text, "    unsafe {{ {call} }}");
+        let _ = writeln!(text, "}}");
+        return Ok(text);
     }
     let _ = writeln!(text, "#[unsafe(naked)]");
     let abi = routine.arch.abi();
@@ -109,11 +207,17 @@ fn routine_file(routine: &Routine, commit: &str) -> String {
     );
     let _ = writeln!(text, "    core::arch::naked_asm!(");
     for statement in &routine.statements {
-        let _ = writeln!(text, "        \"{}\",", literal(statement));
+        let _ = writeln!(text, "        {},", template(statement, symbol, &source)?);
+    }
+    if symbol.is_some() {
+        let Some(table) = table else {
+            return Err(Error::unsupported(source, "no table for the data"));
+        };
+        let _ = writeln!(text, "        table = sym super::super::tables::{table},");
     }
     let _ = writeln!(text, "    )");
     let _ = writeln!(text, "}}");
-    text
+    Ok(text)
 }
 
 fn tables_file(tables: &[&Table]) -> String {
@@ -130,6 +234,9 @@ fn tables_file(tables: &[&Table]) -> String {
         let _ = writeln!(text, "///");
         for (routine, argument) in &table.users {
             let _ = writeln!(text, "/// `{routine}` takes it as `{argument}`.");
+        }
+        for routine in &table.readers {
+            let _ = writeln!(text, "/// `{routine}` refers to it.");
         }
         let _ = writeln!(
             text,
@@ -295,7 +402,7 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
         .result
         .map(|result| format!(" -> {result}"))
         .unwrap_or_default();
-    let theorem = format!("{}_SUBROUTINE_CORRECT", routine.stem.to_uppercase());
+    let theorem = &routine.theorem;
     let mut text = String::new();
     let _ = writeln!(
         text,
@@ -356,7 +463,7 @@ fn wrappers_file(routines: &[&Routine], tables: &[&Table]) -> String {
         imports.push("tables");
     }
     let mut text = format!("{NOTE}\n\nuse super::{{{}}};\n", imports.join(", "));
-    for token in ["Aligned", "Avx2", "Sha3"] {
+    for token in ["Aligned", "Adx", "Avx2", "Sha3"] {
         let is_used = body.contains(&format!("{token}<")) || body.contains(&format!(": {token})"));
         if is_used || body.contains(&format!(": {token},")) {
             let _ = writeln!(text, "use crate::{token};");
@@ -390,7 +497,9 @@ fn manifest(routines: &[Routine], tables: &[Table], skipped: &[Exclusion], commi
         "- *Timing and bounds proof*: it has a `SUBROUTINE_SAFE` theorem, which states that",
         "  branches and addresses depend on public values only and that accesses stay in bounds.",
         "  This is not Rust's notion of safety.",
-        "- *Bytes*: where the proved machine code comes from.",
+        "- *Bytes*: where the proved machine code comes from. A routine with the bytes of",
+        "  another is a second label at the same address. Relocated code refers to a table",
+        "  of the crate, and its theorem holds for any address of the table within reach.",
         "- *Notice*: the licence of the source requires the copyright notice to be kept.",
         "- *Rust function*: `safe` if the crate has a safe function whose types carry the",
         "  lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`",
@@ -414,9 +523,12 @@ fn manifest(routines: &[Routine], tables: &[Table], skipped: &[Exclusion], commi
     let _ = writeln!(text, "|{}", "---|".repeat(header.len()));
     for routine in routines {
         let bytes = match &routine.proof.code {
+            _ if routine.alias_of.is_some() => {
+                format!("of `{}`", routine.alias_of.as_deref().unwrap_or_default())
+            }
             Code::Listed(bytes) => format!("{} listed", bytes.len()),
             Code::FromObject => "from the object file".to_owned(),
-            Code::Relocated => "relocated".to_owned(),
+            Code::Relocated { bytes, .. } => format!("{} listed, relocated", bytes.len()),
             Code::Missing => "none".to_owned(),
         };
         let family: Vec<&Table> = tables
@@ -473,7 +585,16 @@ pub(crate) fn generate(
                 .join(routine.family)
                 .join("raw")
                 .join(format!("{}.rs", routine.name()));
-            write(&path, &routine_file(routine, commit))?;
+            let target = routine.alias_of.as_ref().and_then(|target| {
+                let mut beside = routines.iter().filter(|other| other.arch == arch);
+                beside.find(|other| other.name() == *target)
+            });
+            let table = tables.iter().find(|table| {
+                let is_beside = table.arch == arch && table.family == routine.family;
+                is_beside && table.readers.contains(&routine.name())
+            });
+            let table = table.map(|table| table.name.as_str());
+            write(&path, &routine_file(routine, target, table, commit)?)?;
         }
         for (family, routines) in &families {
             let tables: Vec<&Table> = tables
@@ -517,6 +638,56 @@ mod tests {
         assert_eq!(literal(".asciz \"a\\n\""), ".asciz \\\"a\\\\n\\\"");
     }
 
+    #[test]
+    fn data_reference_takes_the_syntax_of_the_object_format_from_a_macro() {
+        let line = |statement| template(statement, Some("f_constant"), "f.S").unwrap();
+        assert_eq!(
+            line("adrp x19, f_constant"),
+            "concat!(\"adrp x19, \", table_page!())"
+        );
+        assert_eq!(
+            line("add x19, x19, :lo12:f_constant"),
+            "concat!(\"add x19, x19, \", table_offset!())"
+        );
+        assert_eq!(
+            line("lea r10, [rip+f_constant]"),
+            "\"lea r10, [rip+{table}]\""
+        );
+        assert_eq!(line("ldr x0, [x19]"), "\"ldr x0, [x19]\"");
+    }
+
+    #[test]
+    fn data_reference_of_another_form_is_refused() {
+        assert!(template("ldr x0, =f_constant", Some("f_constant"), "f.S").is_err());
+        assert!(template("mov rax, [rip+f_constant+8]", Some("f_constant"), "f.S").is_err());
+    }
+
+    #[test]
+    fn alias_casts_only_the_pointers_of_another_element_type() {
+        let pointer = |element| Type::Pointer {
+            element,
+            is_mutable: false,
+            len: Some(4),
+        };
+        let prototype = |element| Prototype {
+            result: None,
+            arguments: vec![
+                Argument {
+                    name: "res".to_owned(),
+                    ty: pointer(element),
+                },
+                Argument {
+                    name: "c".to_owned(),
+                    ty: Type::Scalar("u64"),
+                },
+            ],
+        };
+        let call = forward(&prototype("u8"), "f", &prototype("u64"));
+        assert_eq!(call, "super::f(res.cast(), c)");
+        let call = forward(&prototype("u64"), "f", &prototype("u64"));
+        assert_eq!(call, "super::f(res, c)");
+    }
+
     fn setup_sampler(length: Length, length_type: Type) -> (Proof, Prototype) {
         let names = ["res", "buf", "buflen"].map(str::to_owned).to_vec();
         let bytes = Type::Pointer {
@@ -530,6 +701,7 @@ mod tests {
             code: Code::Missing,
             is_correct: true,
             is_safe: true,
+            theorems: Vec::new(),
             arguments: vec![names.clone()],
             alignments: Vec::new(),
             lengths: vec![length],
