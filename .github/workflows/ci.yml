@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_BACKTRACE: 1
+  RUSTFLAGS: -Dwarnings
+  RUSTDOCFLAGS: -Dwarnings
+  MSRV: "1.88"
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    name: Format
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: rustfmt
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: cargo-make,typos
+      - run: cargo make format-check
+      - run: typos
+
+  generated:
+    name: Generated sources and proved bytes
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          targets: aarch64-unknown-linux-gnu,aarch64-apple-darwin,x86_64-unknown-linux-gnu,x86_64-apple-darwin
+      - name: Regenerate
+        run: cargo run --locked -p s2n-bignum-gen -- generate .
+      - name: Generated sources must match the generator
+        run: git diff --exit-code
+      - name: Built bytes must equal the proved bytes
+        run: cargo run --locked -p s2n-bignum-gen -- check .
+
+  lint:
+    name: Clippy and docs
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: clippy
+          targets: aarch64-unknown-linux-gnu,x86_64-unknown-linux-gnu
+      - name: Clippy, all features
+        run: |
+          cargo clippy --locked --workspace --all-features --all-targets --target x86_64-unknown-linux-gnu
+          cargo clippy --locked --workspace --all-features --all-targets --target aarch64-unknown-linux-gnu
+      - name: Clippy, no features
+        run: |
+          cargo clippy --locked --workspace --no-default-features --all-targets --target x86_64-unknown-linux-gnu
+          cargo clippy --locked --workspace --no-default-features --all-targets --target aarch64-unknown-linux-gnu
+      - name: Docs
+        run: cargo doc --locked --workspace --all-features --no-deps --document-private-items
+
+  test:
+    name: Test on ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: nextest
+      - run: cargo nextest run --locked --workspace --all-features --no-fail-fast
+
+  msrv:
+    name: Minimum supported Rust version
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: ${{ env.MSRV }}
+      - run: cargo check --locked -p s2n-bignum --all-features

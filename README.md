@@ -1,0 +1,95 @@
+# s2n-bignum for Rust
+
+This repository exposes the formally verified assembly routines of
+[s2n-bignum](https://github.com/awslabs/s2n-bignum) to Rust, without a C compiler or an
+assembler in the build.
+
+The status is experimental. Nothing is published, and the interface will change.
+
+## What it provides
+
+- **The proved machine code.** Each routine is a Rust naked function holding the upstream
+  assembly. A checker confirms that the compiler emits the same bytes the upstream proofs
+  are about.
+- **Raw functions.** `raw::<routine>` has the interface of the assembly: pointers and
+  lengths. It is `unsafe`, and its conditions are those of the upstream theorem.
+- **Safe functions.** Each routine also has a function taking references to arrays of the
+  proved lengths and alignments. Tables the proofs name are supplied by the crate.
+- **CPU tokens.** A routine needing a CPU extension takes a token, which only run-time
+  detection or an `unsafe` constructor produces.
+
+## Coverage
+
+| Family | Feature | aarch64 | x86_64 |
+|---|---|---|---|
+| ML-DSA | `mldsa` | 17 routines | 19 routines |
+| ML-KEM | `mlkem` | 10 routines | 12 routines |
+| Keccak | `sha3` | 8 routines | 2 routines |
+
+`s2n-bignum/MANIFEST.md` lists every routine with its proof status. The other families of
+s2n-bignum are not generated yet.
+
+## What the proofs cover
+
+The upstream proofs are written in HOL Light and are about bytes of machine code.
+
+- **Functional proof.** Every routine has a theorem stating its result under conditions on
+  its arguments.
+- **Timing and bounds proof.** Most routines also have a theorem stating constant time and
+  memory safety. The manifest shows which do not.
+- **Not covered.** The safe functions, the tables as Rust statics, and the CPU detection
+  are ordinary Rust code. Tests cover them, proofs do not.
+
+A safe function guarantees the lengths, alignments and aliasing the theorem asks for. It
+does not check conditions on values, such as a bound on coefficients. Outside those
+conditions the result is unspecified.
+
+## Example
+
+```rust
+use s2n_bignum::Aligned;
+
+let mut polynomial = Aligned([0i32; 256]);
+
+#[cfg(target_arch = "aarch64")]
+s2n_bignum::aarch64::mldsa::mldsa_ntt_arm(&mut polynomial.0);
+
+#[cfg(target_arch = "x86_64")]
+if let Some(cpu) = s2n_bignum::Avx2::detect() {
+    s2n_bignum::x86_64::mldsa::mldsa_ntt(&mut polynomial, cpu);
+}
+```
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `s2n-bignum/` | The library. Everything under `src/aarch64` and `src/x86_64` is generated. |
+| `gen/` | The generator and the checker. |
+| `thirdparty/s2n-bignum` | The upstream sources and proofs, as a pinned submodule. |
+
+## Working on it
+
+The tasks need [cargo-make](https://crates.io/crates/cargo-make) and
+[cargo-nextest](https://nexte.st).
+
+| Task | Command |
+|---|---|
+| Regenerate the library sources | `cargo run -p s2n-bignum-gen -- generate .` |
+| Compare the built bytes with the proved bytes | `cargo run -p s2n-bignum-gen -- check .` |
+| Format | `cargo make format` |
+| Lint | `cargo make clippy` |
+| Test | `cargo make test` |
+
+The checker builds the library for two aarch64 and two x86_64 targets, which must be
+installed with `rustup target add`.
+
+## Licence
+
+The code written for this repository is licensed under either of
+[Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
+
+The assembly comes from s2n-bignum, which offers each file under several licences. Every
+generated file keeps the upstream header with its copyright notice and licence
+identifier. Upstream files offered under Apache-2.0 only are left out, and the manifest
+lists them.
