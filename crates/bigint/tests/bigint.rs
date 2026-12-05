@@ -343,6 +343,55 @@ fn check_mux16<const K: usize>(table: &[[u64; K]; 16]) -> Outcome {
     Ok(())
 }
 
+fn check_copy_row<const K: usize>(table: &[[u64; K]; 16]) -> Outcome {
+    let width = u64::try_from(K).map_err(|error| TestCaseError::fail(error.to_string()))?;
+    let rows = table.as_flattened().as_ptr();
+    for (i, row) in (0..).zip(table) {
+        let mut z = [u64::MAX; K];
+        // SAFETY: the table holds 16 rows of `width` words, `z` holds `width` words and `i < 16`.
+        unsafe { routines::raw::bignum_copy_row_from_table(z.as_mut_ptr(), rows, 16, width, i) };
+        prop_assert_eq!(&z, row);
+    }
+    Ok(())
+}
+
+#[cfg(target_arch = "aarch64")]
+fn check_copy_row_of_fixed_width(
+    t8: &[[u64; 8]; 16],
+    t16: &[[u64; 16]; 16],
+    t32: &[[u64; 32]; 16],
+) -> Outcome {
+    for (i, ((r8, r16), r32)) in (0..).zip(t8.iter().zip(t16).zip(t32)) {
+        let (mut z8, mut z16, mut z32) = ([u64::MAX; 8], [u64::MAX; 16], [u64::MAX; 32]);
+        // SAFETY: each table holds 16 rows of the width of its output, and `i < 16`.
+        unsafe {
+            routines::raw::bignum_copy_row_from_table_8n(
+                z8.as_mut_ptr(),
+                t8.as_flattened().as_ptr(),
+                16,
+                8,
+                i,
+            );
+            routines::raw::bignum_copy_row_from_table_16(
+                z16.as_mut_ptr(),
+                t16.as_flattened().as_ptr(),
+                16,
+                i,
+            );
+            routines::raw::bignum_copy_row_from_table_32(
+                z32.as_mut_ptr(),
+                t32.as_flattened().as_ptr(),
+                16,
+                i,
+            );
+        }
+        prop_assert_eq!(&z8, r8);
+        prop_assert_eq!(&z16, r16);
+        prop_assert_eq!(&z32, r32);
+    }
+    Ok(())
+}
+
 fn check_optadd_and_optsub<const K: usize>((x, y): &Pair<K, K>, flag: u64) -> Outcome {
     let (a, b) = (number(x), number(y));
     let is_set = flag != 0;
@@ -605,6 +654,23 @@ proptest! {
     fn mux16(t1 in uniform16(array()), t3 in uniform16(array())) {
         check_mux16::<1>(&t1)?;
         check_mux16::<3>(&t3)?;
+    }
+
+    #[test]
+    fn copy_row_from_table(t1 in uniform16(array()), t3 in uniform16(array()), t12 in uniform16(array())) {
+        check_copy_row::<1>(&t1)?;
+        check_copy_row::<3>(&t3)?;
+        check_copy_row::<12>(&t12)?;
+    }
+
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn copy_row_from_table_of_fixed_width(
+        t8 in uniform16(array()),
+        t16 in uniform16(array()),
+        t32 in uniform16(array()),
+    ) {
+        check_copy_row_of_fixed_width(&t8, &t16, &t32)?;
     }
 
     #[test]

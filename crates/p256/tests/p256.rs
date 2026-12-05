@@ -19,6 +19,10 @@ type Affine = [u64; 2 * N];
 type Unary = fn(&mut Words, &Words);
 type Binary = fn(&mut Words, &Words, &Words);
 type Scale = fn(&mut Words, u64, &Words);
+#[cfg(target_arch = "aarch64")]
+type Tabulated = unsafe extern "C" fn(*mut u64, *const u64, u64, *const u64);
+#[cfg(target_arch = "x86_64")]
+type Tabulated = unsafe extern "sysv64" fn(*mut u64, *const u64, u64, *const u64);
 
 #[cfg(target_arch = "aarch64")]
 mod routines {
@@ -30,7 +34,7 @@ mod routines {
     pub(crate) use provasm_p256::x86_64::*;
     use provasm_p256::{Adx, x86_64 as p256};
 
-    fn cpu() -> Adx {
+    pub(crate) fn cpu() -> Adx {
         Adx::detect().unwrap()
     }
 
@@ -97,6 +101,25 @@ fn decode(words: &Jacobian) -> Point {
     let coordinates = unpack(words, 3);
     assert!(coordinates.iter().all(|coordinate| coordinate < &CURVE.p));
     CURVE.affine(&coordinates, &point_radix())
+}
+
+fn tabulate(point: &Point, blocksize: u64) -> Vec<u64> {
+    let (p, radix) = (&CURVE.p, point_radix());
+    let mut table = Vec::new();
+    let mut base = point.clone();
+    for _ in 0..=256 / blocksize {
+        let mut multiple = base.clone();
+        for _ in 0..1u64 << (blocksize - 1) {
+            let (x, y) = multiple.as_ref().unwrap();
+            table.extend(pack::<{ 2 * N }>(&[
+                &((x * &radix) % p),
+                &((y * &radix) % p),
+            ]));
+            multiple = CURVE.add(&multiple, &base);
+        }
+        base = CURVE.multiply(&(BigUint::from(1u8) << blocksize), &base);
+    }
+    table
 }
 
 fn reduce<const K: usize>(x: &[u64; K]) -> [BigUint; 2] {
@@ -339,6 +362,23 @@ proptest! {
             let mut product = [u64::MAX; 3 * N];
             routine(&mut product, &scalar, &encode(&point, z));
             prop_assert_eq!(decode(&product), expected.clone());
+        }
+    }
+
+    #[test]
+    fn scalarmulbase(scalar in scalar(), point in point(), blocksize in 2u64..=6) {
+        prop_assume!(point.is_some());
+        #[cfg(target_arch = "x86_64")]
+        routines::cpu();
+        let routines: [Tabulated; 2] =
+            [routines::raw::p256_scalarmulbase, routines::raw::p256_scalarmulbase_alt];
+        let table = tabulate(&point, blocksize);
+        let (ex, ey) = CURVE.multiply(&number(&scalar), &point).unwrap_or_default();
+        for routine in routines {
+            let mut product = [u64::MAX; 2 * N];
+            // SAFETY: the table holds 2^(blocksize-1) points for each i with blocksize * i <= 256.
+            unsafe { routine(product.as_mut_ptr(), scalar.as_ptr(), blocksize, table.as_ptr()) };
+            prop_assert_eq!(unpack(&product, 2), [ex.clone(), ey.clone()]);
         }
     }
 

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 3e3ac736e906c52ac5925dc241eb0fe9e21467c1d715e7c1e696a2a5fc67507f # shrinks to scalar = [17562291160714782032, 13611842547513532036, 18446744073709551615, 18446744069414584320], point = Some((48439561293906451759052585252797914202762949526041747995844080717082404635286, 36134250956749795798585127919587881956611106672985015071877198253568414405109)), blocksize = 2
