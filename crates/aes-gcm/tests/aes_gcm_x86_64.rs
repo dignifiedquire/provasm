@@ -6,7 +6,7 @@
     reason = "arithmetic on public test values"
 )]
 
-use core::{array, ffi::c_void, ptr};
+use core::{array, ptr};
 use std::{collections::HashMap, sync::Once};
 
 use aes::{Aes128, Aes192, Aes256};
@@ -63,18 +63,16 @@ enum Direction {
     Decrypt,
 }
 
-struct Guarded {
-    map: *mut u8,
-    size: usize,
-    start: *mut u8,
-    len: usize,
-}
+#[cfg(unix)]
+mod pages {
+    use core::{ffi::c_void, ptr};
 
-impl Guarded {
-    fn new(data: &[u8]) -> Self {
+    pub(super) fn size() -> usize {
         // SAFETY: `sysconf` reads a system constant.
-        let page = usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).unwrap();
-        let size = data.len().div_ceil(page) * page + page;
+        usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).unwrap()
+    }
+
+    pub(super) fn map(size: usize) -> *mut u8 {
         // SAFETY: an anonymous private mapping at an address the system chooses.
         let map = unsafe {
             libc::mmap(
@@ -87,14 +85,84 @@ impl Guarded {
             )
         };
         assert_ne!(map, libc::MAP_FAILED);
-        let map: *mut u8 = map.cast();
+        map.cast()
+    }
+
+    pub(super) unsafe fn forbid(page: *mut u8, size: usize) {
+        // SAFETY: the caller passes whole pages of a mapping made by `map`.
+        let result = unsafe { libc::mprotect(page.cast::<c_void>(), size, libc::PROT_NONE) };
+        assert_eq!(result, 0);
+    }
+
+    pub(super) unsafe fn unmap(map: *mut u8, size: usize) {
+        // SAFETY: the caller passes a mapping made by `map` and its size.
+        unsafe { libc::munmap(map.cast::<c_void>(), size) };
+    }
+}
+
+#[cfg(windows)]
+mod pages {
+    use core::{ffi::c_void, ptr};
+
+    const MEM_COMMIT_AND_RESERVE: u32 = 0x3000;
+    const MEM_RELEASE: u32 = 0x8000;
+    const PAGE_NOACCESS: u32 = 0x01;
+    const PAGE_READWRITE: u32 = 0x04;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn VirtualAlloc(address: *mut c_void, size: usize, kind: u32, protect: u32) -> *mut c_void;
+        fn VirtualProtect(address: *mut c_void, size: usize, protect: u32, old: *mut u32) -> i32;
+        fn VirtualFree(address: *mut c_void, size: usize, kind: u32) -> i32;
+    }
+
+    pub(super) fn size() -> usize {
+        4096
+    }
+
+    pub(super) fn map(size: usize) -> *mut u8 {
+        // SAFETY: a new private region at an address the system chooses.
+        let map = unsafe {
+            VirtualAlloc(
+                ptr::null_mut(),
+                size,
+                MEM_COMMIT_AND_RESERVE,
+                PAGE_READWRITE,
+            )
+        };
+        assert!(!map.is_null());
+        map.cast()
+    }
+
+    pub(super) unsafe fn forbid(page: *mut u8, size: usize) {
+        let mut old = 0;
+        // SAFETY: the caller passes whole pages of a region made by `map`.
+        let result = unsafe { VirtualProtect(page.cast(), size, PAGE_NOACCESS, &raw mut old) };
+        assert_ne!(result, 0);
+    }
+
+    pub(super) unsafe fn unmap(map: *mut u8, _size: usize) {
+        // SAFETY: the caller passes a region made by `map`.
+        unsafe { VirtualFree(map.cast(), 0, MEM_RELEASE) };
+    }
+}
+
+struct Guarded {
+    map: *mut u8,
+    size: usize,
+    start: *mut u8,
+    len: usize,
+}
+
+impl Guarded {
+    fn new(data: &[u8]) -> Self {
+        let page = pages::size();
+        let size = data.len().div_ceil(page) * page + page;
+        let map = pages::map(size);
         // SAFETY: the last page lies in the mapping, and the data ends where it starts.
         let start = unsafe {
             let guard = map.add(size - page);
-            assert_eq!(
-                libc::mprotect(guard.cast::<c_void>(), page, libc::PROT_NONE),
-                0
-            );
+            pages::forbid(guard, page);
             let start = guard.sub(data.len());
             ptr::copy_nonoverlapping(data.as_ptr(), start, data.len());
             start
@@ -116,7 +184,7 @@ impl Guarded {
 impl Drop for Guarded {
     fn drop(&mut self) {
         // SAFETY: the mapping is the one `new` made, and no pointer into it outlives this value.
-        unsafe { libc::munmap(self.map.cast::<c_void>(), self.size) };
+        unsafe { pages::unmap(self.map, self.size) };
     }
 }
 

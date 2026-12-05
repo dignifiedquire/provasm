@@ -1,6 +1,9 @@
 //! Tokens showing that the CPU has an extension.
 
 #[cfg(target_arch = "x86_64")]
+use core::sync::atomic::{AtomicU8, Ordering};
+
+#[cfg(target_arch = "x86_64")]
 cpufeatures::new!(adx, "adx", "bmi2");
 #[cfg(target_arch = "x86_64")]
 cpufeatures::new!(avx2, "avx2", "bmi2", "popcnt", "sse4.1", "ssse3");
@@ -21,10 +24,44 @@ cpufeatures::new!(
     "bmi2",
     "pclmulqdq"
 );
-#[cfg(target_arch = "aarch64")]
+#[cfg(all(target_arch = "aarch64", not(windows)))]
 cpufeatures::new!(aes, "aes");
-#[cfg(target_arch = "aarch64")]
+#[cfg(all(target_arch = "aarch64", not(windows)))]
 cpufeatures::new!(sha3, "sha3");
+
+// `cpufeatures` cannot ask Windows on `aarch64` and reports only what the build enables.
+#[cfg(all(target_arch = "aarch64", windows))]
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn IsProcessorFeaturePresent(feature: u32) -> i32;
+}
+
+/// Returns whether Windows reports the processor feature of the given number.
+#[cfg(all(target_arch = "aarch64", windows))]
+fn has_feature(feature: u32) -> bool {
+    // SAFETY: the function takes a number and reads no memory of the caller.
+    unsafe { IsProcessorFeaturePresent(feature) != 0 }
+}
+
+#[cfg(all(target_arch = "aarch64", windows))]
+mod aes {
+    /// `PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE`: AES, PMULL, SHA-1 and SHA-2.
+    const CRYPTO: u32 = 30;
+
+    pub(super) fn get() -> bool {
+        super::has_feature(CRYPTO)
+    }
+}
+
+#[cfg(all(target_arch = "aarch64", windows))]
+mod sha3 {
+    /// `PF_ARM_SHA3_INSTRUCTIONS_AVAILABLE`.
+    const SHA3: u32 = 64;
+
+    pub(super) fn get() -> bool {
+        super::has_feature(SHA3)
+    }
+}
 
 /// Shows that the CPU has ADX and BMI2.
 #[cfg(target_arch = "x86_64")]
@@ -81,6 +118,12 @@ const MOVBE: u32 = 1 << 22;
 #[cfg(target_arch = "x86_64")]
 const VAES_AND_VPCLMULQDQ: u32 = (1 << 9) | (1 << 10);
 
+/// Returns whether CPUID reports VAES and VPCLMULQDQ.
+#[cfg(target_arch = "x86_64")]
+fn has_vaes() -> bool {
+    cpuid_ecx(7) & VAES_AND_VPCLMULQDQ == VAES_AND_VPCLMULQDQ
+}
+
 /// Returns the register ECX of the CPUID leaf `leaf`, subleaf 0.
 #[cfg(target_arch = "x86_64")]
 fn cpuid_ecx(leaf: u32) -> u32 {
@@ -90,6 +133,22 @@ fn cpuid_ecx(leaf: u32) -> u32 {
     // SAFETY: every `x86_64` CPU has the CPUID instruction.
     let result = unsafe { core::arch::x86_64::__cpuid_count(leaf, 0) };
     result.ecx
+}
+
+/// Runs `probe` on the first call and returns its answer from `state` on later ones.
+#[cfg(target_arch = "x86_64")]
+fn cached(state: &AtomicU8, probe: fn() -> bool) -> bool {
+    const ABSENT: u8 = 1;
+    const PRESENT: u8 = 2;
+    match state.load(Ordering::Relaxed) {
+        0 => {
+            let is_present = probe();
+            let known = if is_present { PRESENT } else { ABSENT };
+            state.store(known, Ordering::Relaxed);
+            is_present
+        }
+        known => known == PRESENT,
+    }
 }
 
 /// Shows that the CPU has AES-NI, PCLMULQDQ, SSSE3 and SSE4.1.
@@ -150,7 +209,9 @@ impl AesNiAvxMovbe {
     /// Returns the token if the CPU has every extension it covers.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        (aes_ni_avx::get() && cpuid_ecx(1) & MOVBE == MOVBE).then_some(Self(()))
+        static STATE: AtomicU8 = AtomicU8::new(0);
+        let probe = || aes_ni_avx::get() && cpuid_ecx(1) & MOVBE == MOVBE;
+        cached(&STATE, probe).then_some(Self(()))
     }
 
     /// Returns the token without looking at the CPU.
@@ -174,8 +235,9 @@ impl VaesAvx2 {
     /// Returns the token if the CPU has every extension it covers.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        let has_vaes = cpuid_ecx(7) & VAES_AND_VPCLMULQDQ == VAES_AND_VPCLMULQDQ;
-        (aes_ni_avx2::get() && has_vaes).then_some(Self(()))
+        static STATE: AtomicU8 = AtomicU8::new(0);
+        let probe = || aes_ni_avx2::get() && has_vaes();
+        cached(&STATE, probe).then_some(Self(()))
     }
 
     /// Returns the token without looking at the CPU.
@@ -199,8 +261,9 @@ impl VaesAvx512 {
     /// Returns the token if the CPU has every extension it covers.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        let has_vaes = cpuid_ecx(7) & VAES_AND_VPCLMULQDQ == VAES_AND_VPCLMULQDQ;
-        (aes_ni_avx512::get() && has_vaes).then_some(Self(()))
+        static STATE: AtomicU8 = AtomicU8::new(0);
+        let probe = || aes_ni_avx512::get() && has_vaes();
+        cached(&STATE, probe).then_some(Self(()))
     }
 
     /// Returns the token without looking at the CPU.
