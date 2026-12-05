@@ -9,6 +9,8 @@ readme = "README.md"
 
 [dev-dependencies]
 num-bigint = "0.4"
+proptest = "1.11"
+provasm-test-support = { version = "0.0.0", path = "../test-support" }
 
 [lints]
 workspace = true

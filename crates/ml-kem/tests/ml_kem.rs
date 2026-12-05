@@ -1,10 +1,13 @@
-//! ML-KEM routines against the specifications their theorems state.
+//! Property tests of the ML-KEM routines against the specifications their theorems state.
 #![allow(clippy::unwrap_used, reason = "tests")]
 #![allow(
     clippy::integer_division_remainder_used,
     reason = "reference arithmetic on public test values"
 )]
 
+use core::{fmt::Debug, ops::RangeInclusive};
+
+use proptest::{collection::vec, prelude::*};
 use provasm_ml_kem::Aligned32;
 
 const Q: i64 = 3329;
@@ -54,7 +57,7 @@ mod routines {
         mlkem::mlkem_tobytes(r, &a.0);
     }
 
-    pub(crate) fn rej_uniform(r: &mut [i16; 256], buf: &[u8; 504]) -> u64 {
+    pub(crate) fn rej_uniform<const N: usize>(r: &mut [i16; 256], buf: &[u8; N]) -> u64 {
         mlkem::mlkem_rej_uniform_variable_time(r, buf)
     }
 
@@ -135,7 +138,7 @@ mod routines {
         mlkem::mlkem_tobytes(r, a, cpu());
     }
 
-    pub(crate) fn rej_uniform(r: &mut [i16; 256], buf: &[u8; 504]) -> u64 {
+    pub(crate) fn rej_uniform<const N: usize>(r: &mut [i16; 256], buf: &[u8; N]) -> u64 {
         mlkem::mlkem_rej_uniform_variable_time(r, buf, cpu())
     }
 
@@ -173,39 +176,6 @@ mod routines {
     ) {
         mlkem::mlkem_basemul_k4(r, a, b, bt, cpu());
     }
-}
-
-struct Random(u64);
-
-impl Random {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-}
-
-fn samples(bound: i64, seed: u64) -> impl Iterator<Item = Polynomial> {
-    let mut random = Random(seed);
-    (0..64).map(move |case| {
-        Aligned32(core::array::from_fn(|_| {
-            let span = 2 * bound.unsigned_abs() + 1;
-            let value = match case {
-                0 => -bound,
-                1 => bound,
-                2 => 0,
-                _ => i64::try_from(random.next() % span).unwrap() - bound,
-            };
-            i16::try_from(value).unwrap()
-        }))
-    })
-}
-
-fn words() -> impl Iterator<Item = Polynomial> {
-    (i16::MIN..=i16::MAX)
-        .step_by(256)
-        .map(|start| Aligned32(core::array::from_fn(|i| start + i16::try_from(i).unwrap())))
 }
 
 fn bitmap(sources: &[u32], n: usize) -> usize {
@@ -246,42 +216,93 @@ fn product(a: &Polynomial, b: &Polynomial) -> [i64; 256] {
     c
 }
 
-fn check_basemul<const N: usize, const M: usize>(routine: Basemul<N, M>) {
-    let rank = N / 256;
-    let left: Vec<Polynomial> = samples(Q - 1, 1).collect();
-    let right: Vec<Polynomial> = samples(Q - 1, 2).skip(1).collect();
-    for (a, b) in left.chunks_exact(rank).zip(right.chunks_exact(rank)) {
-        let (a, b) = (a.to_vec(), b.to_vec());
-        let mut expected = [0; 256];
-        for (x, y) in a.iter().zip(&b) {
-            for (sum, term) in expected.iter_mut().zip(product(x, y)) {
-                *sum = (*sum + term) % Q;
-            }
+fn accepted(bytes: &[u8]) -> Vec<i16> {
+    let candidates = fields(bytes).into_iter().filter(|field| *field < 3329);
+    candidates
+        .take(256)
+        .map(|field| i16::try_from(field).unwrap())
+        .collect()
+}
+
+fn sampled<const N: usize>(bytes: &[u8; N]) -> Vec<i16> {
+    let mut r = [0; 256];
+    let count = usize::try_from(routines::rej_uniform(&mut r, bytes)).unwrap();
+    r.get(..count).unwrap().to_vec()
+}
+
+fn dot(rank: usize, a: &[Polynomial], b: &[Polynomial]) -> [i64; 256] {
+    let mut expected = [0; 256];
+    for (x, y) in a.iter().zip(b).take(rank) {
+        for (sum, term) in expected.iter_mut().zip(product(x, y)) {
+            *sum = (*sum + term) % Q;
         }
-        let (mut a_hat, mut b_hat) = (a, b);
-        let mut caches = Vec::new();
-        for (x, y) in a_hat.iter_mut().zip(&mut b_hat) {
-            routines::ntt(x);
-            routines::reduce(x);
-            routines::ntt(y);
-            let mut cache = Aligned32([0; 128]);
-            routines::mulcache_compute(&mut cache, y);
-            caches.push(cache);
-        }
-        let a_hat = Aligned32(core::array::from_fn(|i| a_hat[i / 256].0[i % 256]));
-        let b_hat = Aligned32(core::array::from_fn(|i| b_hat[i / 256].0[i % 256]));
-        let caches = Aligned32(core::array::from_fn(|i| caches[i / 128].0[i % 128]));
-        let mut r = Aligned32([0; 256]);
-        routine(&mut r, &a_hat, &b_hat, &caches);
-        routines::intt(&mut r);
-        let residues = r.0.map(|value| i64::from(value).rem_euclid(Q));
-        assert_eq!(residues, expected);
     }
+    expected
+}
+
+fn multiply<const N: usize, const M: usize>(
+    routine: Basemul<N, M>,
+    a: &[Polynomial],
+    b: &[Polynomial],
+) -> [i64; 256] {
+    let rank = N / 256;
+    let (mut a_hat, mut b_hat) = (a.to_vec(), b.to_vec());
+    let mut caches = Vec::new();
+    for (x, y) in a_hat.iter_mut().zip(&mut b_hat).take(rank) {
+        routines::ntt(x);
+        routines::reduce(x);
+        routines::ntt(y);
+        let mut cache = Aligned32([0; 128]);
+        routines::mulcache_compute(&mut cache, y);
+        caches.push(cache);
+    }
+    let a_hat = Aligned32(core::array::from_fn(|i| a_hat[i / 256].0[i % 256]));
+    let b_hat = Aligned32(core::array::from_fn(|i| b_hat[i / 256].0[i % 256]));
+    let caches = Aligned32(core::array::from_fn(|i| caches[i / 128].0[i % 128]));
+    let mut r = Aligned32([0; 256]);
+    routine(&mut r, &a_hat, &b_hat, &caches);
+    routines::intt(&mut r);
+    r.0.map(|value| i64::from(value).rem_euclid(Q))
+}
+
+fn array<T: Debug, const N: usize>(
+    element: impl Strategy<Value = T>,
+) -> impl Strategy<Value = [T; N]> {
+    vec(element, N).prop_map(|values| <[T; N]>::try_from(values).unwrap())
+}
+
+fn polynomial(range: RangeInclusive<i16>) -> impl Strategy<Value = Polynomial> {
+    let extreme = prop_oneof![Just(*range.start()), Just(*range.end()), Just(0)];
+    let coefficient = prop_oneof![8 => range, 1 => extreme.clone()];
+    let coefficients = prop_oneof![
+        1 => extreme.prop_map(|value| [value; 256]),
+        4 => array(coefficient),
+    ];
+    coefficients.prop_map(Aligned32)
+}
+
+fn vector() -> impl Strategy<Value = [Polynomial; 4]> {
+    array(polynomial(-3328..=3328))
+}
+
+fn bytes<const N: usize>() -> impl Strategy<Value = [u8; N]> {
+    prop_oneof![
+        1 => Just([0x00; N]),
+        1 => Just([0xff; N]),
+        2 => array(prop_oneof![Just(0xff), any::<u8>()]),
+        6 => array(any::<u8>()),
+    ]
+}
+
+fn every_value() -> impl Iterator<Item = Polynomial> {
+    (i16::MIN..=i16::MAX)
+        .step_by(256)
+        .map(|start| Aligned32(core::array::from_fn(|i| start + i16::try_from(i).unwrap())))
 }
 
 #[test]
-fn reduce_returns_the_canonical_residue_of_every_value() {
-    for input in words() {
+fn reduce_of_every_16_bit_value() {
+    for input in every_value() {
         let mut output = input;
         routines::reduce(&mut output);
         for (reduced, value) in output.0.iter().zip(input.0) {
@@ -291,8 +312,8 @@ fn reduce_returns_the_canonical_residue_of_every_value() {
 }
 
 #[test]
-fn tomont_multiplies_every_value_by_the_montgomery_radix() {
-    for input in words() {
+fn tomont_of_every_16_bit_value() {
+    for input in every_value() {
         let mut output = input;
         routines::tomont(&mut output);
         for (scaled, value) in output.0.iter().zip(input.0) {
@@ -305,9 +326,88 @@ fn tomont_multiplies_every_value_by_the_montgomery_radix() {
     }
 }
 
-#[test]
-fn ntt_matches_the_definition_in_the_proof() {
-    for input in samples(8191, 1).take(16) {
+proptest! {
+    #[test]
+    fn reduce(input in polynomial(i16::MIN..=i16::MAX)) {
+        let mut output = input;
+        routines::reduce(&mut output);
+        for (reduced, value) in output.0.iter().zip(input.0) {
+            prop_assert_eq!(i64::from(*reduced), i64::from(value).rem_euclid(Q));
+        }
+    }
+
+    #[test]
+    fn tomont(input in polynomial(i16::MIN..=i16::MAX)) {
+        let mut output = input;
+        routines::tomont(&mut output);
+        for (scaled, value) in output.0.iter().zip(input.0) {
+            prop_assert!(i64::from(scaled.unsigned_abs()) < Q);
+            prop_assert_eq!(
+                i64::from(*scaled).rem_euclid(Q),
+                (i64::from(value) << 16).rem_euclid(Q)
+            );
+        }
+    }
+
+    #[test]
+    fn intt(input in polynomial(-8191..=8191)) {
+        let mut a = input;
+        routines::ntt(&mut a);
+        routines::intt(&mut a);
+        for (output, value) in a.0.iter().zip(input.0) {
+            prop_assert!(output.unsigned_abs() <= routines::INTT_OUTPUT_BOUND);
+            prop_assert_eq!(
+                i64::from(*output).rem_euclid(Q),
+                (i64::from(value) << 16).rem_euclid(Q)
+            );
+        }
+    }
+
+    #[test]
+    fn tobytes(input in polynomial(0..=3328)) {
+        let mut bytes = [0; 384];
+        routines::tobytes(&mut bytes, &input);
+        for (i, field) in fields(&bytes).into_iter().enumerate() {
+            let coefficient = input.0[routines::packed_position(i)];
+            prop_assert_eq!(i64::from(field), i64::from(coefficient));
+        }
+    }
+
+    #[test]
+    fn rej_uniform(short in bytes::<24>(), block in bytes::<504>(), long in bytes::<1008>()) {
+        prop_assert_eq!(sampled(&short), accepted(&short));
+        prop_assert_eq!(sampled(&block), accepted(&block));
+        prop_assert_eq!(sampled(&long), accepted(&long));
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn frombytes(bytes in bytes::<384>()) {
+        let mut r = Aligned32([0; 256]);
+        routines::frombytes(&mut r, &bytes);
+        let fields = fields(&bytes);
+        for (i, coefficient) in r.0.iter().enumerate() {
+            let field = fields[routines::unpacked_position(i)];
+            prop_assert_eq!(i64::from(*coefficient), i64::from(field));
+        }
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn unpack(input in polynomial(i16::MIN..=i16::MAX)) {
+        let mut output = input;
+        routines::unpack(&mut output);
+        for (i, value) in output.0.iter().enumerate() {
+            prop_assert_eq!(*value, input.0[routines::unpacked_position(i)]);
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    #[test]
+    fn ntt(input in polynomial(-8191..=8191)) {
         let mut a = input;
         routines::ntt(&mut a);
         for (k, output) in a.0.iter().enumerate() {
@@ -316,105 +416,15 @@ fn ntt_matches_the_definition_in_the_proof() {
             let expected = coefficients.zip(0..).fold(0, |sum, (value, j)| {
                 (sum + i64::from(*value) * power(17, (2 * index + 1) * j)).rem_euclid(Q)
             });
-            assert!(output.unsigned_abs() <= 23_594);
-            assert_eq!(i64::from(*output).rem_euclid(Q), expected);
+            prop_assert!(output.unsigned_abs() <= 23_594);
+            prop_assert_eq!(i64::from(*output).rem_euclid(Q), expected);
         }
     }
-}
 
-#[test]
-fn inverse_of_the_transform_returns_the_input_times_the_montgomery_radix() {
-    for input in samples(8191, 1) {
-        let mut a = input;
-        routines::ntt(&mut a);
-        routines::intt(&mut a);
-        for (output, value) in a.0.iter().zip(input.0) {
-            assert!(output.unsigned_abs() <= routines::INTT_OUTPUT_BOUND);
-            assert_eq!(
-                i64::from(*output).rem_euclid(Q),
-                (i64::from(value) << 16).rem_euclid(Q)
-            );
-        }
-    }
-}
-
-#[test]
-fn basemul_k2_multiplies_two_vectors_of_polynomials() {
-    check_basemul(routines::basemul_k2);
-}
-
-#[test]
-fn basemul_k3_multiplies_two_vectors_of_polynomials() {
-    check_basemul(routines::basemul_k3);
-}
-
-#[test]
-fn basemul_k4_multiplies_two_vectors_of_polynomials() {
-    check_basemul(routines::basemul_k4);
-}
-
-#[test]
-fn tobytes_packs_each_coefficient_into_12_bits() {
-    for input in samples(Q - 1, 1) {
-        let input = Aligned32(input.0.map(|value| value.rem_euclid(3329)));
-        let mut bytes = [0; 384];
-        routines::tobytes(&mut bytes, &input);
-        for (i, field) in fields(&bytes).into_iter().enumerate() {
-            let coefficient = input.0[routines::packed_position(i)];
-            assert_eq!(i64::from(field), i64::from(coefficient));
-        }
-    }
-}
-
-#[test]
-fn rej_uniform_keeps_the_first_256_fields_below_the_modulus() {
-    let mut random = Random(6);
-    for case in 0..64 {
-        let bytes = core::array::from_fn(|_| {
-            let [byte, choice, ..] = random.next().to_le_bytes();
-            match case {
-                0 => 0x00,
-                1 => 0xff,
-                2..16 if choice < 128 => 0xff,
-                _ => byte,
-            }
-        });
-        let mut r = [0; 256];
-        let count = usize::try_from(routines::rej_uniform(&mut r, &bytes)).unwrap();
-        let candidates = fields(&bytes).into_iter().filter(|field| *field < 3329);
-        let expected: Vec<i16> = candidates
-            .take(256)
-            .map(|field| i16::try_from(field).unwrap())
-            .collect();
-        assert_eq!(r.get(..count), Some(expected.as_slice()));
-    }
-}
-
-#[cfg(target_arch = "x86_64")]
-#[test]
-fn frombytes_unpacks_each_12_bit_field_to_the_position_in_the_proof() {
-    let mut random = Random(5);
-    for _ in 0..64 {
-        let bytes = core::array::from_fn(|_| random.next().to_le_bytes()[0]);
-        let mut r = Aligned32([0; 256]);
-        routines::frombytes(&mut r, &bytes);
-        let fields = fields(&bytes);
-        for (i, coefficient) in r.0.iter().enumerate() {
-            let field = fields[routines::unpacked_position(i)];
-            assert_eq!(i64::from(*coefficient), i64::from(field));
-        }
-    }
-}
-
-#[cfg(target_arch = "x86_64")]
-#[test]
-fn unpack_moves_each_coefficient_to_the_position_in_the_proof() {
-    let input: Polynomial = Aligned32(core::array::from_fn(|i| {
-        i16::try_from(i).unwrap() * 127 + 1
-    }));
-    let mut output = input;
-    routines::unpack(&mut output);
-    for (i, value) in output.0.iter().enumerate() {
-        assert_eq!(*value, input.0[routines::unpacked_position(i)]);
+    #[test]
+    fn basemul(a in vector(), b in vector()) {
+        prop_assert_eq!(multiply(routines::basemul_k2, &a, &b), dot(2, &a, &b));
+        prop_assert_eq!(multiply(routines::basemul_k3, &a, &b), dot(3, &a, &b));
+        prop_assert_eq!(multiply(routines::basemul_k4, &a, &b), dot(4, &a, &b));
     }
 }

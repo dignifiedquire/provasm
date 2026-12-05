@@ -1,7 +1,8 @@
-//! Fixed-size multiplication routines against the specifications their theorems state.
+//! Equivalence tests between the fixed-size multiplication routines and `num_bigint::BigUint`.
 #![allow(clippy::unwrap_used, reason = "tests")]
 
-use num_bigint::BigUint;
+use proptest::prelude::*;
+use provasm_test_support::{number, words};
 
 #[cfg(target_arch = "aarch64")]
 mod routines {
@@ -39,99 +40,87 @@ mod routines {
     }
 }
 
-struct Random(u64);
+fn mul<const N: usize, const M: usize>(
+    routine: fn(&mut [u64; M], &[u64; N], &[u64; N]),
+    x: &[u64; N],
+    y: &[u64; N],
+) -> bool {
+    let mut z = [u64::MAX; M];
+    routine(&mut z, x, y);
+    number(&z) == number(x) * number(y)
+}
 
-impl Random {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
+fn sqr<const N: usize, const M: usize>(
+    routine: fn(&mut [u64; M], &[u64; N]),
+    x: &[u64; N],
+) -> bool {
+    let mut z = [u64::MAX; M];
+    routine(&mut z, x);
+    number(&z) == number(x).pow(2)
+}
+
+proptest! {
+    #[test]
+    fn mul_4_8(x in words(), y in words()) {
+        prop_assert!(mul(routines::bignum_mul_4_8, &x, &y));
+        prop_assert!(mul(routines::bignum_mul_4_8_alt, &x, &y));
     }
-}
 
-fn number(words: &[u64]) -> BigUint {
-    let sum = |sum: BigUint, word: &u64| (sum << 64) + *word;
-    words.iter().rev().fold(BigUint::ZERO, sum)
-}
-
-fn samples<const N: usize>(seed: u64) -> Vec<[u64; N]> {
-    let mut random = Random(seed);
-    let mut samples = vec![[0; N], [u64::MAX; N]];
-    samples.push(core::array::from_fn(|i| u64::from(i == 0)));
-    samples.push(core::array::from_fn(|i| u64::from(i + 1 == N) << 63));
-    samples.extend((0..28).map(|_| core::array::from_fn(|_| random.next())));
-    samples
-}
-
-fn check_mul<const N: usize, const M: usize>(mul: fn(&mut [u64; M], &[u64; N], &[u64; N])) {
-    for x in samples::<N>(1) {
-        for y in samples::<N>(2) {
-            let mut z = [u64::MAX; M];
-            mul(&mut z, &x, &y);
-            assert_eq!(number(&z), number(&x) * number(&y));
-        }
+    #[test]
+    fn mul_6_12(x in words(), y in words()) {
+        prop_assert!(mul(routines::bignum_mul_6_12, &x, &y));
+        prop_assert!(mul(routines::bignum_mul_6_12_alt, &x, &y));
     }
-}
 
-fn check_sqr<const N: usize, const M: usize>(sqr: fn(&mut [u64; M], &[u64; N])) {
-    for x in samples::<N>(3) {
-        let mut z = [u64::MAX; M];
-        sqr(&mut z, &x);
-        assert_eq!(number(&z), number(&x).pow(2));
+    #[test]
+    fn mul_8_16(x in words(), y in words()) {
+        prop_assert!(mul(routines::bignum_mul_8_16, &x, &y));
+        prop_assert!(mul(routines::bignum_mul_8_16_alt, &x, &y));
     }
-}
 
-#[test]
-fn mul_routines_return_the_full_product() {
-    check_mul(routines::bignum_mul_4_8);
-    check_mul(routines::bignum_mul_4_8_alt);
-    check_mul(routines::bignum_mul_6_12);
-    check_mul(routines::bignum_mul_6_12_alt);
-    check_mul(routines::bignum_mul_8_16);
-    check_mul(routines::bignum_mul_8_16_alt);
-}
+    #[test]
+    fn sqr_4_8(x in words()) {
+        prop_assert!(sqr(routines::bignum_sqr_4_8, &x));
+        prop_assert!(sqr(routines::bignum_sqr_4_8_alt, &x));
+    }
 
-#[test]
-fn sqr_routines_return_the_full_square() {
-    check_sqr(routines::bignum_sqr_4_8);
-    check_sqr(routines::bignum_sqr_4_8_alt);
-    check_sqr(routines::bignum_sqr_6_12);
-    check_sqr(routines::bignum_sqr_6_12_alt);
-    check_sqr(routines::bignum_sqr_8_16);
-    check_sqr(routines::bignum_sqr_8_16_alt);
-}
+    #[test]
+    fn sqr_6_12(x in words()) {
+        prop_assert!(sqr(routines::bignum_sqr_6_12, &x));
+        prop_assert!(sqr(routines::bignum_sqr_6_12_alt, &x));
+    }
 
-#[test]
-fn kmul_routines_return_the_full_product_whatever_the_scratch_space_holds() {
-    for (x, y) in samples::<16>(4)
-        .into_iter()
-        .zip(samples::<16>(5).into_iter().rev())
-    {
+    #[test]
+    fn sqr_8_16(x in words()) {
+        prop_assert!(sqr(routines::bignum_sqr_8_16, &x));
+        prop_assert!(sqr(routines::bignum_sqr_8_16_alt, &x));
+    }
+
+    #[test]
+    fn kmul_16_32(x in words(), y in words(), scratch in any::<u64>()) {
         let mut z = [u64::MAX; 32];
-        routines::bignum_kmul_16_32(&mut z, &x, &y, &mut [x[0]; 32]);
-        assert_eq!(number(&z), number(&x) * number(&y));
+        routines::bignum_kmul_16_32(&mut z, &x, &y, &mut [scratch; 32]);
+        prop_assert_eq!(number(&z), number(&x) * number(&y));
     }
-    for (x, y) in samples::<32>(6)
-        .into_iter()
-        .zip(samples::<32>(7).into_iter().rev())
-    {
-        let mut z = [u64::MAX; 64];
-        routines::bignum_kmul_32_64(&mut z, &x, &y, &mut [x[0]; 96]);
-        assert_eq!(number(&z), number(&x) * number(&y));
-    }
-}
 
-#[test]
-fn ksqr_routines_return_the_full_square_whatever_the_scratch_space_holds() {
-    for x in samples::<16>(8) {
-        let mut z = [u64::MAX; 32];
-        routines::bignum_ksqr_16_32(&mut z, &x, &mut [x[0]; 24]);
-        assert_eq!(number(&z), number(&x).pow(2));
-    }
-    for x in samples::<32>(9) {
+    #[test]
+    fn kmul_32_64(x in words(), y in words(), scratch in any::<u64>()) {
         let mut z = [u64::MAX; 64];
-        routines::bignum_ksqr_32_64(&mut z, &x, &mut [x[0]; 72]);
-        assert_eq!(number(&z), number(&x).pow(2));
+        routines::bignum_kmul_32_64(&mut z, &x, &y, &mut [scratch; 96]);
+        prop_assert_eq!(number(&z), number(&x) * number(&y));
+    }
+
+    #[test]
+    fn ksqr_16_32(x in words(), scratch in any::<u64>()) {
+        let mut z = [u64::MAX; 32];
+        routines::bignum_ksqr_16_32(&mut z, &x, &mut [scratch; 24]);
+        prop_assert_eq!(number(&z), number(&x).pow(2));
+    }
+
+    #[test]
+    fn ksqr_32_64(x in words(), scratch in any::<u64>()) {
+        let mut z = [u64::MAX; 64];
+        routines::bignum_ksqr_32_64(&mut z, &x, &mut [scratch; 72]);
+        prop_assert_eq!(number(&z), number(&x).pow(2));
     }
 }

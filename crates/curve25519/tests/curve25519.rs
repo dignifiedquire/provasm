@@ -1,4 +1,4 @@
-//! Curve25519 routines against the specifications their theorems state.
+//! Equivalence tests between the Curve25519 routines and `num_bigint::BigUint`.
 #![allow(clippy::unwrap_used, reason = "tests")]
 #![allow(
     clippy::integer_division_remainder_used,
@@ -8,11 +8,15 @@
 use std::sync::LazyLock;
 
 use num_bigint::BigUint;
+use proptest::{prelude::*, sample::select};
+use provasm_test_support::{below, number, pack, unpack, words};
 
 type Words = [u64; 4];
 type Unary = fn(&mut Words, &Words);
 type Binary = fn(&mut Words, &Words, &Words);
 type Root = fn(&mut Words, &Words) -> i64;
+type Scale = fn(&mut Words, u64, &Words);
+type MultiplyAdd = fn(&mut Words, &Words, &Words, &Words);
 type Ratio = (BigUint, BigUint);
 type LadderStep = fn(&mut [u64; 16], &[u64; 8], &[u64; 16], u64);
 type Decode = fn(&mut [u64; 8], &[u8; 32]) -> u64;
@@ -72,45 +76,12 @@ mod routines {
     }
 }
 
-struct Random(u64);
-
-impl Random {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-}
-
 fn p() -> BigUint {
     (BigUint::from(1u8) << 255) - 19u8
 }
 
 fn n() -> BigUint {
     (BigUint::from(1u8) << 252) + 27_742_317_777_372_353_535_851_937_790_883_648_493u128
-}
-
-fn number(words: &[u64]) -> BigUint {
-    let sum = |sum: BigUint, word: &u64| (sum << 64) + *word;
-    words.iter().rev().fold(BigUint::ZERO, sum)
-}
-
-fn numbers(words: &[u64]) -> Vec<BigUint> {
-    words.chunks(4).map(number).collect()
-}
-
-fn pack<const N: usize>(numbers: &[&BigUint]) -> [u64; N] {
-    let digits: Vec<u64> = numbers
-        .iter()
-        .flat_map(|number| {
-            let mut digits = number.to_u64_digits();
-            assert!(digits.len() <= 4);
-            digits.resize(4, 0);
-            digits
-        })
-        .collect();
-    digits.try_into().unwrap()
 }
 
 fn bytes(number: &BigUint) -> [u8; 32] {
@@ -128,59 +99,27 @@ fn hex(text: &str) -> BigUint {
     BigUint::from_bytes_le(&digits)
 }
 
-fn values(seed: u64) -> Vec<BigUint> {
-    let one = BigUint::from(1u8);
-    let mut values = vec![
-        BigUint::ZERO,
-        one.clone(),
-        p() - 1u8,
-        p(),
-        p() + 1u8,
-        n(),
-        n() * 8u8,
-        (&one << 255) - 1u8,
-        &one << 255,
-        (&one << 256) - 1u8,
-    ];
-    let mut random = Random(seed);
-    values.extend((0..54).map(|_| number(&core::array::from_fn::<_, 4, _>(|_| random.next()))));
-    values
-}
-
-fn reduced(seed: u64) -> Vec<BigUint> {
-    values(seed).iter().map(|value| value % p()).collect()
-}
-
-fn pairs(seeds: (u64, u64), sample: fn(u64) -> Vec<BigUint>) -> Vec<(BigUint, BigUint)> {
-    let (left, right) = (sample(seeds.0), sample(seeds.1));
-    let pair = |x: &BigUint| {
-        right
-            .iter()
-            .map(|y| (x.clone(), y.clone()))
-            .collect::<Vec<_>>()
-    };
-    left.iter().flat_map(pair).collect()
-}
-
-fn rotated(seeds: (u64, u64), sample: fn(u64) -> Vec<BigUint>) -> Vec<(BigUint, BigUint)> {
-    let (left, mut right) = (sample(seeds.0), sample(seeds.1));
-    right.rotate_left(3);
-    left.into_iter().zip(right).collect()
-}
-
-fn unary(routine: Unary, x: &BigUint) -> BigUint {
-    let mut z = [0; 4];
-    routine(&mut z, &pack(&[x]));
+fn unary(routine: Unary, x: &Words) -> BigUint {
+    let mut z = [u64::MAX; 4];
+    routine(&mut z, x);
     number(&z)
 }
 
-fn binary(routine: Binary, x: &BigUint, y: &BigUint) -> BigUint {
-    let mut z = [0; 4];
-    routine(&mut z, &pack(&[x]), &pack(&[y]));
+fn binary(routine: Binary, x: &Words, y: &Words) -> BigUint {
+    let mut z = [u64::MAX; 4];
+    routine(&mut z, x, y);
     number(&z)
 }
 
-fn sub(a: &BigUint, b: &BigUint) -> BigUint {
+fn reduce<const K: usize>(x: &[u64; K]) -> [BigUint; 2] {
+    let mut z = [u64::MAX; 4];
+    routines::bignum_mod_n25519(&mut z, x);
+    let by_n = number(&z);
+    routines::bignum_mod_m25519(&mut z, x);
+    [by_n, number(&z)]
+}
+
+fn subtract(a: &BigUint, b: &BigUint) -> BigUint {
     (a + p() - b % p()) % p()
 }
 
@@ -199,7 +138,7 @@ fn jacobi(a: &BigUint) -> i64 {
     }
 }
 
-fn sqrt(a: &BigUint) -> Option<BigUint> {
+fn square_root(a: &BigUint) -> Option<BigUint> {
     let a = a % p();
     let root = a.modpow(&((p() + 3u8) / 8u8), &p());
     let unit = BigUint::from(2u8).modpow(&((p() - 1u8) / 4u8), &p());
@@ -211,17 +150,17 @@ fn sqrt(a: &BigUint) -> Option<BigUint> {
 
 fn xz_double((x, z): &Ratio) -> Ratio {
     let aa = (x + z).pow(2) % p();
-    let bb = sub(x, z).pow(2) % p();
-    let e = sub(&aa, &bb);
+    let bb = subtract(x, z).pow(2) % p();
+    let e = subtract(&aa, &bb);
     let z = &e * (&aa + &e * 121_665u32) % p();
     (aa * bb % p(), z)
 }
 
 fn xz_add(base: &BigUint, (xm, zm): &Ratio, (xn, zn): &Ratio) -> Ratio {
-    let da = sub(xn, zn) * (xm + zm) % p();
-    let cb = (xn + zn) * sub(xm, zm) % p();
+    let da = subtract(xn, zn) * (xm + zm) % p();
+    let cb = (xn + zn) * subtract(xm, zm) % p();
     let x = (&da + &cb).pow(2) % p();
-    (x, base * sub(&da, &cb).pow(2) % p())
+    (x, base * subtract(&da, &cb).pow(2) % p())
 }
 
 fn ladder_step(bit: bool, base: &BigUint, low: &Ratio, high: &Ratio) -> (Ratio, Ratio) {
@@ -248,20 +187,21 @@ fn is_same_ratio(a: &Ratio, b: &Ratio) -> bool {
     is_cross_equal && is_zero(&a.1) == is_zero(&b.1) && is_zero(&a.0) == is_zero(&b.0)
 }
 
-fn x25519(scalar: &BigUint, point: &BigUint) -> BigUint {
+fn diffie_hellman(scalar: &BigUint, point: &BigUint) -> BigUint {
     let one = BigUint::from(1u8);
     let scalar = scalar % (&one << 254) / 8u8 * 8u8 + (&one << 254);
     let (x, z) = ladder(&scalar, &(point % (&one << 255)));
     x * invert(&z) % p()
 }
 
-fn x25519_results(scalar: &BigUint, point: &BigUint) -> [BigUint; 4] {
-    let mut words = [[0; 4]; 2];
-    routines::curve25519_x25519(&mut words[0], &pack(&[scalar]), &pack(&[point]));
-    routines::curve25519_x25519_alt(&mut words[1], &pack(&[scalar]), &pack(&[point]));
-    let mut encoded = [[0; 32]; 2];
-    routines::curve25519_x25519_byte(&mut encoded[0], &bytes(scalar), &bytes(point));
-    routines::curve25519_x25519_byte_alt(&mut encoded[1], &bytes(scalar), &bytes(point));
+fn x25519_results(scalar: &Words, point: &Words) -> [BigUint; 4] {
+    let mut words = [[u64::MAX; 4]; 2];
+    routines::curve25519_x25519(&mut words[0], scalar, point);
+    routines::curve25519_x25519_alt(&mut words[1], scalar, point);
+    let (scalar, point) = (bytes(&number(scalar)), bytes(&number(point)));
+    let mut encoded = [[0xa5; 32]; 2];
+    routines::curve25519_x25519_byte(&mut encoded[0], &scalar, &point);
+    routines::curve25519_x25519_byte_alt(&mut encoded[1], &scalar, &point);
     [
         number(&words[0]),
         number(&words[1]),
@@ -270,13 +210,14 @@ fn x25519_results(scalar: &BigUint, point: &BigUint) -> [BigUint; 4] {
     ]
 }
 
-fn x25519base_results(scalar: &BigUint) -> [BigUint; 4] {
-    let mut words = [[0; 4]; 2];
-    routines::curve25519_x25519base(&mut words[0], &pack(&[scalar]));
-    routines::curve25519_x25519base_alt(&mut words[1], &pack(&[scalar]));
-    let mut encoded = [[0; 32]; 2];
-    routines::curve25519_x25519base_byte(&mut encoded[0], &bytes(scalar));
-    routines::curve25519_x25519base_byte_alt(&mut encoded[1], &bytes(scalar));
+fn x25519base_results(scalar: &Words) -> [BigUint; 4] {
+    let mut words = [[u64::MAX; 4]; 2];
+    routines::curve25519_x25519base(&mut words[0], scalar);
+    routines::curve25519_x25519base_alt(&mut words[1], scalar);
+    let scalar = bytes(&number(scalar));
+    let mut encoded = [[0xa5; 32]; 2];
+    routines::curve25519_x25519base_byte(&mut encoded[0], &scalar);
+    routines::curve25519_x25519base_byte_alt(&mut encoded[1], &scalar);
     [
         number(&words[0]),
         number(&words[1]),
@@ -308,8 +249,8 @@ impl Point {
         let y = encoding % (&one << 255);
         let is_odd = encoding.bit(255);
         let yy = &y * &y % p();
-        let ratio = sub(&yy, &one) * invert(&((d() * &yy + &one) % p())) % p();
-        let root = sqrt(&ratio).filter(|_| y < p())?;
+        let ratio = subtract(&yy, &one) * invert(&((d() * &yy + &one) % p())) % p();
+        let root = square_root(&ratio).filter(|_| y < p())?;
         let is_zero = root == BigUint::ZERO;
         let x = if root.bit(0) == is_odd || is_zero {
             root
@@ -335,7 +276,7 @@ impl Point {
     fn precomputed(&self) -> [BigUint; 3] {
         let product = &self.x * &self.y % p();
         [
-            sub(&self.y, &self.x),
+            subtract(&self.y, &self.x),
             (&self.x + &self.y) % p(),
             product * d() * 2u8 % p(),
         ]
@@ -344,7 +285,7 @@ impl Point {
     fn add(&self, other: &Self) -> Self {
         let one = BigUint::from(1u8);
         let [a, b] = [self, other].map(|point| point.projective(&one));
-        affine(&add(&a, &b))
+        affine(&add_projective(&a, &b))
     }
 
     fn multiply(&self, scalar: &BigUint) -> Self {
@@ -352,9 +293,9 @@ impl Point {
         let point = self.projective(&one);
         let mut sum = Self::identity().projective(&one);
         for bit in (0..scalar.bits()).rev() {
-            sum = add(&sum, &sum);
+            sum = add_projective(&sum, &sum);
             if scalar.bit(bit) {
-                sum = add(&sum, &point);
+                sum = add_projective(&sum, &point);
             }
         }
         affine(&sum)
@@ -363,20 +304,21 @@ impl Point {
 
 fn d() -> BigUint {
     static D: LazyLock<BigUint> = LazyLock::new(|| {
-        sub(&BigUint::ZERO, &BigUint::from(121_665u32)) * invert(&BigUint::from(121_666u32)) % p()
+        subtract(&BigUint::ZERO, &BigUint::from(121_665u32)) * invert(&BigUint::from(121_666u32))
+            % p()
     });
     D.clone()
 }
 
-fn add([x1, y1, z1]: &[BigUint; 3], [x2, y2, z2]: &[BigUint; 3]) -> [BigUint; 3] {
+fn add_projective([x1, y1, z1]: &[BigUint; 3], [x2, y2, z2]: &[BigUint; 3]) -> [BigUint; 3] {
     let a = z1 * z2 % p();
     let b = &a * &a % p();
     let c = x1 * x2 % p();
     let dd = y1 * y2 % p();
     let e = d() * &c * &dd % p();
-    let f = sub(&b, &e);
+    let f = subtract(&b, &e);
     let g = (&b + &e) % p();
-    let cross = sub(&((x1 + y1) * (x2 + y2) % p()), &(&c + &dd));
+    let cross = subtract(&((x1 + y1) * (x2 + y2) % p()), &(&c + &dd));
     [
         &a * &f * cross % p(),
         &a * &g * (&dd + &c) % p(),
@@ -392,291 +334,106 @@ fn affine([x, y, z]: &[BigUint; 3]) -> Point {
     }
 }
 
-fn points() -> Vec<Point> {
+fn normalize(words: &[u64]) -> Point {
+    let coordinates = unpack(words, words.len() / 4);
+    assert!(coordinates.iter().all(|coordinate| *coordinate < p()));
+    let [x, y, z] = [0, 1, 2].map(|at| coordinates[at].clone());
+    assert_ne!(z, BigUint::ZERO);
+    let point = affine(&[x, y, z.clone()]);
+    if let Some(w) = coordinates.get(3) {
+        assert_eq!(*w, &point.x * &point.y * z % p());
+    }
+    point
+}
+
+fn value() -> impl Strategy<Value = Words> {
+    let one = BigUint::from(1u8);
+    let m = n() * 8u8;
+    let extremes = [
+        BigUint::ZERO,
+        one.clone(),
+        p() - 1u8,
+        p(),
+        p() + 1u8,
+        n() - 1u8,
+        n(),
+        n() + 1u8,
+        &m - 1u8,
+        m.clone(),
+        m + 1u8,
+        (&one << 255) - 1u8,
+        &one << 255,
+        (&one << 256) - 1u8,
+    ];
+    let extremes: Vec<Words> = extremes.iter().map(|extreme| pack(&[extreme])).collect();
+    prop_oneof![
+        5 => words(),
+        2 => select(extremes),
+    ]
+}
+
+fn field() -> impl Strategy<Value = Words> {
+    prop_oneof![
+        8 => below(&p()),
+        1 => Just([0; 4]),
+        1 => Just([1, 0, 0, 0]),
+    ]
+}
+
+fn radicand() -> impl Strategy<Value = Words> {
+    let square = |x: Words| pack(&[&(number(&x) * number(&x) % p())]);
+    prop_oneof![value(), field().prop_map(square)]
+}
+
+fn denominator() -> impl Strategy<Value = BigUint> {
+    prop_oneof![
+        1 => Just(BigUint::from(1u8)),
+        4 => below::<4>(&(p() - 1u8)).prop_map(|z| number(&z) + 1u8),
+    ]
+}
+
+fn long<const K: usize>() -> impl Strategy<Value = [u64; K]> {
+    prop_oneof![
+        8 => words(),
+        1 => Just([0; K]),
+        1 => Just([u64::MAX; K]),
+    ]
+}
+
+fn flag() -> impl Strategy<Value = u64> {
+    prop_oneof![
+        Just(0),
+        Just(1),
+        Just(1 << 63),
+        Just(u64::MAX),
+        any::<u64>()
+    ]
+}
+
+fn point() -> impl Strategy<Value = Point> {
     let order_two = Point {
         x: BigUint::ZERO,
         y: p() - 1u8,
     };
-    let mut points = vec![Point::identity(), Point::base(), order_two];
-    points.extend(
-        values(31)
-            .iter()
-            .skip(10)
-            .take(5)
-            .map(|k| Point::base().multiply(k)),
-    );
-    points
+    prop_oneof![
+        1 => Just(Point::identity()),
+        1 => Just(Point::base()),
+        1 => Just(order_two),
+        5 => words::<4>().prop_map(|scalar| Point::base().multiply(&number(&scalar))),
+    ]
 }
 
-fn denominators() -> Vec<BigUint> {
-    let mut denominators = vec![BigUint::from(1u8), p() - 1u8];
-    denominators.extend(reduced(32).into_iter().skip(10).take(3));
-    denominators
-}
-
-fn assert_projective(words: &[u64], expected: &Point) {
-    let coordinates = numbers(words);
-    assert!(coordinates.iter().all(|coordinate| *coordinate < p()));
-    let z = &coordinates[2];
-    assert_ne!(*z, BigUint::ZERO);
-    assert_eq!(coordinates[0], &expected.x * z % p());
-    assert_eq!(coordinates[1], &expected.y * z % p());
-    if let Some(w) = coordinates.get(3) {
-        assert_eq!(*w, &expected.x * &expected.y * z % p());
-    }
-}
-
-#[test]
-fn add_p25519_adds_reduced_values_modulo_p() {
-    for (x, y) in pairs((1, 2), reduced) {
-        let sum = binary(routines::bignum_add_p25519, &x, &y);
-        assert_eq!(sum, (&x + &y) % p());
-    }
-}
-
-#[test]
-fn sub_p25519_subtracts_reduced_values_modulo_p() {
-    for (x, y) in pairs((3, 4), reduced) {
-        let difference = binary(routines::bignum_sub_p25519, &x, &y);
-        assert_eq!(difference, sub(&x, &y));
-    }
-}
-
-#[test]
-fn double_p25519_doubles_reduced_values_modulo_p() {
-    for x in reduced(5) {
-        let double = unary(routines::bignum_double_p25519, &x);
-        assert_eq!(double, &x * 2u8 % p());
-    }
-}
-
-#[test]
-fn neg_p25519_negates_values_up_to_p() {
-    for x in reduced(6).into_iter().chain([p()]) {
-        let negation = unary(routines::bignum_neg_p25519, &x);
-        assert_eq!(negation, (p() - &x) % p());
-    }
-}
-
-#[test]
-fn optneg_p25519_negates_only_for_a_nonzero_flag() {
-    for x in reduced(7) {
-        for flag in [0, 1, 1 << 63, u64::MAX] {
-            let mut z = [0; 4];
-            routines::bignum_optneg_p25519(&mut z, flag, &pack(&[&x]));
-            let expected = if flag == 0 {
-                x.clone()
-            } else {
-                (p() - &x) % p()
-            };
-            assert_eq!(number(&z), expected);
-        }
-    }
-}
-
-#[test]
-fn cmul_p25519_multiplies_a_reduced_value_by_a_word() {
-    let variants: [fn(&mut Words, u64, &Words); 2] = [
-        routines::bignum_cmul_p25519,
-        routines::bignum_cmul_p25519_alt,
-    ];
-    let mut random = Random(8);
-    for x in reduced(8) {
-        for c in [0, 1, u64::MAX, random.next()] {
-            for cmul in variants {
-                let mut z = [0; 4];
-                cmul(&mut z, c, &pack(&[&x]));
-                assert_eq!(number(&z), &x * c % p());
-            }
-        }
-    }
-}
-
-#[test]
-fn mul_p25519_multiplies_any_values_modulo_p() {
-    let variants: [Binary; 2] = [routines::bignum_mul_p25519, routines::bignum_mul_p25519_alt];
-    for (x, y) in pairs((9, 10), values) {
-        for mul in variants {
-            assert_eq!(binary(mul, &x, &y), &x * &y % p());
-        }
-    }
-}
-
-#[test]
-fn sqr_p25519_squares_any_value_modulo_p() {
-    let variants: [Unary; 2] = [routines::bignum_sqr_p25519, routines::bignum_sqr_p25519_alt];
-    for x in values(11) {
-        for sqr in variants {
-            assert_eq!(unary(sqr, &x), &x * &x % p());
-        }
-    }
-}
-
-#[test]
-fn inv_p25519_inverts_and_maps_multiples_of_p_to_zero() {
-    for x in values(12) {
-        let inverse = unary(routines::bignum_inv_p25519, &x);
-        assert!(inverse < p());
-        let expected = u8::from(&x % p() != BigUint::ZERO);
-        assert_eq!(&x * inverse % p(), BigUint::from(expected));
-    }
-}
-
-#[test]
-fn sqrt_p25519_returns_the_even_root_and_the_jacobi_symbol() {
-    let variants: [Root; 2] = [
-        routines::bignum_sqrt_p25519,
-        routines::bignum_sqrt_p25519_alt,
-    ];
-    let squares = reduced(13).into_iter().map(|x| &x * &x % p());
-    for x in values(14).into_iter().chain(squares) {
-        for sqrt in variants {
-            let mut z = [0; 4];
-            let symbol = sqrt(&mut z, &pack(&[&x]));
-            let root = number(&z);
-            assert_eq!(symbol, jacobi(&x));
-            assert!(root < p() && !root.bit(0));
-            if symbol >= 0 {
-                assert_eq!(&root * &root % p(), &x % p());
-            }
-        }
-    }
-}
-
-#[test]
-fn invsqrt_p25519_returns_the_even_inverse_root_and_the_jacobi_symbol() {
-    let variants: [Root; 2] = [
-        routines::bignum_invsqrt_p25519,
-        routines::bignum_invsqrt_p25519_alt,
-    ];
-    let squares = reduced(15).into_iter().map(|x| &x * &x % p());
-    for x in values(16).into_iter().chain(squares) {
-        for invsqrt in variants {
-            let mut z = [0; 4];
-            let symbol = invsqrt(&mut z, &pack(&[&x]));
-            let root = number(&z);
-            assert_eq!(symbol, jacobi(&x));
-            assert!(root < p() && !root.bit(0));
-            if symbol == 1 {
-                assert_eq!(&x * &root * &root % p(), BigUint::from(1u8));
-            }
-        }
-    }
-}
-
-#[test]
-fn mod_routines_reduce_four_words_modulo_their_modulus() {
-    let cases: [(Unary, BigUint); 3] = [
-        (routines::bignum_mod_p25519_4, p()),
-        (routines::bignum_mod_n25519_4, n()),
-        (routines::bignum_mod_m25519_4, n() * 8u8),
-    ];
-    for (reduce, modulus) in cases {
-        let near = [&modulus - 1u8, modulus.clone(), &modulus + 1u8];
-        for x in values(17).into_iter().chain(near) {
-            assert_eq!(unary(reduce, &x), &x % &modulus);
-        }
-    }
-}
-
-fn check_mod_any_length<const K: usize>() {
-    let mut random = Random(35);
-    let mut inputs = vec![[0; K], [u64::MAX; K]];
-    inputs.extend((0..30).map(|_| core::array::from_fn(|_| random.next())));
-    for x in inputs {
-        let mut z = [u64::MAX; 4];
-        routines::bignum_mod_n25519(&mut z, &x);
-        assert_eq!(number(&z), number(&x) % n());
-        routines::bignum_mod_m25519(&mut z, &x);
-        assert_eq!(number(&z), number(&x) % (n() * 8u8));
-    }
-}
-
-#[test]
-fn mod_routines_reduce_a_number_of_any_length() {
-    check_mod_any_length::<0>();
-    check_mod_any_length::<1>();
-    check_mod_any_length::<4>();
-    check_mod_any_length::<5>();
-    check_mod_any_length::<9>();
-}
-
-#[test]
-fn madd_n25519_multiplies_and_adds_modulo_the_group_order() {
-    let variants: [fn(&mut Words, &Words, &Words, &Words); 2] = [
-        routines::bignum_madd_n25519,
-        routines::bignum_madd_n25519_alt,
-    ];
-    let addends = values(20);
-    for (case, (x, y)) in pairs((18, 19), values).into_iter().enumerate() {
-        let c = &addends[case % addends.len()];
-        for madd in variants {
-            let mut z = [0; 4];
-            madd(&mut z, &pack(&[&x]), &pack(&[&y]), &pack(&[c]));
-            assert_eq!(number(&z), (&x * &y + c) % n());
-        }
-    }
-}
-
-#[test]
-fn ladderstep_adds_and_doubles_on_the_side_the_bit_selects() {
-    let variants: [LadderStep; 2] = [
-        routines::curve25519_ladderstep,
-        routines::curve25519_ladderstep_alt,
-    ];
-    let one = BigUint::from(1u8);
-    let coordinates = reduced(21);
-    for case in 0..coordinates.len() - 4 {
-        let [x, xm, zm, xn, zn] = core::array::from_fn(|i| coordinates[case + i].clone());
-        for bit in [0, 1, 1 << 40] {
-            let (low, high) = ((xm.clone(), zm.clone()), (xn.clone(), zn.clone()));
-            let expected = ladder_step(bit != 0, &x, &low, &high);
-            for step in variants {
-                let mut rr = [0; 16];
-                step(
-                    &mut rr,
-                    &pack(&[&x, &one]),
-                    &pack(&[&xm, &zm, &xn, &zn]),
-                    bit,
-                );
-                let found = numbers(&rr);
-                assert!(found.iter().all(|coordinate| *coordinate < p()));
-                assert!(is_same_ratio(
-                    &(found[0].clone(), found[1].clone()),
-                    &expected.0
-                ));
-                assert!(is_same_ratio(
-                    &(found[2].clone(), found[3].clone()),
-                    &expected.1
-                ));
-            }
-        }
-    }
-}
-
-#[test]
-fn pxscalarmul_returns_the_projective_coordinate_of_the_multiple() {
-    let variants: [fn(&mut [u64; 8], &Words, &Words); 2] = [
-        routines::curve25519_pxscalarmul,
-        routines::curve25519_pxscalarmul_alt,
-    ];
-    let cases = rotated((22, 23), values);
-    for (scalar, x) in cases.into_iter().map(|(scalar, x)| (scalar, x % p())) {
-        if x == BigUint::ZERO {
-            continue;
-        }
-        let expected = ladder(&scalar, &x);
-        for pxscalarmul in variants {
-            let mut res = [0; 8];
-            pxscalarmul(&mut res, &pack(&[&scalar]), &pack(&[&x]));
-            let found = numbers(&res);
-            assert!(found.iter().all(|coordinate| *coordinate < p()));
-            assert!(is_same_ratio(
-                &(found[0].clone(), found[1].clone()),
-                &expected
-            ));
-        }
-    }
+fn encoding() -> impl Strategy<Value = BigUint> {
+    let sign = BigUint::from(1u8) << 255;
+    let invalid = vec![p() + &sign, p() + 1u8 + &sign, &sign + 1u8];
+    let flip = move |(point, is_flipped): (Point, bool)| {
+        point.encode() ^ (BigUint::from(is_flipped) << 255)
+    };
+    prop_oneof![
+        4 => value().prop_map(|encoding| number(&encoding)),
+        4 => (point(), any::<bool>()).prop_map(flip),
+        1 => select(invalid),
+    ]
 }
 
 #[test]
@@ -694,182 +451,309 @@ fn x25519_computes_the_vectors_of_rfc_7748() {
         ),
     ];
     for (scalar, point, shared) in vectors {
-        for result in x25519_results(&hex(scalar), &hex(point)) {
+        for result in x25519_results(&pack(&[&hex(scalar)]), &pack(&[&hex(point)])) {
             assert_eq!(result, hex(shared));
         }
     }
     let secret = hex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
     let public = hex("8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a");
-    for result in x25519base_results(&secret) {
+    for result in x25519base_results(&pack(&[&secret])) {
         assert_eq!(result, public);
     }
 }
 
-#[test]
-fn x25519_clamps_the_scalar_and_masks_the_coordinate() {
-    for (scalar, point) in rotated((24, 25), values) {
-        let expected = x25519(&scalar, &point);
-        for result in x25519_results(&scalar, &point) {
-            assert_eq!(result, expected);
+proptest! {
+    #[test]
+    fn add(x in field(), y in field()) {
+        let expected = (number(&x) + number(&y)) % p();
+        prop_assert_eq!(binary(routines::bignum_add_p25519, &x, &y), expected);
+    }
+
+    #[test]
+    fn sub(x in field(), y in field()) {
+        let expected = subtract(&number(&x), &number(&y));
+        prop_assert_eq!(binary(routines::bignum_sub_p25519, &x, &y), expected);
+    }
+
+    #[test]
+    fn double(x in field()) {
+        prop_assert_eq!(unary(routines::bignum_double_p25519, &x), number(&x) * 2u8 % p());
+    }
+
+    #[test]
+    fn neg(x in prop_oneof![8 => field(), 1 => Just(pack(&[&p()]))]) {
+        prop_assert_eq!(unary(routines::bignum_neg_p25519, &x), (p() - number(&x)) % p());
+    }
+
+    #[test]
+    fn optneg(x in field(), flag in flag()) {
+        let mut z = [u64::MAX; 4];
+        routines::bignum_optneg_p25519(&mut z, flag, &x);
+        let negative = (p() - number(&x)) % p();
+        prop_assert_eq!(number(&z), if flag == 0 { number(&x) } else { negative });
+    }
+
+    #[test]
+    fn cmul(x in field(), c in prop_oneof![Just(0), Just(1), Just(u64::MAX), any::<u64>()]) {
+        let routines: [Scale; 2] = [routines::bignum_cmul_p25519, routines::bignum_cmul_p25519_alt];
+        for routine in routines {
+            let mut z = [u64::MAX; 4];
+            routine(&mut z, c, &x);
+            prop_assert_eq!(number(&z), number(&x) * c % p());
         }
     }
-}
 
-#[test]
-fn x25519base_is_x25519_on_the_coordinate_nine() {
-    for scalar in values(26) {
-        let expected = x25519(&scalar, &BigUint::from(9u8));
-        for result in x25519base_results(&scalar) {
-            assert_eq!(result, expected);
+    #[test]
+    fn mul(x in value(), y in value()) {
+        let routines: [Binary; 2] = [routines::bignum_mul_p25519, routines::bignum_mul_p25519_alt];
+        for routine in routines {
+            prop_assert_eq!(binary(routine, &x, &y), number(&x) * number(&y) % p());
         }
     }
-}
 
-#[test]
-fn decode_accepts_exactly_the_canonical_encodings_of_points() {
-    let variants: [Decode; 2] = [
-        routines::edwards25519_decode,
-        routines::edwards25519_decode_alt,
-    ];
-    let sign = BigUint::from(1u8) << 255;
-    let mut encodings = values(27);
-    encodings.extend(points().iter().map(Point::encode));
-    encodings.extend(points().iter().map(|point| point.encode() ^ &sign));
-    encodings.extend([p() + &sign, p() + 1u8 + &sign, &sign + 1u8]);
-    let mut accepted = 0;
-    for encoding in encodings {
+    #[test]
+    fn sqr(x in value()) {
+        let routines: [Unary; 2] = [routines::bignum_sqr_p25519, routines::bignum_sqr_p25519_alt];
+        for routine in routines {
+            prop_assert_eq!(unary(routine, &x), number(&x) * number(&x) % p());
+        }
+    }
+
+    #[test]
+    fn inv(x in value()) {
+        let inverse = unary(routines::bignum_inv_p25519, &x);
+        prop_assert!(inverse < p());
+        let expected = u8::from(number(&x) % p() != BigUint::ZERO);
+        prop_assert_eq!(number(&x) * inverse % p(), BigUint::from(expected));
+    }
+
+    #[test]
+    fn sqrt(x in radicand()) {
+        let routines: [Root; 2] = [routines::bignum_sqrt_p25519, routines::bignum_sqrt_p25519_alt];
+        let a = number(&x);
+        for routine in routines {
+            let mut z = [u64::MAX; 4];
+            let symbol = routine(&mut z, &x);
+            let root = number(&z);
+            prop_assert_eq!(symbol, jacobi(&a));
+            prop_assert!(root < p() && !root.bit(0));
+            if symbol >= 0 {
+                prop_assert_eq!(&root * &root % p(), &a % p());
+            }
+        }
+    }
+
+    #[test]
+    fn invsqrt(x in radicand()) {
+        let routines: [Root; 2] =
+            [routines::bignum_invsqrt_p25519, routines::bignum_invsqrt_p25519_alt];
+        let a = number(&x);
+        for routine in routines {
+            let mut z = [u64::MAX; 4];
+            let symbol = routine(&mut z, &x);
+            let root = number(&z);
+            prop_assert_eq!(symbol, jacobi(&a));
+            prop_assert!(root < p() && !root.bit(0));
+            if symbol == 1 {
+                prop_assert_eq!(&a * &root * &root % p(), BigUint::from(1u8));
+            }
+        }
+    }
+
+    #[test]
+    fn mod_p_and_mod_n_and_mod_m(x in value()) {
+        let a = number(&x);
+        prop_assert_eq!(unary(routines::bignum_mod_p25519_4, &x), &a % p());
+        prop_assert_eq!(unary(routines::bignum_mod_n25519_4, &x), &a % n());
+        prop_assert_eq!(unary(routines::bignum_mod_m25519_4, &x), &a % (n() * 8u8));
+        prop_assert_eq!(reduce(&x), [&a % n(), &a % (n() * 8u8)]);
+    }
+
+    #[test]
+    fn mod_n_and_mod_m_of_any_length(
+        one in long::<1>(),
+        four in long::<4>(),
+        five in long::<5>(),
+        nine in long::<9>(),
+    ) {
+        let expected = |x: &[u64]| [number(x) % n(), number(x) % (n() * 8u8)];
+        prop_assert_eq!(reduce(&[]), expected(&[]));
+        prop_assert_eq!(reduce(&one), expected(&one));
+        prop_assert_eq!(reduce(&four), expected(&four));
+        prop_assert_eq!(reduce(&five), expected(&five));
+        prop_assert_eq!(reduce(&nine), expected(&nine));
+    }
+
+    #[test]
+    fn madd(x in value(), y in value(), c in value()) {
+        let routines: [MultiplyAdd; 2] =
+            [routines::bignum_madd_n25519, routines::bignum_madd_n25519_alt];
+        for routine in routines {
+            let mut z = [u64::MAX; 4];
+            routine(&mut z, &x, &y, &c);
+            prop_assert_eq!(number(&z), (number(&x) * number(&y) + number(&c)) % n());
+        }
+    }
+
+    #[test]
+    fn ladderstep(
+        x in field(),
+        pp in [field(), field(), field(), field()],
+        bit in prop_oneof![Just(0), Just(1), Just(1 << 40), any::<u64>()],
+    ) {
+        let routines: [LadderStep; 2] =
+            [routines::curve25519_ladderstep, routines::curve25519_ladderstep_alt];
+        let [xm, zm, xn, zn] = pp.map(|coordinate| number(&coordinate));
+        let (x, one) = (number(&x), BigUint::from(1u8));
+        let (low, high) = ((xm.clone(), zm.clone()), (xn.clone(), zn.clone()));
+        let expected = ladder_step(bit != 0, &x, &low, &high);
+        for routine in routines {
+            let mut rr = [u64::MAX; 16];
+            routine(&mut rr, &pack(&[&x, &one]), &pack(&[&xm, &zm, &xn, &zn]), bit);
+            let found = unpack(&rr, 4);
+            prop_assert!(found.iter().all(|coordinate| *coordinate < p()));
+            prop_assert!(is_same_ratio(&(found[0].clone(), found[1].clone()), &expected.0));
+            prop_assert!(is_same_ratio(&(found[2].clone(), found[3].clone()), &expected.1));
+        }
+    }
+
+    #[test]
+    fn encode(x in field(), y in field()) {
+        let mut z = [0xa5; 32];
+        routines::edwards25519_encode(&mut z, &pack(&[&number(&x), &number(&y)]));
+        let expected = (BigUint::from(number(&x).bit(0)) << 255) + number(&y);
+        prop_assert_eq!(BigUint::from_bytes_le(&z), expected);
+    }
+
+    #[test]
+    fn decode(encoding in encoding()) {
+        let routines: [Decode; 2] =
+            [routines::edwards25519_decode, routines::edwards25519_decode_alt];
         let expected = Point::decode(&encoding);
-        accepted += usize::from(expected.is_some());
-        for decode in variants {
-            let mut z = [0; 8];
-            let is_invalid = decode(&mut z, &bytes(&encoding));
-            assert_eq!(is_invalid, u64::from(expected.is_none()));
+        for routine in routines {
+            let mut z = [u64::MAX; 8];
+            let is_invalid = routine(&mut z, &bytes(&encoding));
+            prop_assert_eq!(is_invalid, u64::from(expected.is_none()));
             if let Some(point) = &expected {
-                assert_eq!(numbers(&z), [point.x.clone(), point.y.clone()]);
+                prop_assert_eq!(unpack(&z, 2), [point.x.clone(), point.y.clone()]);
             }
         }
     }
-    assert!(accepted > 16);
-}
 
-#[test]
-fn encode_packs_the_parity_of_x_above_y() {
-    for (x, y) in rotated((28, 29), reduced) {
-        let mut z = [0; 32];
-        routines::edwards25519_encode(&mut z, &pack(&[&x, &y]));
-        let expected = (BigUint::from(x.bit(0)) << 255) + &y;
-        assert_eq!(BigUint::from_bytes_le(&z), expected);
-    }
-}
-
-#[test]
-fn epadd_adds_points_in_extended_coordinates() {
-    let variants: [ExtendedAdd; 2] = [
-        routines::edwards25519_epadd,
-        routines::edwards25519_epadd_alt,
-    ];
-    let (points, denominators) = (points(), denominators());
-    for (case, a) in points.iter().enumerate() {
-        for b in &points {
-            let z = &denominators[case % denominators.len()];
-            let [a1, a2, a3, a4] = a.extended(z);
-            let [b1, b2, b3, b4] = b.extended(&denominators[1]);
-            for epadd in variants {
-                let mut sum = [0; 16];
-                epadd(
-                    &mut sum,
-                    &pack(&[&a1, &a2, &a3, &a4]),
-                    &pack(&[&b1, &b2, &b3, &b4]),
-                );
-                assert_projective(&sum, &a.add(b));
-            }
+    #[test]
+    fn decode_of_a_point(point in point()) {
+        let routines: [Decode; 2] =
+            [routines::edwards25519_decode, routines::edwards25519_decode_alt];
+        for routine in routines {
+            let mut z = [u64::MAX; 8];
+            prop_assert_eq!(routine(&mut z, &bytes(&point.encode())), 0);
+            prop_assert_eq!(unpack(&z, 2), [point.x.clone(), point.y.clone()]);
         }
     }
-}
 
-#[test]
-fn pepadd_adds_a_precomputed_point_to_an_extended_one() {
-    let variants: [MixedAdd; 2] = [
-        routines::edwards25519_pepadd,
-        routines::edwards25519_pepadd_alt,
-    ];
-    let (points, denominators) = (points(), denominators());
-    for (case, a) in points.iter().enumerate() {
-        for b in &points {
-            let [a1, a2, a3, a4] = a.extended(&denominators[case % denominators.len()]);
-            let [b1, b2, b3] = b.precomputed();
-            for pepadd in variants {
-                let mut sum = [0; 16];
-                pepadd(
-                    &mut sum,
-                    &pack(&[&a1, &a2, &a3, &a4]),
-                    &pack(&[&b1, &b2, &b3]),
-                );
-                assert_projective(&sum, &a.add(b));
-            }
+    #[test]
+    fn epadd(left in point(), right in point(), z1 in denominator(), z2 in denominator()) {
+        let routines: [ExtendedAdd; 2] =
+            [routines::edwards25519_epadd, routines::edwards25519_epadd_alt];
+        let [a1, a2, a3, a4] = left.extended(&z1);
+        let [b1, b2, b3, b4] = right.extended(&z2);
+        for routine in routines {
+            let mut sum = [u64::MAX; 16];
+            routine(&mut sum, &pack(&[&a1, &a2, &a3, &a4]), &pack(&[&b1, &b2, &b3, &b4]));
+            prop_assert_eq!(normalize(&sum), left.add(&right));
+        }
+    }
+
+    #[test]
+    fn pepadd(left in point(), right in point(), z in denominator()) {
+        let routines: [MixedAdd; 2] =
+            [routines::edwards25519_pepadd, routines::edwards25519_pepadd_alt];
+        let [a1, a2, a3, a4] = left.extended(&z);
+        let [b1, b2, b3] = right.precomputed();
+        for routine in routines {
+            let mut sum = [u64::MAX; 16];
+            routine(&mut sum, &pack(&[&a1, &a2, &a3, &a4]), &pack(&[&b1, &b2, &b3]));
+            prop_assert_eq!(normalize(&sum), left.add(&right));
+        }
+    }
+
+    #[test]
+    fn epdouble_and_pdouble(point in point(), z in denominator()) {
+        let extended: [ExtendedDouble; 2] =
+            [routines::edwards25519_epdouble, routines::edwards25519_epdouble_alt];
+        let projective: [ProjectiveDouble; 2] =
+            [routines::edwards25519_pdouble, routines::edwards25519_pdouble_alt];
+        let [x, y, z] = point.projective(&z);
+        let expected = point.add(&point);
+        for routine in extended {
+            let mut double = [u64::MAX; 16];
+            routine(&mut double, &pack(&[&x, &y, &z]));
+            prop_assert_eq!(normalize(&double), expected.clone());
+        }
+        for routine in projective {
+            let mut double = [u64::MAX; 12];
+            routine(&mut double, &pack(&[&x, &y, &z]));
+            prop_assert_eq!(normalize(&double), expected.clone());
         }
     }
 }
 
-#[test]
-fn epdouble_and_pdouble_double_a_projective_point() {
-    let extended: [ExtendedDouble; 2] = [
-        routines::edwards25519_epdouble,
-        routines::edwards25519_epdouble_alt,
-    ];
-    let projective: [ProjectiveDouble; 2] = [
-        routines::edwards25519_pdouble,
-        routines::edwards25519_pdouble_alt,
-    ];
-    for point in points() {
-        for z in denominators() {
-            let [x, y, z] = point.projective(&z);
-            let expected = point.add(&point);
-            for epdouble in extended {
-                let mut double = [0; 16];
-                epdouble(&mut double, &pack(&[&x, &y, &z]));
-                assert_projective(&double, &expected);
-            }
-            for pdouble in projective {
-                let mut double = [0; 12];
-                pdouble(&mut double, &pack(&[&x, &y, &z]));
-                assert_projective(&double, &expected);
-            }
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    #[test]
+    fn pxscalarmul(scalar in value(), x in field()) {
+        prop_assume!(x != [0; 4]);
+        let routines: [fn(&mut [u64; 8], &Words, &Words); 2] =
+            [routines::curve25519_pxscalarmul, routines::curve25519_pxscalarmul_alt];
+        let expected = ladder(&number(&scalar), &number(&x));
+        for routine in routines {
+            let mut res = [u64::MAX; 8];
+            routine(&mut res, &scalar, &x);
+            let found = unpack(&res, 2);
+            prop_assert!(found.iter().all(|coordinate| *coordinate < p()));
+            prop_assert!(is_same_ratio(&(found[0].clone(), found[1].clone()), &expected));
         }
     }
-}
 
-#[test]
-fn scalarmulbase_multiplies_the_base_point_by_any_scalar() {
-    let variants: [fn(&mut [u64; 8], &Words); 2] = [
-        routines::edwards25519_scalarmulbase,
-        routines::edwards25519_scalarmulbase_alt,
-    ];
-    for scalar in values(30) {
-        let expected = Point::base().multiply(&scalar);
-        for scalarmulbase in variants {
-            let mut res = [0; 8];
-            scalarmulbase(&mut res, &pack(&[&scalar]));
-            assert_eq!(numbers(&res), [expected.x.clone(), expected.y.clone()]);
+    #[test]
+    fn x25519(scalar in value(), point in value()) {
+        let expected = diffie_hellman(&number(&scalar), &number(&point));
+        for result in x25519_results(&scalar, &point) {
+            prop_assert_eq!(result, expected.clone());
         }
     }
-}
 
-#[test]
-fn scalarmuldouble_adds_multiples_of_a_point_and_of_the_base_point() {
-    let variants: [DoubleMultiply; 2] = [
-        routines::edwards25519_scalarmuldouble,
-        routines::edwards25519_scalarmuldouble_alt,
-    ];
-    let points = points();
-    for (case, (n, m)) in rotated((33, 34), values).into_iter().enumerate() {
-        let point = &points[case % points.len()];
-        let expected = point.multiply(&n).add(&Point::base().multiply(&m));
-        for scalarmuldouble in variants {
-            let mut res = [0; 8];
-            let xy = pack(&[&point.x, &point.y]);
-            scalarmuldouble(&mut res, &pack(&[&n]), &xy, &pack(&[&m]));
-            assert_eq!(numbers(&res), [expected.x.clone(), expected.y.clone()]);
+    #[test]
+    fn x25519base(scalar in value()) {
+        let expected = diffie_hellman(&number(&scalar), &BigUint::from(9u8));
+        for result in x25519base_results(&scalar) {
+            prop_assert_eq!(result, expected.clone());
+        }
+    }
+
+    #[test]
+    fn scalarmulbase(scalar in value()) {
+        let routines: [fn(&mut [u64; 8], &Words); 2] =
+            [routines::edwards25519_scalarmulbase, routines::edwards25519_scalarmulbase_alt];
+        let expected = Point::base().multiply(&number(&scalar));
+        for routine in routines {
+            let mut res = [u64::MAX; 8];
+            routine(&mut res, &scalar);
+            prop_assert_eq!(unpack(&res, 2), [expected.x.clone(), expected.y.clone()]);
+        }
+    }
+
+    #[test]
+    fn scalarmuldouble(scalar in value(), point in point(), bscalar in value()) {
+        let routines: [DoubleMultiply; 2] =
+            [routines::edwards25519_scalarmuldouble, routines::edwards25519_scalarmuldouble_alt];
+        let multiple = point.multiply(&number(&scalar));
+        let expected = multiple.add(&Point::base().multiply(&number(&bscalar)));
+        for routine in routines {
+            let mut res = [u64::MAX; 8];
+            routine(&mut res, &scalar, &pack(&[&point.x, &point.y]), &bscalar);
+            prop_assert_eq!(unpack(&res, 2), [expected.x.clone(), expected.y.clone()]);
         }
     }
 }

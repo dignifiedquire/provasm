@@ -10,5 +10,8 @@ readme = "README.md"
 [dependencies]
 provasm-core = { version = "0.0.0", path = "../core" }
 
+[dev-dependencies]
+proptest = "1.11"
+
 [lints]
 workspace = true

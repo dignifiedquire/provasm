@@ -12,6 +12,8 @@ provasm-core = { version = "0.0.0", path = "../core" }
 
 [dev-dependencies]
 num-bigint = "0.4"
+proptest = "1.11"
+provasm-test-support = { version = "0.0.0", path = "../test-support" }
 
 [lints]
 workspace = true

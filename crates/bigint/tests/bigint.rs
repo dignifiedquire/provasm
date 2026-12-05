@@ -1,4 +1,4 @@
-//! Word and variable-length routines against the specifications their theorems state.
+//! Equivalence tests between the word and variable-length routines and `num_bigint::BigUint`.
 #![allow(clippy::unwrap_used, reason = "tests")]
 #![allow(
     clippy::integer_division_remainder_used,
@@ -6,522 +6,634 @@
 )]
 
 use num_bigint::BigUint;
+use proptest::{array::uniform16, collection::vec, prelude::*, sample::select};
 #[cfg(target_arch = "aarch64")]
 use provasm_bigint::aarch64 as routines;
 #[cfg(target_arch = "x86_64")]
 use provasm_bigint::x86_64 as routines;
+use provasm_test_support::{number, pack, words};
 
-struct Random(u64);
-
-impl Random {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-}
-
-fn words(seed: u64) -> Vec<u64> {
-    let mut random = Random(seed);
-    let mut words = vec![0, 1, 2, u64::MAX, u64::MAX - 1, 1 << 63, (1 << 63) + 1];
-    words.extend((0..64).map(|bit| 1 << bit));
-    words.extend((0..256).map(|_| random.next()));
-    words.extend((0..256).map(|shift| random.next() >> (shift % 64)));
-    words
-}
-
-#[test]
-fn bit_routines_agree_with_the_integer_methods() {
-    for a in words(1) {
-        assert_eq!(routines::word_bytereverse(a), a.swap_bytes());
-        assert_eq!(routines::word_clz(a), u64::from(a.leading_zeros()));
-        assert_eq!(routines::word_ctz(a), u64::from(a.trailing_zeros()));
-        assert_eq!(routines::word_popcount(a), u64::from(a.count_ones()));
-    }
-}
-
-#[test]
-fn max_and_min_order_two_words_as_unsigned() {
-    for a in words(2) {
-        for b in words(3).into_iter().step_by(7) {
-            assert_eq!(routines::word_max(a, b), a.max(b));
-            assert_eq!(routines::word_min(a, b), a.min(b));
-        }
-    }
-}
-
-#[test]
-fn negmodinv_returns_the_negated_inverse_of_an_odd_word() {
-    for a in words(4).into_iter().map(|a| a | 1) {
-        let inverse = routines::word_negmodinv(a);
-        assert_eq!(a.wrapping_mul(inverse).wrapping_add(1), 0);
-    }
-}
-
-#[test]
-fn recip_brackets_the_reciprocal_of_a_word_with_the_top_bit_set() {
-    for a in words(5).into_iter().map(|a| a | (1 << 63)) {
-        let quotient = (1u128 << 64) + u128::from(routines::word_recip(a));
-        let product = quotient.checked_mul(u128::from(a));
-        assert!(product.is_some());
-        assert!(
-            product
-                .and_then(|product| product.checked_add(u128::from(a)))
-                .is_none()
-        );
-    }
-}
-
-fn number(words: &[u64]) -> BigUint {
-    let sum = |sum: BigUint, word: &u64| (sum << 64) + *word;
-    words.iter().rev().fold(BigUint::ZERO, sum)
-}
+type Outcome = Result<(), TestCaseError>;
+type Pair<const M: usize, const N: usize> = ([u64; M], [u64; N]);
+type Operands<const K: usize> = ([u64; K], Pair<K, K>, Pair<K, K>);
 
 fn radix(words: usize) -> BigUint {
     BigUint::from(1u8) << (64 * words)
+}
+
+fn bits(words: usize) -> u64 {
+    u64::try_from(64 * words).unwrap()
 }
 
 fn inverse(value: &BigUint, modulus: &BigUint) -> BigUint {
     value.modinv(modulus).unwrap_or_default()
 }
 
-fn arrays<const N: usize>(seed: u64) -> Vec<[u64; N]> {
-    let mut random = Random(seed);
-    let mut arrays = vec![[0; N], [u64::MAX; N]];
-    arrays.push(core::array::from_fn(|i| u64::from(i == 0)));
-    arrays.push(core::array::from_fn(|i| u64::from(i + 1 == N) << 63));
-    arrays.push(core::array::from_fn(
-        |i| if i == 0 { random.next() } else { 0 },
-    ));
-    arrays.extend((0..19).map(|_| core::array::from_fn(|_| random.next())));
-    arrays
+fn word() -> impl Strategy<Value = u64> {
+    let extremes = vec![0, 1, 2, u64::MAX, u64::MAX - 1, 1 << 63, (1 << 63) + 1];
+    prop_oneof![
+        4 => any::<u64>(),
+        2 => (any::<u64>(), 0..64u32).prop_map(|(word, shift)| word >> shift),
+        2 => (0..64u32).prop_map(|bit| 1 << bit),
+        2 => select(extremes),
+    ]
 }
 
-fn pairs<const M: usize, const N: usize>(seed: u64) -> Vec<([u64; M], [u64; N])> {
-    let mut right = arrays::<N>(seed + 1);
-    right.rotate_left(3);
-    let mut pairs: Vec<_> = arrays::<M>(seed).into_iter().zip(right).collect();
-    pairs.extend(arrays::<M>(seed + 2).into_iter().zip(arrays::<N>(seed + 3)));
-    pairs
+fn flag() -> impl Strategy<Value = u64> {
+    prop_oneof![
+        2 => Just(0),
+        1 => Just(1),
+        1 => Just(1 << 63),
+        1 => Just(u64::MAX),
+        2 => any::<u64>(),
+    ]
 }
 
-fn odd<const K: usize>(seed: u64) -> Vec<[u64; K]> {
-    let mut moduli = arrays::<K>(seed);
-    for modulus in &mut moduli {
-        modulus[0] |= 1;
-    }
-    moduli
+fn count() -> impl Strategy<Value = u64> {
+    prop_oneof![6 => 0..260u64, 1 => Just(u64::MAX), 2 => word()]
 }
 
-fn reduced<const K: usize>(value: &[u64; K], modulus: &[u64; K]) -> [u64; K] {
-    let digits = (number(value) % number(modulus)).to_u64_digits();
-    core::array::from_fn(|i| digits.get(i).copied().unwrap_or(0))
+fn array<const N: usize>() -> BoxedStrategy<[u64; N]> {
+    let low = |word| core::array::from_fn(|i| if i == 0 { word } else { 0 });
+    let top = core::array::from_fn(|i| u64::from(i + 1 == N) << 63);
+    prop_oneof![
+        8 => words(),
+        2 => vec(word(), N).prop_map(|words| core::array::from_fn(|i| words.get(i).copied().unwrap_or(0))),
+        1 => Just([0; N]),
+        1 => Just([u64::MAX; N]),
+        1 => Just(top),
+        1 => word().prop_map(low),
+    ]
+    .boxed()
 }
 
-fn check_add_and_sub<const P: usize, const M: usize, const N: usize>() {
-    for (x, y) in pairs::<M, N>(10) {
-        let (a, b) = (number(&x), number(&y));
-        let low = |value: &BigUint| value % radix(P);
-        let mut z = [u64::MAX; P];
-        let carry = routines::bignum_add(&mut z, &x, &y);
-        assert_eq!(number(&z), low(&(&a + &b)));
-        assert_eq!(radix(P) * carry + number(&z), low(&a) + low(&b));
-        let borrow = routines::bignum_sub(&mut z, &x, &y);
-        assert_eq!(number(&z), low(&(low(&a) + radix(P) - low(&b))));
-        assert_eq!(radix(P) * borrow + low(&a), number(&z) + low(&b));
-    }
+fn pair<const M: usize, const N: usize>() -> BoxedStrategy<Pair<M, N>> {
+    let resize = |x: [u64; M]| (x, core::array::from_fn(|i| x.get(i).copied().unwrap_or(0)));
+    prop_oneof![
+        4 => (array(), array()),
+        1 => array().prop_map(resize),
+    ]
+    .boxed()
 }
 
-#[test]
-fn add_and_sub_truncate_to_the_result_length_and_return_the_carry() {
-    check_add_and_sub::<4, 4, 4>();
-    check_add_and_sub::<2, 4, 3>();
-    check_add_and_sub::<5, 1, 3>();
-    check_add_and_sub::<0, 2, 2>();
-    check_add_and_sub::<3, 0, 3>();
-}
-
-fn check_comparisons<const M: usize, const N: usize>() {
-    let mut cases = pairs::<M, N>(20);
-    cases.extend(arrays::<M>(21).into_iter().map(|x| {
-        let y = core::array::from_fn(|i| x.get(i).copied().unwrap_or(0));
-        (x, y)
-    }));
-    for (x, y) in cases {
-        let (a, b) = (number(&x), number(&y));
-        assert_eq!(routines::bignum_eq(&x, &y), u64::from(a == b));
-        assert_eq!(routines::bignum_ge(&x, &y), u64::from(a >= b));
-        assert_eq!(routines::bignum_gt(&x, &y), u64::from(a > b));
-        assert_eq!(routines::bignum_le(&x, &y), u64::from(a <= b));
-        assert_eq!(routines::bignum_lt(&x, &y), u64::from(a < b));
-    }
-}
-
-#[test]
-fn comparisons_order_numbers_of_any_two_lengths() {
-    check_comparisons::<4, 4>();
-    check_comparisons::<2, 5>();
-    check_comparisons::<5, 2>();
-    check_comparisons::<0, 3>();
-}
-
-fn check_measures<const K: usize>() {
-    let bits = u64::try_from(64 * K).unwrap();
-    for x in arrays::<K>(30) {
-        let a = number(&x);
-        let is_zero = a == BigUint::ZERO;
-        let trailing = a.trailing_zeros().unwrap_or(bits);
-        assert_eq!(routines::bignum_bitsize(&x), a.bits());
-        assert_eq!(routines::bignum_clz(&x), bits - a.bits());
-        assert_eq!(routines::bignum_cld(&x), (bits - a.bits()) / 64);
-        assert_eq!(routines::bignum_ctz(&x), trailing);
-        assert_eq!(routines::bignum_ctd(&x), trailing / 64);
-        assert_eq!(routines::bignum_digitsize(&x), a.bits().div_ceil(64));
-        assert_eq!(routines::bignum_even(&x), u64::from(!a.bit(0)));
-        assert_eq!(routines::bignum_odd(&x), u64::from(a.bit(0)));
-        assert_eq!(routines::bignum_iszero(&x), u64::from(is_zero));
-        assert_eq!(routines::bignum_nonzero(&x), u64::from(!is_zero));
-    }
-}
-
-#[test]
-fn measures_count_bits_and_digits_of_a_number() {
-    check_measures::<1>();
-    check_measures::<4>();
-    check_measures::<7>();
-    check_measures::<0>();
-}
-
-#[test]
-fn bitfield_and_digit_read_any_position_including_those_past_the_end() {
-    for x in arrays::<3>(40) {
-        let a = number(&x);
-        for n in (0..260).step_by(7).chain([u64::MAX]) {
-            assert_eq!(
-                routines::bignum_digit(&x, n),
-                x.get(usize::try_from(n).unwrap_or(usize::MAX))
-                    .copied()
-                    .unwrap_or(0)
-            );
-            for l in [0, 1, 13, 63, 64, 65, u64::MAX] {
-                let field = (&a >> n.min(1 << 20)) % (BigUint::from(1u8) << l.min(64));
-                assert_eq!(BigUint::from(routines::bignum_bitfield(&x, n, l)), field);
-            }
+fn odd<const K: usize>() -> impl Strategy<Value = [u64; K]> {
+    array().prop_map(|mut modulus: [u64; K]| {
+        if let Some(low) = modulus.first_mut() {
+            *low |= 1;
         }
-    }
+        modulus
+    })
 }
 
-fn check_word_division<const K: usize, const N: usize>() {
-    let divisors = words(50).into_iter().filter(|m| *m != 0).step_by(40);
-    for (x, m) in arrays::<N>(51).into_iter().cycle().zip(divisors) {
-        let a = number(&x);
+fn nonzero<const K: usize>() -> impl Strategy<Value = [u64; K]> {
+    prop_oneof![
+        odd(),
+        array().prop_filter("zero", |modulus| modulus != &[0; K])
+    ]
+}
+
+fn residue<const K: usize>(modulus: &[u64; K]) -> impl Strategy<Value = [u64; K]> + use<K> {
+    let n = number(modulus);
+    let top = pack(&[&(&n - 1u8)]);
+    prop_oneof![
+        8 => array().prop_map(move |x: [u64; K]| pack(&[&(number(&x) % &n)])),
+        1 => Just(top),
+    ]
+}
+
+fn operands<const K: usize>(
+    modulus: impl Strategy<Value = [u64; K]> + 'static,
+) -> BoxedStrategy<Operands<K>> {
+    modulus
+        .prop_flat_map(|m| (Just(m), pair(), (residue(&m), residue(&m))))
+        .boxed()
+}
+
+fn check_add_and_sub<const P: usize, const M: usize, const N: usize>(
+    (x, y): &Pair<M, N>,
+) -> Outcome {
+    let (a, b) = (number(x), number(y));
+    let low = |value: &BigUint| value % radix(P);
+    let mut z = [u64::MAX; P];
+    let carry = routines::bignum_add(&mut z, x, y);
+    prop_assert_eq!(number(&z), low(&(&a + &b)));
+    prop_assert_eq!(radix(P) * carry + number(&z), low(&a) + low(&b));
+    let borrow = routines::bignum_sub(&mut z, x, y);
+    prop_assert_eq!(number(&z), low(&(low(&a) + radix(P) - low(&b))));
+    prop_assert_eq!(radix(P) * borrow + low(&a), number(&z) + low(&b));
+    Ok(())
+}
+
+fn check_comparisons<const M: usize, const N: usize>((x, y): &Pair<M, N>) -> Outcome {
+    let (a, b) = (number(x), number(y));
+    prop_assert_eq!(routines::bignum_eq(x, y), u64::from(a == b));
+    prop_assert_eq!(routines::bignum_ge(x, y), u64::from(a >= b));
+    prop_assert_eq!(routines::bignum_gt(x, y), u64::from(a > b));
+    prop_assert_eq!(routines::bignum_le(x, y), u64::from(a <= b));
+    prop_assert_eq!(routines::bignum_lt(x, y), u64::from(a < b));
+    Ok(())
+}
+
+fn check_sizes<const K: usize>(x: &[u64; K]) -> Outcome {
+    let bits = bits(K);
+    let a = number(x);
+    let trailing = a.trailing_zeros().unwrap_or(bits);
+    prop_assert_eq!(routines::bignum_bitsize(x), a.bits());
+    prop_assert_eq!(routines::bignum_clz(x), bits - a.bits());
+    prop_assert_eq!(routines::bignum_cld(x), (bits - a.bits()) / 64);
+    prop_assert_eq!(routines::bignum_ctz(x), trailing);
+    prop_assert_eq!(routines::bignum_ctd(x), trailing / 64);
+    prop_assert_eq!(routines::bignum_digitsize(x), a.bits().div_ceil(64));
+    Ok(())
+}
+
+fn check_parity_and_zero<const K: usize>(x: &[u64; K]) -> Outcome {
+    let a = number(x);
+    let is_zero = a == BigUint::ZERO;
+    prop_assert_eq!(routines::bignum_even(x), u64::from(!a.bit(0)));
+    prop_assert_eq!(routines::bignum_odd(x), u64::from(a.bit(0)));
+    prop_assert_eq!(routines::bignum_iszero(x), u64::from(is_zero));
+    prop_assert_eq!(routines::bignum_nonzero(x), u64::from(!is_zero));
+    Ok(())
+}
+
+fn check_cdiv_and_cmod<const K: usize, const N: usize>(x: &[u64; N], m: u64) -> Outcome {
+    let a = number(x);
+    let mut z = [u64::MAX; K];
+    let remainder = routines::bignum_cdiv(&mut z, x, m);
+    prop_assert_eq!(number(&z), &a / m % radix(K));
+    prop_assert_eq!(BigUint::from(remainder), &a % m);
+    prop_assert_eq!(BigUint::from(routines::bignum_cmod(x, m)), &a % m);
+    let mut multiple = [0; N];
+    let _ = routines::bignum_cmul(&mut multiple, m, &z);
+    routines::bignum_cdiv_exact(&mut z, &multiple, m);
+    if number(&multiple) % m == BigUint::ZERO {
+        prop_assert_eq!(number(&z), number(&multiple) / m % radix(K));
+    }
+    Ok(())
+}
+
+fn check_cmul<const K: usize, const N: usize>((d, x): &Pair<K, N>, c: u64) -> Outcome {
+    let (before, a) = (number(d), number(x));
+    let product = &a * c;
+    let mut z = [u64::MAX; K];
+    let high = routines::bignum_cmul(&mut z, c, x);
+    prop_assert_eq!(number(&z), &product % radix(K));
+    if K == N {
+        prop_assert_eq!(BigUint::from(high), &product / radix(K));
+    }
+    let mut z = *d;
+    let high = routines::bignum_cmadd(&mut z, c, x);
+    prop_assert_eq!(number(&z), (&before + &product) % radix(K));
+    if N <= K {
+        prop_assert_eq!(BigUint::from(high), (&before + &product) / radix(K));
+    }
+    let mut z = *d;
+    let borrow = routines::bignum_cmnegadd(&mut z, c, x);
+    let wrapped = (&before + radix(K) * radix(N + 1) - &product) % radix(K);
+    prop_assert_eq!(number(&z), wrapped);
+    if N <= K {
+        prop_assert_eq!(number(&z) + &product, before + radix(K) * borrow);
+    }
+    Ok(())
+}
+
+fn check_mul<const K: usize, const M: usize, const N: usize>(
+    (x, y): &Pair<M, N>,
+    c: &[u64; K],
+) -> Outcome {
+    let (a, b) = (number(x), number(y));
+    let mut z = [u64::MAX; K];
+    routines::bignum_mul(&mut z, x, y);
+    prop_assert_eq!(number(&z), &a * &b % radix(K));
+    routines::bignum_sqr(&mut z, x);
+    prop_assert_eq!(number(&z), &a * &a % radix(K));
+    let mut z = *c;
+    let carry = routines::bignum_madd(&mut z, x, y);
+    let sum = &a * &b + number(c);
+    prop_assert_eq!(number(&z), &sum % radix(K));
+    if M + N <= K {
+        prop_assert_eq!(radix(K) * carry + number(&z), sum);
+    }
+    Ok(())
+}
+
+fn check_divmod10_and_muladd10<const K: usize>(x: &[u64; K], d: u64) -> Outcome {
+    let n = number(x);
+    let mut z = *x;
+    let remainder = routines::bignum_divmod10(&mut z);
+    prop_assert_eq!(number(&z), &n / 10u8);
+    prop_assert_eq!(BigUint::from(remainder), &n % 10u8);
+    let mut z = *x;
+    let high = routines::bignum_muladd10(&mut z, d);
+    let sum = &n * 10u8 + d;
+    prop_assert_eq!(number(&z), &sum % radix(K));
+    prop_assert_eq!(BigUint::from(high), sum / radix(K));
+    Ok(())
+}
+
+fn check_modadd_and_modsub<const K: usize>((m, _, (x, y)): &Operands<K>) -> Outcome {
+    let n = number(m);
+    let (a, b) = (number(x), number(y));
+    let mut z = [u64::MAX; K];
+    routines::bignum_modadd(&mut z, x, y, m);
+    prop_assert_eq!(number(&z), (&a + &b) % &n);
+    routines::bignum_modsub(&mut z, x, y, m);
+    prop_assert_eq!(number(&z), (&a + &n - &b) % &n);
+    routines::bignum_moddouble(&mut z, x, m);
+    prop_assert_eq!(number(&z), &a * 2u8 % &n);
+    Ok(())
+}
+
+fn check_modoptneg<const K: usize>((m, _, (x, _)): &Operands<K>, flag: u64) -> Outcome {
+    let n = number(m);
+    for (flag, value) in [(flag, x), (1, m)] {
+        let a = number(value);
         let mut z = [u64::MAX; K];
-        let remainder = routines::bignum_cdiv(&mut z, &x, m);
-        assert_eq!(number(&z), &a / m % radix(K));
-        assert_eq!(BigUint::from(remainder), &a % m);
-        assert_eq!(BigUint::from(routines::bignum_cmod(&x, m)), &a % m);
-        let mut multiple = [0; N];
-        let _ = routines::bignum_cmul(&mut multiple, m, &z);
-        routines::bignum_cdiv_exact(&mut z, &multiple, m);
-        if number(&multiple) % m == BigUint::ZERO {
-            assert_eq!(number(&z), number(&multiple) / m % radix(K));
-        }
+        routines::bignum_modoptneg(&mut z, flag, value, m);
+        let is_kept = flag == 0 || a == BigUint::ZERO;
+        prop_assert_eq!(number(&z), if is_kept { a } else { &n - a });
     }
+    Ok(())
 }
 
-#[test]
-fn word_division_returns_quotient_and_remainder() {
-    check_word_division::<4, 4>();
-    check_word_division::<2, 5>();
-    check_word_division::<6, 3>();
+fn check_montmul<const K: usize>((m, (x, y), (reduced_x, reduced_y)): &Operands<K>) -> Outcome {
+    let n = number(m);
+    let unit = inverse(&radix(K), &n);
+    let mut z = [u64::MAX; K];
+    routines::bignum_amontmul(&mut z, x, y, m);
+    prop_assert_eq!(number(&z) % &n, &unit * number(x) * number(y) % &n);
+    routines::bignum_montmul(&mut z, reduced_x, reduced_y, m);
+    let expected = &unit * number(reduced_x) * number(reduced_y) % &n;
+    prop_assert_eq!(number(&z), expected);
+    Ok(())
 }
 
-fn check_word_multiplication<const K: usize, const N: usize>() {
-    let factors = words(60).into_iter().step_by(37);
-    for ((d, x), c) in pairs::<K, N>(61).into_iter().cycle().zip(factors) {
-        let (before, a) = (number(&d), number(&x));
-        let product = &a * c;
+fn check_montsqr<const K: usize>((m, (x, _), (reduced, _)): &Operands<K>) -> Outcome {
+    let n = number(m);
+    let unit = inverse(&radix(K), &n);
+    let mut z = [u64::MAX; K];
+    routines::bignum_amontsqr(&mut z, x, m);
+    prop_assert_eq!(number(&z) % &n, &unit * number(x) * number(x) % &n);
+    routines::bignum_montsqr(&mut z, reduced, m);
+    let expected = &unit * number(reduced) * number(reduced) % &n;
+    prop_assert_eq!(number(&z), expected);
+    Ok(())
+}
+
+fn check_demont<const K: usize>((m, (x, _), _): &Operands<K>) -> Outcome {
+    let n = number(m);
+    let mut z = [u64::MAX; K];
+    routines::bignum_demont(&mut z, x, m);
+    prop_assert_eq!(number(&z), inverse(&radix(K), &n) * number(x) % &n);
+    Ok(())
+}
+
+fn check_montifier<const K: usize>(m: &[u64; K]) -> Outcome {
+    let n = number(m);
+    let mut z = [u64::MAX; K];
+    let mut t = [u64::MAX; K];
+    routines::bignum_amontifier(&mut z, m, &mut t);
+    prop_assert_eq!(number(&z) % &n, radix(2 * K) % &n);
+    routines::bignum_montifier(&mut z, m, &mut t);
+    prop_assert_eq!(number(&z), radix(2 * K) % &n);
+    routines::bignum_modifier(&mut z, m, &mut t);
+    prop_assert_eq!(number(&z), radix(K) % &n);
+    Ok(())
+}
+
+fn check_negmodinv<const K: usize>(m: &[u64; K]) -> Outcome {
+    let mut z = [u64::MAX; K];
+    routines::bignum_negmodinv(&mut z, m);
+    let sum = (number(m) * number(&z) + 1u8) % radix(K);
+    prop_assert_eq!(sum, BigUint::ZERO);
+    Ok(())
+}
+
+fn check_modexp_and_modinv<const K: usize>((m, (x, y), _): &Operands<K>) -> Outcome {
+    let n = number(m);
+    let (a, e) = (number(x), number(y));
+    let mut z = [u64::MAX; K];
+    let mut t = [[u64::MAX; K]; 3];
+    routines::bignum_modexp(&mut z, x, y, m, &mut t);
+    prop_assert_eq!(number(&z), a.modpow(&e, &n));
+    routines::bignum_modinv(&mut z, x, m, &mut t);
+    if let Some(expected) = a.modinv(&n).filter(|_| n != BigUint::from(1u8)) {
+        prop_assert_eq!(number(&z), expected);
+    }
+    Ok(())
+}
+
+fn check_mux<const K: usize>((x, y): &Pair<K, K>, flag: u64) -> Outcome {
+    let mut z = [u64::MAX; K];
+    routines::bignum_mux(flag, &mut z, x, y);
+    prop_assert_eq!(&z, if flag == 0 { y } else { x });
+    Ok(())
+}
+
+fn check_mux16<const K: usize>(table: &[[u64; K]; 16]) -> Outcome {
+    for (i, row) in (0..).zip(table) {
         let mut z = [u64::MAX; K];
-        let high = routines::bignum_cmul(&mut z, c, &x);
-        assert_eq!(number(&z), &product % radix(K));
-        if K == N {
-            assert_eq!(BigUint::from(high), &product / radix(K));
-        }
-        let mut z = d;
-        let high = routines::bignum_cmadd(&mut z, c, &x);
-        assert_eq!(number(&z), (&before + &product) % radix(K));
-        if N <= K {
-            assert_eq!(BigUint::from(high), (&before + &product) / radix(K));
-        }
-        let mut z = d;
-        let borrow = routines::bignum_cmnegadd(&mut z, c, &x);
-        let wrapped = (&before + radix(K) * radix(N + 1) - &product) % radix(K);
-        assert_eq!(number(&z), wrapped);
-        if N <= K {
-            assert_eq!(number(&z) + &product, before + radix(K) * borrow);
-        }
+        routines::bignum_mux16(&mut z, table, i);
+        prop_assert_eq!(&z, row);
     }
+    Ok(())
 }
 
-#[test]
-fn word_multiplication_adds_or_subtracts_the_product_and_returns_the_high_word() {
-    check_word_multiplication::<4, 4>();
-    check_word_multiplication::<5, 2>();
-    check_word_multiplication::<2, 5>();
-}
-
-fn check_products<const K: usize, const M: usize, const N: usize>() {
-    for ((x, y), c) in pairs::<M, N>(70)
-        .into_iter()
-        .zip(arrays::<K>(71).into_iter().cycle())
-    {
-        let (a, b) = (number(&x), number(&y));
-        let mut z = [u64::MAX; K];
-        routines::bignum_mul(&mut z, &x, &y);
-        assert_eq!(number(&z), &a * &b % radix(K));
-        routines::bignum_sqr(&mut z, &x);
-        assert_eq!(number(&z), &a * &a % radix(K));
-        let mut z = c;
-        let carry = routines::bignum_madd(&mut z, &x, &y);
-        let sum = &a * &b + number(&c);
-        assert_eq!(number(&z), &sum % radix(K));
-        if M + N <= K {
-            assert_eq!(radix(K) * carry + number(&z), sum);
-        }
+fn check_optadd_and_optsub<const K: usize>((x, y): &Pair<K, K>, flag: u64) -> Outcome {
+    let (a, b) = (number(x), number(y));
+    let is_set = flag != 0;
+    let term = if is_set { b.clone() } else { BigUint::ZERO };
+    let mut z = [u64::MAX; K];
+    let carry = routines::bignum_optadd(&mut z, x, flag, y);
+    prop_assert_eq!(radix(K) * carry + number(&z), &a + &term);
+    let borrow = routines::bignum_optsub(&mut z, x, flag, y);
+    prop_assert_eq!(number(&z) + &term, radix(K) * borrow + &a);
+    prop_assert_eq!(borrow, u64::from(is_set && a < b));
+    let carry = routines::bignum_optsubadd(&mut z, x, flag, y);
+    if flag >> 63 == 1 {
+        prop_assert_eq!(number(&z) + &b, radix(K) * carry + &a);
+    } else {
+        prop_assert_eq!(radix(K) * carry + number(&z), &a + &term);
     }
+    Ok(())
 }
 
-#[test]
-fn products_truncate_to_the_result_length() {
-    check_products::<8, 4, 4>();
-    check_products::<4, 4, 4>();
-    check_products::<9, 3, 5>();
-    check_products::<2, 3, 1>();
+fn check_optneg<const K: usize>(x: &[u64; K], flag: u64) -> Outcome {
+    let a = number(x);
+    let is_negated = flag != 0 && a != BigUint::ZERO;
+    let mut z = [u64::MAX; K];
+    let negated = routines::bignum_optneg(&mut z, flag, x);
+    prop_assert_eq!(number(&z), if is_negated { radix(K) - &a } else { a });
+    prop_assert_eq!(negated, u64::from(is_negated));
+    Ok(())
 }
 
-fn check_decimal_steps<const K: usize>() {
-    for (x, d) in arrays::<K>(80).into_iter().zip(words(81)) {
-        let n = number(&x);
-        let mut z = x;
-        let remainder = routines::bignum_divmod10(&mut z);
-        assert_eq!(number(&z), &n / 10u8);
-        assert_eq!(BigUint::from(remainder), &n % 10u8);
-        let mut z = x;
-        let high = routines::bignum_muladd10(&mut z, d);
-        let sum = &n * 10u8 + d;
-        assert_eq!(number(&z), &sum % radix(K));
-        assert_eq!(BigUint::from(high), sum / radix(K));
+fn check_shl_and_shr<const K: usize, const N: usize>(x: &[u64; N], c: u64) -> Outcome {
+    let a = number(x);
+    let shift = c % 64;
+    let mut z = [u64::MAX; K];
+    let high = routines::bignum_shl_small(&mut z, x, c);
+    prop_assert_eq!(number(&z), (&a << shift) % radix(K));
+    if K == N {
+        prop_assert_eq!(BigUint::from(high), (&a << shift) / radix(K));
     }
+    let low = routines::bignum_shr_small(&mut z, x, c);
+    prop_assert_eq!(number(&z), (&a >> shift) % radix(K));
+    prop_assert_eq!(BigUint::from(low), &a % (BigUint::from(1u8) << shift));
+    Ok(())
 }
 
-#[test]
-fn decimal_steps_divide_by_ten_and_multiply_by_ten_with_a_digit() {
-    check_decimal_steps::<1>();
-    check_decimal_steps::<5>();
+fn check_of_word_and_pow2<const K: usize>(n: u64) -> Outcome {
+    let bits = bits(K);
+    let mut z = [u64::MAX; K];
+    routines::bignum_of_word(&mut z, n);
+    prop_assert_eq!(number(&z), BigUint::from(n) % radix(K));
+    routines::bignum_pow2(&mut z, n);
+    let power = if n < bits {
+        BigUint::from(1u8) << n
+    } else {
+        BigUint::ZERO
+    };
+    prop_assert_eq!(number(&z), power);
+    Ok(())
 }
 
-fn check_modular_arithmetic<const K: usize>() {
-    let moduli = odd::<K>(90)
-        .into_iter()
-        .chain(arrays::<K>(91))
-        .filter(|m| number(m) != BigUint::ZERO);
-    for (m, (x, y)) in moduli.zip(pairs::<K, K>(92)) {
-        let n = number(&m);
-        let (x, y) = (reduced(&x, &m), reduced(&y, &m));
-        let (a, b) = (number(&x), number(&y));
-        let mut z = [u64::MAX; K];
-        routines::bignum_modadd(&mut z, &x, &y, &m);
-        assert_eq!(number(&z), (&a + &b) % &n);
-        routines::bignum_modsub(&mut z, &x, &y, &m);
-        assert_eq!(number(&z), (&a + &n - &b) % &n);
-        routines::bignum_moddouble(&mut z, &x, &m);
-        assert_eq!(number(&z), &a * 2u8 % &n);
-        for (flag, value) in [(0, &x), (1, &x), (u64::MAX, &x), (1, &m)] {
-            let a = number(value);
-            routines::bignum_modoptneg(&mut z, flag, value, &m);
-            let is_kept = flag == 0 || a == BigUint::ZERO;
-            assert_eq!(number(&z), if is_kept { a } else { &n - a });
-        }
+fn check_normalize<const K: usize>(x: &[u64; K]) -> Outcome {
+    let bits = bits(K);
+    let n = number(x);
+    let mut z = *x;
+    let shift = routines::bignum_normalize(&mut z);
+    prop_assert_eq!(shift, bits - n.bits());
+    prop_assert_eq!(number(&z), n << shift);
+    Ok(())
+}
+
+proptest! {
+    #[test]
+    fn word_bits(a in word()) {
+        prop_assert_eq!(routines::word_bytereverse(a), a.swap_bytes());
+        prop_assert_eq!(routines::word_clz(a), u64::from(a.leading_zeros()));
+        prop_assert_eq!(routines::word_ctz(a), u64::from(a.trailing_zeros()));
+        prop_assert_eq!(routines::word_popcount(a), u64::from(a.count_ones()));
     }
-}
 
-#[test]
-fn modular_arithmetic_works_on_reduced_values_for_any_nonzero_modulus() {
-    check_modular_arithmetic::<1>();
-    check_modular_arithmetic::<4>();
-    check_modular_arithmetic::<6>();
-}
-
-fn check_montgomery<const K: usize>() {
-    for (m, (x, y)) in odd::<K>(100).into_iter().zip(pairs::<K, K>(101)) {
-        let n = number(&m);
-        let (a, b) = (number(&x), number(&y));
-        let unit = inverse(&radix(K), &n);
-        let mut z = [u64::MAX; K];
-        routines::bignum_amontmul(&mut z, &x, &y, &m);
-        assert_eq!(number(&z) % &n, &unit * &a * &b % &n);
-        routines::bignum_amontsqr(&mut z, &x, &m);
-        assert_eq!(number(&z) % &n, &unit * &a * &a % &n);
-        routines::bignum_demont(&mut z, &x, &m);
-        assert_eq!(number(&z), &unit * &a % &n);
-        let (x, y) = (reduced(&x, &m), reduced(&y, &m));
-        let (a, b) = (number(&x), number(&y));
-        routines::bignum_montmul(&mut z, &x, &y, &m);
-        assert_eq!(number(&z), &unit * &a * &b % &n);
-        routines::bignum_montsqr(&mut z, &x, &m);
-        assert_eq!(number(&z), &unit * &a * &a % &n);
-        let mut t = [u64::MAX; K];
-        routines::bignum_amontifier(&mut z, &m, &mut t);
-        assert_eq!(number(&z) % &n, radix(2 * K) % &n);
-        routines::bignum_montifier(&mut z, &m, &mut t);
-        assert_eq!(number(&z), radix(2 * K) % &n);
-        routines::bignum_modifier(&mut z, &m, &mut t);
-        assert_eq!(number(&z), radix(K) % &n);
-        routines::bignum_negmodinv(&mut z, &m);
-        assert_eq!((&n * number(&z) + 1u8) % radix(K), BigUint::ZERO);
+    #[test]
+    fn word_max_and_min(a in word(), b in word()) {
+        prop_assert_eq!(routines::word_max(a, b), a.max(b));
+        prop_assert_eq!(routines::word_min(a, b), a.min(b));
+        prop_assert_eq!(routines::word_max(a, a), a);
+        prop_assert_eq!(routines::word_min(a, a), a);
     }
-}
 
-#[test]
-fn montgomery_routines_agree_with_arithmetic_modulo_an_odd_number() {
-    check_montgomery::<1>();
-    check_montgomery::<4>();
-    check_montgomery::<7>();
-}
-
-fn check_exponentiation_and_inversion<const K: usize>() {
-    for (m, (x, y)) in odd::<K>(110).into_iter().zip(pairs::<K, K>(111)) {
-        let n = number(&m);
-        let (a, e) = (number(&x), number(&y));
-        let mut z = [u64::MAX; K];
-        let mut t = [[u64::MAX; K]; 3];
-        routines::bignum_modexp(&mut z, &x, &y, &m, &mut t);
-        assert_eq!(number(&z), a.modpow(&e, &n));
-        routines::bignum_modinv(&mut z, &x, &m, &mut t);
-        if let Some(expected) = a.modinv(&n).filter(|_| n != BigUint::from(1u8)) {
-            assert_eq!(number(&z), expected);
-        }
+    #[test]
+    fn word_negmodinv(a in word().prop_map(|a| a | 1)) {
+        let inverse = routines::word_negmodinv(a);
+        prop_assert_eq!(a.wrapping_mul(inverse).wrapping_add(1), 0);
     }
-}
 
-#[test]
-fn modexp_and_modinv_agree_with_arithmetic_modulo_an_odd_number() {
-    check_exponentiation_and_inversion::<1>();
-    check_exponentiation_and_inversion::<4>();
-}
-
-fn check_selection<const K: usize>() {
-    for (x, y) in pairs::<K, K>(120) {
-        for flag in [0, 1, 1 << 63] {
-            let mut z = [u64::MAX; K];
-            routines::bignum_mux(flag, &mut z, &x, &y);
-            assert_eq!(z, if flag == 0 { y } else { x });
-        }
+    #[test]
+    fn word_recip(a in word().prop_map(|a| a | (1 << 63))) {
+        let quotient = (1u128 << 64) + u128::from(routines::word_recip(a));
+        let product = quotient.checked_mul(u128::from(a));
+        prop_assert!(product.is_some());
+        let next = product.and_then(|product| product.checked_add(u128::from(a)));
+        prop_assert!(next.is_none());
     }
-    for rows in arrays::<K>(121).windows(16) {
-        let table: [[u64; K]; 16] = rows.try_into().unwrap();
-        for (i, row) in (0..).zip(table) {
-            let mut z = [u64::MAX; K];
-            routines::bignum_mux16(&mut z, &table, i);
-            assert_eq!(z, row);
-        }
+
+    #[test]
+    fn add_and_sub(p444 in pair(), p243 in pair(), p513 in pair(), p022 in pair(), p303 in pair()) {
+        check_add_and_sub::<4, 4, 4>(&p444)?;
+        check_add_and_sub::<2, 4, 3>(&p243)?;
+        check_add_and_sub::<5, 1, 3>(&p513)?;
+        check_add_and_sub::<0, 2, 2>(&p022)?;
+        check_add_and_sub::<3, 0, 3>(&p303)?;
     }
-}
 
-#[test]
-fn mux_selects_by_flag_and_mux16_selects_a_row() {
-    check_selection::<1>();
-    check_selection::<3>();
-}
-
-fn check_optional_arithmetic<const K: usize>() {
-    for (x, y) in pairs::<K, K>(130) {
-        let (a, b) = (number(&x), number(&y));
-        for flag in [0, 1, u64::MAX, 1 << 63] {
-            let is_set = flag != 0;
-            let term = if is_set { b.clone() } else { BigUint::ZERO };
-            let mut z = [u64::MAX; K];
-            let carry = routines::bignum_optadd(&mut z, &x, flag, &y);
-            assert_eq!(radix(K) * carry + number(&z), &a + &term);
-            let borrow = routines::bignum_optsub(&mut z, &x, flag, &y);
-            assert_eq!(number(&z) + &term, radix(K) * borrow + &a);
-            assert_eq!(borrow, u64::from(is_set && a < b));
-            let negated = routines::bignum_optneg(&mut z, flag, &x);
-            let is_negated = is_set && a != BigUint::ZERO;
-            assert_eq!(
-                number(&z),
-                if is_negated { radix(K) - &a } else { a.clone() }
-            );
-            assert_eq!(negated, u64::from(is_negated));
-            let carry = routines::bignum_optsubadd(&mut z, &x, flag, &y);
-            if flag >> 63 == 1 {
-                assert_eq!(number(&z) + &b, radix(K) * carry + &a);
-            } else {
-                assert_eq!(radix(K) * carry + number(&z), &a + &term);
-            }
-        }
+    #[test]
+    fn comparisons(p44 in pair(), p25 in pair(), p52 in pair(), p03 in pair()) {
+        check_comparisons::<4, 4>(&p44)?;
+        check_comparisons::<2, 5>(&p25)?;
+        check_comparisons::<5, 2>(&p52)?;
+        check_comparisons::<0, 3>(&p03)?;
     }
-}
 
-#[test]
-fn optional_arithmetic_acts_only_for_a_nonzero_flag() {
-    check_optional_arithmetic::<1>();
-    check_optional_arithmetic::<4>();
-}
-
-fn check_shifts<const K: usize, const N: usize>() {
-    for (x, c) in arrays::<N>(140)
-        .into_iter()
-        .zip((0..200).step_by(9).chain([u64::MAX]))
-    {
-        let a = number(&x);
-        let shift = c % 64;
-        let mut z = [u64::MAX; K];
-        let high = routines::bignum_shl_small(&mut z, &x, c);
-        assert_eq!(number(&z), (&a << shift) % radix(K));
-        if K == N {
-            assert_eq!(BigUint::from(high), (&a << shift) / radix(K));
-        }
-        let low = routines::bignum_shr_small(&mut z, &x, c);
-        assert_eq!(number(&z), (&a >> shift) % radix(K));
-        assert_eq!(BigUint::from(low), &a % (BigUint::from(1u8) << shift));
+    #[test]
+    fn sizes(x1 in array(), x4 in array(), x7 in array(), x0 in array()) {
+        check_sizes::<1>(&x1)?;
+        check_sizes::<4>(&x4)?;
+        check_sizes::<7>(&x7)?;
+        check_sizes::<0>(&x0)?;
     }
-}
 
-#[test]
-fn small_shifts_use_the_count_modulo_64() {
-    check_shifts::<4, 4>();
-    check_shifts::<2, 5>();
-    check_shifts::<5, 2>();
-}
-
-fn check_constants<const K: usize>() {
-    let bits = u64::try_from(64 * K).unwrap();
-    for n in words(150) {
-        let mut z = [u64::MAX; K];
-        routines::bignum_of_word(&mut z, n);
-        assert_eq!(number(&z), BigUint::from(n) % radix(K));
-        routines::bignum_pow2(&mut z, n);
-        let power = if n < bits {
-            BigUint::from(1u8) << n
-        } else {
-            BigUint::ZERO
-        };
-        assert_eq!(number(&z), power);
+    #[test]
+    fn parity_and_zero(x1 in array(), x4 in array(), x7 in array(), x0 in array()) {
+        check_parity_and_zero::<1>(&x1)?;
+        check_parity_and_zero::<4>(&x4)?;
+        check_parity_and_zero::<7>(&x7)?;
+        check_parity_and_zero::<0>(&x0)?;
     }
-    for x in arrays::<K>(151) {
-        let n = number(&x);
-        let mut z = x;
-        let shift = routines::bignum_normalize(&mut z);
-        assert_eq!(shift, bits - n.bits());
-        assert_eq!(number(&z), n << shift);
-    }
-}
 
-#[test]
-fn constants_and_normalize_fill_the_whole_result() {
-    check_constants::<1>();
-    check_constants::<3>();
-    check_constants::<0>();
+    #[test]
+    fn digit(x in array::<3>(), n in count()) {
+        let index = usize::try_from(n).unwrap_or(usize::MAX);
+        let expected = x.get(index).copied().unwrap_or(0);
+        prop_assert_eq!(routines::bignum_digit(&x, n), expected);
+    }
+
+    #[test]
+    fn bitfield(
+        x in array::<3>(),
+        n in count(),
+        l in prop_oneof![4 => 0..=65u64, 1 => Just(u64::MAX), 1 => word()],
+    ) {
+        let field = (number(&x) >> n.min(1 << 20)) % (BigUint::from(1u8) << l.min(64));
+        prop_assert_eq!(BigUint::from(routines::bignum_bitfield(&x, n, l)), field);
+    }
+
+    #[test]
+    fn cdiv_and_cmod(
+        x4 in array(),
+        x5 in array(),
+        x3 in array(),
+        m in word().prop_map(|m| m.max(1)),
+    ) {
+        check_cdiv_and_cmod::<4, 4>(&x4, m)?;
+        check_cdiv_and_cmod::<2, 5>(&x5, m)?;
+        check_cdiv_and_cmod::<6, 3>(&x3, m)?;
+    }
+
+    #[test]
+    fn cmul(p44 in pair(), p52 in pair(), p25 in pair(), c in word()) {
+        check_cmul::<4, 4>(&p44, c)?;
+        check_cmul::<5, 2>(&p52, c)?;
+        check_cmul::<2, 5>(&p25, c)?;
+    }
+
+    #[test]
+    fn mul_and_sqr(
+        (p44, c8, c4) in (pair(), array(), array()),
+        (p35, c9) in (pair(), array()),
+        (p31, c2) in (pair(), array()),
+    ) {
+        check_mul::<8, 4, 4>(&p44, &c8)?;
+        check_mul::<4, 4, 4>(&p44, &c4)?;
+        check_mul::<9, 3, 5>(&p35, &c9)?;
+        check_mul::<2, 3, 1>(&p31, &c2)?;
+    }
+
+    #[test]
+    fn divmod10_and_muladd10(x1 in array(), x5 in array(), d in word()) {
+        check_divmod10_and_muladd10::<1>(&x1, d)?;
+        check_divmod10_and_muladd10::<5>(&x5, d)?;
+    }
+
+    #[test]
+    fn modadd_and_modsub(
+        o1 in operands(nonzero()),
+        o4 in operands(nonzero()),
+        o6 in operands(nonzero()),
+    ) {
+        check_modadd_and_modsub::<1>(&o1)?;
+        check_modadd_and_modsub::<4>(&o4)?;
+        check_modadd_and_modsub::<6>(&o6)?;
+    }
+
+    #[test]
+    fn modoptneg(
+        o1 in operands(nonzero()),
+        o4 in operands(nonzero()),
+        o6 in operands(nonzero()),
+        flag in flag(),
+    ) {
+        check_modoptneg::<1>(&o1, flag)?;
+        check_modoptneg::<4>(&o4, flag)?;
+        check_modoptneg::<6>(&o6, flag)?;
+    }
+
+    #[test]
+    fn montmul(o1 in operands(odd()), o4 in operands(odd()), o7 in operands(odd())) {
+        check_montmul::<1>(&o1)?;
+        check_montmul::<4>(&o4)?;
+        check_montmul::<7>(&o7)?;
+    }
+
+    #[test]
+    fn montsqr(o1 in operands(odd()), o4 in operands(odd()), o7 in operands(odd())) {
+        check_montsqr::<1>(&o1)?;
+        check_montsqr::<4>(&o4)?;
+        check_montsqr::<7>(&o7)?;
+    }
+
+    #[test]
+    fn demont(o1 in operands(odd()), o4 in operands(odd()), o7 in operands(odd())) {
+        check_demont::<1>(&o1)?;
+        check_demont::<4>(&o4)?;
+        check_demont::<7>(&o7)?;
+    }
+
+    #[test]
+    fn montifier(m1 in odd(), m4 in odd(), m7 in odd()) {
+        check_montifier::<1>(&m1)?;
+        check_montifier::<4>(&m4)?;
+        check_montifier::<7>(&m7)?;
+    }
+
+    #[test]
+    fn negmodinv(m1 in odd(), m4 in odd(), m7 in odd()) {
+        check_negmodinv::<1>(&m1)?;
+        check_negmodinv::<4>(&m4)?;
+        check_negmodinv::<7>(&m7)?;
+    }
+
+    #[test]
+    fn modexp_and_modinv(o1 in operands(odd()), o4 in operands(odd())) {
+        check_modexp_and_modinv::<1>(&o1)?;
+        check_modexp_and_modinv::<4>(&o4)?;
+    }
+
+    #[test]
+    fn mux(p1 in pair(), p3 in pair(), flag in flag()) {
+        check_mux::<1>(&p1, flag)?;
+        check_mux::<3>(&p3, flag)?;
+    }
+
+    #[test]
+    fn mux16(t1 in uniform16(array()), t3 in uniform16(array())) {
+        check_mux16::<1>(&t1)?;
+        check_mux16::<3>(&t3)?;
+    }
+
+    #[test]
+    fn optadd_and_optsub(p1 in pair(), p4 in pair(), flag in flag()) {
+        check_optadd_and_optsub::<1>(&p1, flag)?;
+        check_optadd_and_optsub::<4>(&p4, flag)?;
+    }
+
+    #[test]
+    fn optneg(x1 in array(), x4 in array(), flag in flag()) {
+        check_optneg::<1>(&x1, flag)?;
+        check_optneg::<4>(&x4, flag)?;
+    }
+
+    #[test]
+    fn shl_and_shr(x4 in array(), x5 in array(), x2 in array(), c in count()) {
+        check_shl_and_shr::<4, 4>(&x4, c)?;
+        check_shl_and_shr::<2, 5>(&x5, c)?;
+        check_shl_and_shr::<5, 2>(&x2, c)?;
+    }
+
+    #[test]
+    fn of_word_and_pow2(n in prop_oneof![word(), count()]) {
+        check_of_word_and_pow2::<1>(n)?;
+        check_of_word_and_pow2::<3>(n)?;
+        check_of_word_and_pow2::<0>(n)?;
+    }
+
+    #[test]
+    fn normalize(x1 in array(), x3 in array(), x0 in array()) {
+        check_normalize::<1>(&x1)?;
+        check_normalize::<3>(&x3)?;
+        check_normalize::<0>(&x0)?;
+    }
 }

@@ -1,7 +1,7 @@
 //! Numbers as arrays of 64-bit words, least significant first.
 
 use num_bigint::BigUint;
-use proptest::{array::uniform, prelude::*};
+use proptest::{collection::vec, prelude::*};
 
 /// Returns the number `words` holds.
 #[must_use]
@@ -46,16 +46,23 @@ pub fn words<const N: usize>() -> impl Strategy<Value = [u64; N]> {
         1 => Just(1),
         1 => Just(u64::MAX),
     ];
-    uniform(word)
+    // A vector keeps the value tree of a long array off the stack of the test thread.
+    vec(word, N)
+        .prop_map(|words| core::array::from_fn(|i| words.get(i).copied().unwrap_or_default()))
 }
 
 /// Returns numbers below `modulus`, with those next to its ends more likely than by chance.
 pub fn below<const N: usize>(modulus: &BigUint) -> impl Strategy<Value = [u64; N]> + use<N> {
-    let top = modulus - 1u8;
+    let less = |number: &BigUint| {
+        let is_zero = *number == BigUint::ZERO;
+        if is_zero { BigUint::ZERO } else { number - 1u8 }
+    };
+    let top = less(modulus);
+    let next = less(&top);
     let modulus = modulus.clone();
     prop_oneof![
         8 => words::<N>().prop_map(move |words| pack(&[&(number(&words) % &modulus)])),
         1 => Just(pack(&[&top])),
-        1 => Just(pack(&[&(&top - 1u8)])),
+        1 => Just(pack(&[&next])),
     ]
 }

@@ -1,14 +1,16 @@
-//! ML-DSA routines against the specifications their theorems state.
+//! Property tests of the ML-DSA routines against the specifications their theorems state.
 #![allow(clippy::unwrap_used, reason = "tests")]
 #![allow(
     clippy::integer_division_remainder_used,
     reason = "reference arithmetic on public test values"
 )]
 
+use proptest::{collection::vec, prelude::*};
 use provasm_ml_dsa::Aligned32;
 
 const Q: i64 = 8_380_417;
 const NTT_BOUND: i64 = 75_423_752;
+const RADIX: i64 = (1 << 32) % Q;
 
 type Polynomial = Aligned32<[i32; 256]>;
 type Vector<const N: usize> = Aligned32<[i32; N]>;
@@ -213,46 +215,34 @@ mod routines {
     }
 }
 
-struct Random(u64);
-
-impl Random {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
+fn vector<const N: usize>(low: i64, high: i64) -> impl Strategy<Value = Vector<N>> {
+    let coefficient = prop_oneof![
+        8 => low..=high,
+        1 => Just(low),
+        1 => Just(0),
+        1 => Just(high),
+    ];
+    prop_oneof![
+        1 => Just([low; N]),
+        1 => Just([0; N]),
+        1 => Just([high; N]),
+        13 => vec(coefficient, N).prop_map(|values| <[i64; N]>::try_from(values).unwrap()),
+    ]
+    .prop_map(|values| Aligned32(values.map(|value| i32::try_from(value).unwrap())))
 }
 
-fn samples<const N: usize>(bound: i64, seed: u64) -> impl Iterator<Item = Aligned32<[i32; N]>> {
-    let mut random = Random(seed);
-    (0..64).map(move |case| {
-        Aligned32(core::array::from_fn(|_| {
-            let span = 2 * bound.unsigned_abs() + 1;
-            let value = match case {
-                0 => -bound,
-                1 => bound,
-                2 => 0,
-                _ => i64::try_from(random.next() % span).unwrap() - bound,
-            };
-            i32::try_from(value).unwrap()
-        }))
-    })
+fn polynomial(low: i64, high: i64) -> impl Strategy<Value = Polynomial> {
+    vector(low, high)
 }
 
-fn buffers<const N: usize>(seed: u64) -> impl Iterator<Item = [u8; N]> {
-    let mut random = Random(seed);
-    (0..64).map(move |case| {
-        core::array::from_fn(|_| {
-            let [byte, choice, ..] = random.next().to_le_bytes();
-            match case {
-                0 => 0x00,
-                1 => 0xff,
-                2..16 if choice < 128 => 0xff,
-                _ => byte,
-            }
-        })
-    })
+fn buffer<const N: usize>() -> impl Strategy<Value = [u8; N]> {
+    let byte = prop_oneof![Just(0xff), any::<u8>()];
+    prop_oneof![
+        1 => Just([0x00; N]),
+        1 => Just([0xff; N]),
+        4 => vec(byte, N).prop_map(|bytes| <[u8; N]>::try_from(bytes).unwrap()),
+        10 => vec(any::<u8>(), N).prop_map(|bytes| <[u8; N]>::try_from(bytes).unwrap()),
+    ]
 }
 
 fn field_elements() -> impl Iterator<Item = Polynomial> {
@@ -264,6 +254,19 @@ fn field_elements() -> impl Iterator<Item = Polynomial> {
     })
 }
 
+fn scale(values: &[i32], factor: i64) -> Vec<i64> {
+    let residue = |value: &i32| (i64::from(*value) * factor).rem_euclid(Q);
+    values.iter().map(residue).collect()
+}
+
+fn largest(values: &[i32]) -> u32 {
+    values
+        .iter()
+        .map(|value| value.unsigned_abs())
+        .max()
+        .unwrap()
+}
+
 fn center(value: i32) -> i32 {
     let residue = i64::from(value).rem_euclid(Q);
     let centered = if residue > Q / 2 {
@@ -272,6 +275,29 @@ fn center(value: i32) -> i32 {
         residue
     };
     i32::try_from(centered).unwrap()
+}
+
+fn power(base: i64, mut exponent: u64) -> i64 {
+    let (mut result, mut base) = (1, base % Q);
+    while exponent > 0 {
+        if exponent & 1 == 1 {
+            result = result * base % Q;
+        }
+        base = base * base % Q;
+        exponent >>= 1;
+    }
+    result
+}
+
+fn transform(input: &Polynomial) -> Vec<i64> {
+    let evaluate = |k: u64| {
+        let bits = routines::NTT_ORDER.iter().zip(0..);
+        let index: u64 = bits.map(|(from, to)| (k >> from & 1) << to).sum();
+        input.0.iter().zip(0u64..).fold(0, |sum, (value, j)| {
+            (sum + i64::from(*value) * power(1753, (2 * index + 1) * j)).rem_euclid(Q)
+        })
+    };
+    (0..256).map(evaluate).collect()
 }
 
 fn decompose(r: i64, alpha: i64) -> (i64, i64) {
@@ -313,6 +339,68 @@ fn fields(bytes: &[u8], width: usize) -> Vec<u32> {
         .collect()
 }
 
+fn inner_product(a: &[i32], b: &[i32]) -> Vec<i64> {
+    let product = |(x, y): (&i32, &i32)| i64::from(*x) * i64::from(*y);
+    let sum = |i| {
+        a.iter()
+            .zip(b)
+            .skip(i)
+            .step_by(256)
+            .map(product)
+            .sum::<i64>()
+    };
+    (0..256).map(|i| sum(i).rem_euclid(Q)).collect()
+}
+
+fn accumulate<const N: usize>(
+    routine: fn(&mut Polynomial, &Vector<N>, &Vector<N>),
+    a: &Vector<N>,
+    b: &Vector<N>,
+) -> Polynomial {
+    let mut r = Aligned32([0; 256]);
+    routine(&mut r, a, b);
+    r
+}
+
+fn unpack<const N: usize>(routine: fn(&mut Polynomial, &[u8; N]), bytes: &[u8; N]) -> Vec<i32> {
+    let mut r = Aligned32([0; 256]);
+    routine(&mut r, bytes);
+    r.0.to_vec()
+}
+
+fn subtract_from_gamma1(bytes: &[u8], width: usize) -> Vec<i32> {
+    let gamma1 = 1i64 << (width - 1);
+    let difference = |field| i32::try_from(gamma1 - i64::from(field)).unwrap();
+    fields(bytes, width).into_iter().map(difference).collect()
+}
+
+fn sample<const N: usize>(
+    routine: fn(&mut [i32; 256], &[u8; N]) -> u64,
+    bytes: &[u8; N],
+) -> Vec<i32> {
+    let mut r = [0; 256];
+    let count = usize::try_from(routine(&mut r, bytes)).unwrap();
+    r.get(..count).unwrap().to_vec()
+}
+
+fn accept(bytes: &[u8], width: usize, accept: fn(u32) -> Option<i32>) -> Vec<i32> {
+    let candidates = fields(bytes, width).into_iter().filter_map(accept);
+    candidates.take(256).collect()
+}
+
+fn uniform(field: u32) -> Option<i32> {
+    let value = i32::try_from(field & 0x7f_ffff).unwrap();
+    (i64::from(value) < Q).then_some(value)
+}
+
+fn eta2(nibble: u32) -> Option<i32> {
+    (nibble < 15).then(|| 2 - i32::try_from(nibble % 5).unwrap())
+}
+
+fn eta4(nibble: u32) -> Option<i32> {
+    (nibble < 9).then(|| 4 - i32::try_from(nibble).unwrap())
+}
+
 fn check_decompose(alpha: i64, routine: fn(&mut Polynomial, &mut Polynomial)) {
     for input in field_elements() {
         let (mut a1, mut a0) = (Aligned32([0; 256]), input);
@@ -336,110 +424,8 @@ fn check_use_hint(alpha: i64, routine: fn(&Polynomial, &Polynomial) -> Polynomia
     }
 }
 
-fn check_pointwise_acc<const N: usize>(routine: fn(&mut Polynomial, &Vector<N>, &Vector<N>)) {
-    let radix = (1i64 << 32) % Q;
-    for (a, b) in samples::<N>(Q - 1, 1).zip(samples::<N>(NTT_BOUND, 2)) {
-        let mut r = Aligned32([0; 256]);
-        routine(&mut r, &a, &b);
-        for (i, output) in r.0.iter().enumerate() {
-            let products = a.0.iter().zip(b.0).skip(i).step_by(256);
-            let sum: i64 = products.map(|(x, y)| i64::from(*x) * i64::from(y)).sum();
-            assert!(i64::from(output.unsigned_abs()) < Q);
-            assert_eq!(
-                (i64::from(*output) * radix).rem_euclid(Q),
-                sum.rem_euclid(Q)
-            );
-        }
-    }
-}
-
-fn check_polyz_unpack<const N: usize>(width: usize, routine: fn(&mut Polynomial, &[u8; N])) {
-    for bytes in buffers::<N>(3) {
-        let mut r = Aligned32([0; 256]);
-        routine(&mut r, &bytes);
-        let expected = fields(&bytes, width)
-            .into_iter()
-            .map(|field| (1i64 << (width - 1)) - i64::from(field));
-        assert!(r.0.iter().map(|value| i64::from(*value)).eq(expected));
-    }
-}
-
 #[test]
-fn caddq_maps_every_tested_residue_to_its_canonical_value() {
-    for input in samples::<256>(Q - 1, 1) {
-        let mut output = input;
-        routines::caddq(&mut output);
-        for (reduced, value) in output.0.iter().zip(input.0) {
-            assert_eq!(i64::from(*reduced), i64::from(value).rem_euclid(Q));
-        }
-    }
-}
-
-#[test]
-fn ntt_output_stays_within_the_proved_bound() {
-    for mut a in samples::<256>(Q - 1, 1) {
-        routines::ntt(&mut a);
-        let mut values = a.0.iter();
-        assert!(values.all(|value| value.unsigned_abs() <= routines::NTT_OUTPUT_BOUND));
-    }
-}
-
-#[test]
-fn inverse_of_the_transform_returns_the_input_times_the_montgomery_radix() {
-    let radix = (1i64 << 32) % Q;
-    for input in samples::<256>(Q - 1, 1) {
-        let mut a = input;
-        routines::ntt(&mut a);
-        a.0 = a.0.map(center);
-        routines::intt(&mut a);
-        for (output, value) in a.0.iter().zip(input.0) {
-            assert!(i64::from(output.unsigned_abs()) < Q);
-            assert_eq!(
-                i64::from(*output).rem_euclid(Q),
-                (i64::from(value) * radix).rem_euclid(Q)
-            );
-        }
-    }
-}
-
-#[test]
-fn ntt_matches_the_definition_in_the_proof() {
-    fn power(base: i64, mut exponent: u64) -> i64 {
-        let (mut result, mut base) = (1, base % Q);
-        while exponent > 0 {
-            if exponent & 1 == 1 {
-                result = result * base % Q;
-            }
-            base = base * base % Q;
-            exponent >>= 1;
-        }
-        result
-    }
-    for input in samples::<256>(Q - 1, 1).take(8) {
-        let mut a = input;
-        routines::ntt(&mut a);
-        for (output, k) in a.0.iter().zip(0u64..) {
-            let bits = routines::NTT_ORDER.iter().zip(0..);
-            let index: u64 = bits.map(|(from, to)| (k >> from & 1) << to).sum();
-            let expected = input.0.iter().zip(0u64..).fold(0, |sum, (value, j)| {
-                (sum + i64::from(*value) * power(1753, (2 * index + 1) * j)).rem_euclid(Q)
-            });
-            assert_eq!(i64::from(*output).rem_euclid(Q), expected);
-        }
-    }
-}
-
-#[test]
-fn chknorm_reports_a_coefficient_at_the_bound_and_none_below_it() {
-    for a in samples::<256>(Q - 1, 1) {
-        let largest = a.0.iter().map(|value| value.unsigned_abs()).max().unwrap();
-        assert_eq!(routines::chknorm(&a, u64::from(largest)), 1);
-        assert_eq!(routines::chknorm(&a, u64::from(largest) + 1), 0);
-    }
-}
-
-#[test]
-fn chknorm_sees_a_single_large_coefficient_at_every_position() {
+fn chknorm_of_a_single_peak() {
     for position in 0..256 {
         for peak in [-(i32::MAX - 1), -1, 1, i32::MAX - 1] {
             let a = Aligned32(core::array::from_fn(
@@ -455,86 +441,28 @@ fn chknorm_sees_a_single_large_coefficient_at_every_position() {
 }
 
 #[test]
-fn decompose_32_matches_fips204_for_every_field_element() {
+fn decompose_32() {
     check_decompose(523_776, routines::decompose_32);
 }
 
 #[test]
-fn decompose_88_matches_fips204_for_every_field_element() {
+fn decompose_88() {
     check_decompose(190_464, routines::decompose_88);
 }
 
 #[test]
-fn use_hint_32_matches_fips204_for_every_field_element_and_hint() {
+fn use_hint_32() {
     check_use_hint(523_776, routines::use_hint_32);
 }
 
 #[test]
-fn use_hint_88_matches_fips204_for_every_field_element_and_hint() {
+fn use_hint_88() {
     check_use_hint(190_464, routines::use_hint_88);
 }
 
-#[test]
-fn pointwise_returns_the_montgomery_product_of_each_coefficient_pair() {
-    let radix = (1i64 << 32) % Q;
-    for (a, b) in samples::<256>(NTT_BOUND, 1).zip(samples::<256>(NTT_BOUND, 2)) {
-        let mut r = Aligned32([0; 256]);
-        routines::pointwise(&mut r, &a, &b);
-        for ((output, x), y) in r.0.iter().zip(a.0).zip(b.0) {
-            assert!(i64::from(output.unsigned_abs()) < Q);
-            assert_eq!(
-                (i64::from(*output) * radix).rem_euclid(Q),
-                (i64::from(x) * i64::from(y)).rem_euclid(Q)
-            );
-        }
-    }
-}
-
-#[test]
-fn pointwise_acc_l4_returns_the_montgomery_inner_product() {
-    check_pointwise_acc(routines::pointwise_acc_l4);
-}
-
-#[test]
-fn pointwise_acc_l5_returns_the_montgomery_inner_product() {
-    check_pointwise_acc(routines::pointwise_acc_l5);
-}
-
-#[test]
-fn pointwise_acc_l7_returns_the_montgomery_inner_product() {
-    check_pointwise_acc(routines::pointwise_acc_l7);
-}
-
-#[test]
-fn polyz_unpack_17_subtracts_each_18_bit_field_from_gamma1() {
-    check_polyz_unpack(18, routines::polyz_unpack_17);
-}
-
-#[test]
-fn polyz_unpack_19_subtracts_each_20_bit_field_from_gamma1() {
-    check_polyz_unpack(20, routines::polyz_unpack_19);
-}
-
 #[cfg(target_arch = "x86_64")]
 #[test]
-fn reduce_keeps_the_residue_and_lands_in_the_proved_range() {
-    for input in samples::<256>(i64::from(i32::MAX), 1) {
-        let input = Aligned32(input.0.map(|value| value.min(0x7fbf_ffff)));
-        let mut output = input;
-        routines::reduce(&mut output);
-        for (reduced, value) in output.0.iter().zip(input.0) {
-            assert!((-6_283_009..=6_283_008).contains(reduced));
-            assert_eq!(
-                i64::from(*reduced).rem_euclid(Q),
-                i64::from(value).rem_euclid(Q)
-            );
-        }
-    }
-}
-
-#[cfg(target_arch = "x86_64")]
-#[test]
-fn nttunpack_moves_each_coefficient_to_the_position_in_the_proof() {
+fn nttunpack() {
     let input: Polynomial = Aligned32(core::array::from_fn(|i| {
         i32::try_from(i).unwrap() * 8_000_003 + 1
     }));
@@ -546,38 +474,102 @@ fn nttunpack_moves_each_coefficient_to_the_position_in_the_proof() {
     }
 }
 
-fn check_sampler<const N: usize>(
-    routine: fn(&mut [i32; 256], &[u8; N]) -> u64,
-    width: usize,
-    accept: fn(u32) -> Option<i32>,
-) {
-    for bytes in buffers::<N>(4) {
-        let mut r = [0; 256];
-        let count = usize::try_from(routine(&mut r, &bytes)).unwrap();
-        let candidates = fields(&bytes, width).into_iter().filter_map(accept);
-        let expected: Vec<i32> = candidates.take(256).collect();
-        assert_eq!(r.get(..count), Some(expected.as_slice()));
+proptest! {
+    #[test]
+    fn caddq(input in polynomial(-(Q - 1), Q - 1)) {
+        let mut output = input;
+        routines::caddq(&mut output);
+        prop_assert_eq!(output.0.map(i64::from).to_vec(), scale(&input.0, 1));
+    }
+
+    #[test]
+    fn ntt_bound(mut a in polynomial(-(Q - 1), Q - 1)) {
+        routines::ntt(&mut a);
+        prop_assert!(largest(&a.0) <= routines::NTT_OUTPUT_BOUND);
+    }
+
+    #[test]
+    fn intt(input in polynomial(-(Q - 1), Q - 1)) {
+        let mut a = input;
+        routines::ntt(&mut a);
+        a.0 = a.0.map(center);
+        routines::intt(&mut a);
+        prop_assert!(i64::from(largest(&a.0)) < Q);
+        prop_assert_eq!(scale(&a.0, 1), scale(&input.0, RADIX));
+    }
+
+    #[test]
+    fn chknorm(a in polynomial(-(Q - 1), Q - 1)) {
+        let bound = u64::from(largest(&a.0));
+        prop_assert_eq!(routines::chknorm(&a, bound), 1);
+        prop_assert_eq!(routines::chknorm(&a, bound + 1), 0);
+    }
+
+    #[test]
+    fn pointwise(a in polynomial(-NTT_BOUND, NTT_BOUND), b in polynomial(-NTT_BOUND, NTT_BOUND)) {
+        let mut r = Aligned32([0; 256]);
+        routines::pointwise(&mut r, &a, &b);
+        prop_assert!(i64::from(largest(&r.0)) < Q);
+        prop_assert_eq!(scale(&r.0, RADIX), inner_product(&a.0, &b.0));
+    }
+
+    #[test]
+    fn polyz_unpack(short in buffer(), long in buffer()) {
+        let expected = subtract_from_gamma1(&short, 18);
+        prop_assert_eq!(unpack(routines::polyz_unpack_17, &short), expected);
+        let expected = subtract_from_gamma1(&long, 20);
+        prop_assert_eq!(unpack(routines::polyz_unpack_19, &long), expected);
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn reduce(input in polynomial(-i64::from(i32::MAX), 0x7fbf_ffff)) {
+        let mut output = input;
+        routines::reduce(&mut output);
+        prop_assert!(output.0.iter().all(|value| (-6_283_009..=6_283_008).contains(value)));
+        prop_assert_eq!(scale(&output.0, 1), scale(&input.0, 1));
+    }
+
+    #[test]
+    fn rej_uniform(bytes in buffer()) {
+        prop_assert_eq!(sample(routines::rej_uniform, &bytes), accept(&bytes, 24, uniform));
+    }
+
+    #[test]
+    fn rej_uniform_eta(short in buffer(), long in buffer()) {
+        prop_assert_eq!(sample(routines::rej_uniform_eta2, &short), accept(&short, 4, eta2));
+        prop_assert_eq!(sample(routines::rej_uniform_eta4, &long), accept(&long, 4, eta4));
     }
 }
 
-#[test]
-fn rej_uniform_keeps_the_first_256_values_below_the_modulus() {
-    check_sampler(routines::rej_uniform, 24, |field| {
-        let value = i32::try_from(field & 0x7f_ffff).unwrap();
-        (i64::from(value) < Q).then_some(value)
-    });
-}
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
 
-#[test]
-fn rej_uniform_eta2_maps_each_accepted_nibble_as_fips204_does() {
-    check_sampler(routines::rej_uniform_eta2, 4, |nibble| {
-        (nibble < 15).then(|| 2 - i32::try_from(nibble % 5).unwrap())
-    });
-}
+    #[test]
+    fn ntt(input in polynomial(-(Q - 1), Q - 1)) {
+        let mut a = input;
+        routines::ntt(&mut a);
+        prop_assert_eq!(scale(&a.0, 1), transform(&input));
+    }
 
-#[test]
-fn rej_uniform_eta4_maps_each_accepted_nibble_as_fips204_does() {
-    check_sampler(routines::rej_uniform_eta4, 4, |nibble| {
-        (nibble < 9).then(|| 4 - i32::try_from(nibble).unwrap())
-    });
+    #[test]
+    fn pointwise_acc_l4(a in vector(-(Q - 1), Q - 1), b in vector(-NTT_BOUND, NTT_BOUND)) {
+        let r = accumulate(routines::pointwise_acc_l4, &a, &b);
+        prop_assert!(i64::from(largest(&r.0)) < Q);
+        prop_assert_eq!(scale(&r.0, RADIX), inner_product(&a.0, &b.0));
+    }
+
+    #[test]
+    fn pointwise_acc_l5(a in vector(-(Q - 1), Q - 1), b in vector(-NTT_BOUND, NTT_BOUND)) {
+        let r = accumulate(routines::pointwise_acc_l5, &a, &b);
+        prop_assert!(i64::from(largest(&r.0)) < Q);
+        prop_assert_eq!(scale(&r.0, RADIX), inner_product(&a.0, &b.0));
+    }
+
+    #[test]
+    fn pointwise_acc_l7(a in vector(-(Q - 1), Q - 1), b in vector(-NTT_BOUND, NTT_BOUND)) {
+        let r = accumulate(routines::pointwise_acc_l7, &a, &b);
+        prop_assert!(i64::from(largest(&r.0)) < Q);
+        prop_assert_eq!(scale(&r.0, RADIX), inner_product(&a.0, &b.0));
+    }
 }

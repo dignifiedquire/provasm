@@ -293,6 +293,8 @@ name = "provasm-bigint"
 version = "0.0.0"
 dependencies = [
  "num-bigint",
+ "proptest",
+ "provasm-test-support",
 ]
 
 [[package]]
@@ -307,15 +309,18 @@ name = "provasm-curve25519"
 version = "0.0.0"
 dependencies = [
  "num-bigint",
+ "proptest",
  "provasm-core",
+ "provasm-test-support",
 ]
 
 [[package]]
 name = "provasm-fastmul"
 version = "0.0.0"
 dependencies = [
- "num-bigint",
+ "proptest",
  "provasm-core",
+ "provasm-test-support",
 ]
 
 [[package]]
@@ -331,13 +336,16 @@ dependencies = [
 name = "provasm-keccak"
 version = "0.0.0"
 dependencies = [
+ "proptest",
  "provasm-core",
+ "provasm-test-support",
 ]
 
 [[package]]
 name = "provasm-ml-dsa"
 version = "0.0.0"
 dependencies = [
+ "proptest",
  "provasm-core",
 ]
 
@@ -345,6 +353,7 @@ dependencies = [
 name = "provasm-ml-kem"
 version = "0.0.0"
 dependencies = [
+ "proptest",
  "provasm-core",
 ]
 
