@@ -32,8 +32,9 @@ The status is experimental. Nothing is published, and the interface will change.
 `s2n-bignum/MANIFEST.md` lists every routine with its proof status. The other families of
 s2n-bignum are not generated yet.
 
-A routine taking a length gets a safe function whose array lengths are const parameters,
-checked when the crate is built. Where the theorem states a size or a bound the generator
+A routine taking a length gets a safe function whose array lengths are const parameters.
+A length the theorem states as a multiple of another is an array of arrays, such as
+`&mut [[u64; K]; 3]`. Where the theorem states a size or a bound the generator
 does not infer, only the raw function exists: 1 routine of `fastmul` and 10 (aarch64) or
 7 (x86_64) of `generic`.
 

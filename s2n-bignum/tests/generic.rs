@@ -391,12 +391,12 @@ fn montgomery_routines_agree_with_arithmetic_modulo_an_odd_number() {
     check_montgomery::<7>();
 }
 
-fn check_exponentiation_and_inversion<const K: usize, const T: usize>() {
+fn check_exponentiation_and_inversion<const K: usize>() {
     for (m, (x, y)) in odd::<K>(110).into_iter().zip(pairs::<K, K>(111)) {
         let n = number(&m);
         let (a, e) = (number(&x), number(&y));
         let mut z = [u64::MAX; K];
-        let mut t = [u64::MAX; T];
+        let mut t = [[u64::MAX; K]; 3];
         routines::bignum_modexp(&mut z, &x, &y, &m, &mut t);
         assert_eq!(number(&z), a.modpow(&e, &n));
         routines::bignum_modinv(&mut z, &x, &m, &mut t);
@@ -408,11 +408,11 @@ fn check_exponentiation_and_inversion<const K: usize, const T: usize>() {
 
 #[test]
 fn modexp_and_modinv_agree_with_arithmetic_modulo_an_odd_number() {
-    check_exponentiation_and_inversion::<1, 3>();
-    check_exponentiation_and_inversion::<4, 12>();
+    check_exponentiation_and_inversion::<1>();
+    check_exponentiation_and_inversion::<4>();
 }
 
-fn check_selection<const K: usize, const XS: usize>() {
+fn check_selection<const K: usize>() {
     for (x, y) in pairs::<K, K>(120) {
         for flag in [0, 1, 1 << 63] {
             let mut z = [u64::MAX; K];
@@ -420,20 +420,20 @@ fn check_selection<const K: usize, const XS: usize>() {
             assert_eq!(z, if flag == 0 { y } else { x });
         }
     }
-    for table in arrays::<XS>(121) {
-        for i in 0..16 {
+    for rows in arrays::<K>(121).windows(16) {
+        let table: [[u64; K]; 16] = rows.try_into().unwrap();
+        for (i, row) in (0..).zip(table) {
             let mut z = [u64::MAX; K];
             routines::bignum_mux16(&mut z, &table, i);
-            let row = usize::try_from(i).unwrap() * K;
-            assert_eq!(z.as_slice(), &table[row..row + K]);
+            assert_eq!(z, row);
         }
     }
 }
 
 #[test]
 fn mux_selects_by_flag_and_mux16_selects_a_row() {
-    check_selection::<1, 16>();
-    check_selection::<3, 48>();
+    check_selection::<1>();
+    check_selection::<3>();
 }
 
 fn check_optional_arithmetic<const K: usize>() {

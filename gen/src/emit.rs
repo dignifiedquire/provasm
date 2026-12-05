@@ -342,6 +342,8 @@ struct Shape {
     lengths: Vec<(usize, String)>,
     /// The position of each pointer argument, with the length of its array.
     arrays: Vec<(usize, String)>,
+    /// The position of each pointer to several arrays of its length, with their number.
+    rows: Vec<(usize, u64)>,
     /// The conditions on the const parameters.
     conditions: Vec<String>,
 }
@@ -395,6 +397,10 @@ fn shape(proof: &Proof, prototype: &Prototype) -> Option<Shape> {
         match (count, factors.as_slice()) {
             (1, [parameter]) => shape.arrays.push((at, parameter.clone())),
             (count, []) => shape.arrays.push((at, count.to_string())),
+            (count, [parameter]) => {
+                shape.arrays.push((at, parameter.clone()));
+                shape.rows.push((at, count));
+            }
             (count, _) => {
                 if count != 1 {
                     factors.insert(0, count.to_string());
@@ -518,16 +524,26 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
                 },
                 None,
             ) => {
-                let len = found(&shape.as_ref()?.arrays, position)?;
+                let shape = shape.as_ref()?;
+                let len = found(&shape.arrays, position)?;
                 if alignment.is_some() {
                     return None;
                 }
+                let rows = shape.rows.iter().find(|(at, _)| *at == position);
+                let (ty, flat, flat_mut) = match rows {
+                    Some((_, rows)) => (
+                        format!("[[{element}; {len}]; {rows}]"),
+                        ".as_flattened()",
+                        ".as_flattened_mut()",
+                    ),
+                    None => (format!("[{element}; {len}]"), "", ""),
+                };
                 if *is_mutable {
-                    params.push(format!("{param}: &mut [{element}; {len}]"));
-                    arguments.push(format!("{param}.as_mut_ptr()"));
+                    params.push(format!("{param}: &mut {ty}"));
+                    arguments.push(format!("{param}{flat_mut}.as_mut_ptr()"));
                 } else {
-                    params.push(format!("{param}: &[{element}; {len}]"));
-                    arguments.push(format!("{param}.as_ptr()"));
+                    params.push(format!("{param}: &{ty}"));
+                    arguments.push(format!("{param}{flat}.as_ptr()"));
                 }
             }
             (
@@ -916,7 +932,7 @@ mod tests {
     ];
 
     #[test]
-    fn shape_names_a_const_parameter_for_each_length_and_each_scaled_array() {
+    fn shape_gives_rows_to_an_array_holding_a_multiple_of_a_length() {
         let hypotheses = "nonoverlapping (t,8 * 3 * val k) (z,8 * val k) /\\ nonoverlapping (x,8 * val k) (z,8 * val k) /\\ val k < 2 EXP 57";
         let (proof, prototype) = setup_bignum(hypotheses, &MODINV);
         let owned = |list: &[(usize, &str)]| -> Vec<(usize, String)> {
@@ -925,10 +941,11 @@ mod tests {
                 .collect()
         };
         let expected = Shape {
-            generics: vec!["K".to_owned(), "T".to_owned()],
+            generics: vec!["K".to_owned()],
             lengths: owned(&[(0, "K")]),
-            arrays: owned(&[(1, "K"), (2, "K"), (3, "T")]),
-            conditions: vec!["T == 3 * K".to_owned(), "K < 144115188075855872".to_owned()],
+            arrays: owned(&[(1, "K"), (2, "K"), (3, "K")]),
+            rows: vec![(3, 3)],
+            conditions: vec!["K < 144115188075855872".to_owned()],
         };
         assert_eq!(shape(&proof, &prototype), Some(expected));
     }

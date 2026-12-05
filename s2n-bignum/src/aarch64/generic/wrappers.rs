@@ -387,14 +387,14 @@ pub fn bignum_moddouble<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64
 ///
 /// The result is the one `BIGNUM_MODEXP_SUBROUTINE_CORRECT` states if its conditions on values hold.
 ///
-/// A build fails unless `T == 3 * K && K < 288230376151711744`.
-pub fn bignum_modexp<const K: usize, const T: usize>(z: &mut [u64; K], a: &[u64; K], p: &[u64; K], m: &[u64; K], t: &mut [u64; T]) {
-    const { assert!(T == 3 * K && K < 288230376151711744) };
+/// A build fails unless `K < 288230376151711744`.
+pub fn bignum_modexp<const K: usize>(z: &mut [u64; K], a: &[u64; K], p: &[u64; K], m: &[u64; K], t: &mut [[u64; K]; 3]) {
+    const { assert!(K < 288230376151711744) };
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::bignum_modexp(k, z.as_mut_ptr(), a.as_ptr(), p.as_ptr(), m.as_ptr(), t.as_mut_ptr()) }
+    unsafe { raw::bignum_modexp(k, z.as_mut_ptr(), a.as_ptr(), p.as_ptr(), m.as_ptr(), t.as_flattened_mut().as_mut_ptr()) }
 }
 
 /// Runs [`raw::bignum_modifier`] on arguments of the lengths and alignments it needs.
@@ -412,14 +412,14 @@ pub fn bignum_modifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [
 ///
 /// The result is the one `BIGNUM_MODINV_SUBROUTINE_CORRECT` states if its conditions on values hold.
 ///
-/// A build fails unless `T == 3 * K && K < 144115188075855872`.
-pub fn bignum_modinv<const K: usize, const T: usize>(z: &mut [u64; K], a: &[u64; K], b: &[u64; K], t: &mut [u64; T]) {
-    const { assert!(T == 3 * K && K < 144115188075855872) };
+/// A build fails unless `K < 144115188075855872`.
+pub fn bignum_modinv<const K: usize>(z: &mut [u64; K], a: &[u64; K], b: &[u64; K], t: &mut [[u64; K]; 3]) {
+    const { assert!(K < 144115188075855872) };
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::bignum_modinv(k, z.as_mut_ptr(), a.as_ptr(), b.as_ptr(), t.as_mut_ptr()) }
+    unsafe { raw::bignum_modinv(k, z.as_mut_ptr(), a.as_ptr(), b.as_ptr(), t.as_flattened_mut().as_mut_ptr()) }
 }
 
 /// Runs [`raw::bignum_modoptneg`] on arguments of the lengths and alignments it needs.
@@ -518,15 +518,12 @@ pub fn bignum_mux<const K: usize>(p: u64, z: &mut [u64; K], x: &[u64; K], y: &[u
 /// Runs [`raw::bignum_mux16`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `BIGNUM_MUX16_SUBROUTINE_CORRECT` states if its conditions on values hold.
-///
-/// A build fails unless `XS == 16 * K`.
-pub fn bignum_mux16<const K: usize, const XS: usize>(z: &mut [u64; K], xs: &[u64; XS], i: u64) {
-    const { assert!(XS == 16 * K) };
+pub fn bignum_mux16<const K: usize>(z: &mut [u64; K], xs: &[[u64; K]; 16], i: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::bignum_mux16(k, z.as_mut_ptr(), xs.as_ptr(), i) }
+    unsafe { raw::bignum_mux16(k, z.as_mut_ptr(), xs.as_flattened().as_ptr(), i) }
 }
 
 /// Runs [`raw::bignum_negmodinv`] on arguments of the lengths and alignments it needs.
