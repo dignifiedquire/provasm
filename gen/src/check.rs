@@ -17,11 +17,13 @@ use crate::{
     vendored::{self, Origin},
 };
 
-pub(crate) const TARGETS: [(&str, Arch); 4] = [
+pub(crate) const TARGETS: [(&str, Arch); 6] = [
     ("aarch64-unknown-linux-gnu", Arch::Aarch64),
     ("aarch64-apple-darwin", Arch::Aarch64),
+    ("aarch64-pc-windows-msvc", Arch::Aarch64),
     ("x86_64-unknown-linux-gnu", Arch::X86_64),
     ("x86_64-apple-darwin", Arch::X86_64),
+    ("x86_64-pc-windows-msvc", Arch::X86_64),
 ];
 
 /// The outcome of comparing the routines of a single target.

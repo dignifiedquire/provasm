@@ -153,7 +153,7 @@ The tasks need [cargo-make](https://crates.io/crates/cargo-make) and
 | Lint | `cargo make clippy` |
 | Test | `cargo make test` |
 
-The checker builds every generated crate for two aarch64 and two x86_64 targets. Install
+The checker builds every generated crate for three aarch64 and three x86_64 targets: Linux, macOS and Windows. Install
 them with `rustup target add`. The checker also needs clang. With `REFERENCE_CC` set to a
 compiler using the GNU assembler, it assembles its reference objects with that one.
 
