@@ -36,7 +36,6 @@
 ///
 /// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
 /// - `(forall i. i < 256 ==> abs(ival(x i)) <= &8191)`
-/// - `i < 256`
 ///
 /// # Safety
 ///

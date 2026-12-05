@@ -32,10 +32,7 @@
 /// is mapped to the signed value GAMMA1 - x in [-(2^19-1), 2^19].
 /// ```
 ///
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 256`
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

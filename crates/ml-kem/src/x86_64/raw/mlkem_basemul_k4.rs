@@ -58,7 +58,7 @@
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `i < 16`
+/// - `abs(ival(a0 i j)) <= &2 pow 12 /\ abs(ival(b0 i j)) <= &2 pow 12 /\ abs(ival(a1 i j)) <= &2 pow 12 /\ abs(ival(b1 i j)) <= &2 pow 12 /\ abs(ival(a2 i j)) <= &2 pow 12 /\ abs(ival(b2 i j)) <= &2 pow 12 /\ abs(ival(a3 i j)) <= &2 pow 12 /\ abs(ival(b3 i j)) <= &2 pow 12`
 ///
 /// # Safety
 ///

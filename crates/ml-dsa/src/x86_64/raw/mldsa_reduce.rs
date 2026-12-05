@@ -47,7 +47,6 @@
 /// hold, in its notation:
 ///
 /// - `(forall i. i < 256 ==> ival(x i) <= &0x7fbfffff)`
-/// - `i < 256`
 ///
 /// # Safety
 ///

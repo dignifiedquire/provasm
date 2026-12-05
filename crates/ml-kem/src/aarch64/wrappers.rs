@@ -203,10 +203,7 @@ pub fn mlkem_ntt(a: &mut [i16; 256]) {
 /// ```
 ///
 /// Calls [`raw::mlkem_reduce`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 256`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_reduce(a: &mut [i16; 256]) {

@@ -30,10 +30,7 @@
 /// mapping packed [0, 2^18-1] to signed [-(2^17-1), 2^17] via GAMMA1 - x.
 /// ```
 ///
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 256`
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

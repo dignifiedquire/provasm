@@ -21,10 +21,7 @@
 /// Inputs b[576], t[64] (bytes); output r[256] (signed 32-bit words)
 /// ```
 ///
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 256`
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

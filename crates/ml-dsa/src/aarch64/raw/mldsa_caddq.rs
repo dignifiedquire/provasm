@@ -25,7 +25,6 @@
 /// hold, in its notation:
 ///
 /// - `(forall i. i < 256 ==> abs(ival(x i)) < &8380417)`
-/// - `i < 256`
 ///
 /// # Safety
 ///

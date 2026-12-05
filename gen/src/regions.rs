@@ -309,6 +309,21 @@ fn implication(text: &str) -> Option<usize> {
     })
 }
 
+/// Returns whether `condition` only bounds an index the theorem counts with: `forall i. i < 16`.
+fn is_index_range(condition: &str) -> bool {
+    let bound = match condition.strip_prefix("forall ") {
+        Some(quantified) => quantified
+            .split_once(". ")
+            .map_or(quantified, |(_, bound)| bound),
+        None => condition,
+    };
+    let Some((index, limit)) = bound.split_once(" < ") else {
+        return false;
+    };
+    let is_name = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_lowercase());
+    is_name(index) && !limit.is_empty() && limit.chars().all(|c| c.is_ascii_digit())
+}
+
 /// Returns the conditions under which the final state of `statement` holds a stated result.
 fn result_conditions(statement: &str) -> Vec<String> {
     let groups = statement.split_once("ensures").and_then(|(_, after)| {
@@ -332,11 +347,33 @@ fn result_conditions(statement: &str) -> Vec<String> {
             Some((_, body)) if is_quantified => body.trim(),
             _ => text,
         };
-        if let Some(condition) = implication(body).and_then(|at| body.get(..at)) {
-            let condition: Vec<&str> = condition.split_whitespace().collect();
-            if !condition.is_empty() {
-                conditions.push(condition.join(" "));
+        // A result may sit behind several conditions in a row: `A ==> B ==> result`. A
+        // quantifier without brackets reaches over the conditions after it, so they stay joined.
+        let mut rest = body;
+        let mut open = String::new();
+        while let Some(at) = implication(rest) {
+            let words: Vec<&str> = rest
+                .get(..at)
+                .unwrap_or_default()
+                .split_whitespace()
+                .collect();
+            let condition = words.join(" ");
+            rest = rest.get(at + 3..).unwrap_or_default();
+            if condition.is_empty() || is_index_range(&condition) {
+                continue;
             }
+            let is_open = condition.starts_with("forall ") || condition.starts_with('!');
+            if is_open || !open.is_empty() {
+                if !open.is_empty() {
+                    open.push_str(" ==> ");
+                }
+                open.push_str(&condition);
+            } else {
+                conditions.push(condition);
+            }
+        }
+        if !open.is_empty() {
+            conditions.push(open);
         }
     }
     conditions
@@ -627,6 +664,18 @@ mod tests {
               (\\s. bignum_from_memory (z,4) s = a)";
         let values = read(statement, &["z", "x"]).values;
         assert_eq!(values.len(), 4, "{values:?}");
+    }
+
+    #[test]
+    fn chained_conditions_are_all_kept_and_index_ranges_are_dropped() {
+        let statement = "!a. T ==> ensures x86 (\\s. C_ARGUMENTS [a] s) (\\s. (LENGTH l = 256 ==> (forall i. i < LENGTH l ==> val(EL i l) < 3329) ==> read a s = x) /\\ (forall i. i < 16 ==> forall j. j < 8 ==> abs(ival(f i j)) <= &2 pow 12 ==> read b s = y) /\\ (forall i. i < 256 ==> read c s = z))";
+        let conditions = result_conditions(statement);
+        let expected = [
+            "LENGTH l = 256",
+            "(forall i. i < LENGTH l ==> val(EL i l) < 3329)",
+            "abs(ival(f i j)) <= &2 pow 12",
+        ];
+        assert_eq!(conditions, expected);
     }
 
     #[test]

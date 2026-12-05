@@ -56,7 +56,6 @@
 ///
 /// - `wordlist_from_memory(zetas,624) s = MAP (iword: int -> 32 word) mldsa_complete_qdata`
 /// - `(forall i. i < 256 ==> abs(ival(x i)) <= &8380416)`
-/// - `i < 256`
 ///
 /// # Safety
 ///

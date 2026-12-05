@@ -39,7 +39,6 @@
 /// hold, in its notation:
 ///
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
-/// - `i < 256`
 ///
 /// # Safety
 ///

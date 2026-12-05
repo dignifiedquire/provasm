@@ -18,7 +18,6 @@ use crate::Avx2;
 /// hold, in its notation:
 ///
 /// - `(forall i. i < 256 ==> abs(ival(x i)) < &8380417)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_caddq(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
@@ -70,7 +69,6 @@ pub fn mldsa_chknorm(a: &[i32; 256], bound: u64, _cpu: Avx2) -> u64 {
 /// hold, in its notation:
 ///
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_decompose_32(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
@@ -99,7 +97,6 @@ pub fn mldsa_decompose_32(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i3
 /// hold, in its notation:
 ///
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_decompose_88(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
@@ -165,7 +162,6 @@ pub fn mldsa_nttunpack(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
 /// - `wordlist_from_memory(consts,16) s = MAP (iword: int -> 32 word) mldsa_pointwise_consts`
 /// - `(forall i. i < 256 ==> abs(ival(x i)) <= &75423752)`
 /// - `(forall i. i < 256 ==> abs(ival(y i)) <= &75423752)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -212,7 +208,6 @@ pub fn mldsa_pointwise_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 25
 /// - `wordlist_from_memory(consts,16) s = MAP (iword: int -> 32 word) mldsa_pointwise_acc_consts`
 /// - `(forall i. i < 1024 ==> abs(ival(x i)) <= &8380416)`
 /// - `(forall i. i < 1024 ==> abs(ival(y i)) <= &75423752)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -261,7 +256,6 @@ pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 /// - `wordlist_from_memory(consts,16) s = MAP (iword: int -> 32 word) mldsa_pointwise_acc_consts`
 /// - `(forall i. i < 1280 ==> abs(ival(x i)) <= &8380416)`
 /// - `(forall i. i < 1280 ==> abs(ival(y i)) <= &75423752)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -310,7 +304,6 @@ pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 /// - `wordlist_from_memory(consts,16) s = MAP (iword: int -> 32 word) mldsa_pointwise_acc_consts`
 /// - `(forall i. i < 1792 ==> abs(ival(x i)) <= &8380416)`
 /// - `(forall i. i < 1792 ==> abs(ival(y i)) <= &75423752)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -337,7 +330,6 @@ pub fn mldsa_pointwise_acc_l7_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 ///
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
 /// - `(forall i. i < 256 ==> val(y i:int32) <= 1)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_poly_use_hint_32(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32; 256]>, _cpu: Avx2) {
@@ -361,7 +353,6 @@ pub fn mldsa_poly_use_hint_32(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32;
 ///
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
 /// - `(forall i. i < 256 ==> val(y i:int32) <= 1)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_poly_use_hint_88(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32; 256]>, _cpu: Avx2) {
@@ -380,10 +371,7 @@ pub fn mldsa_poly_use_hint_88(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32;
 /// ```
 ///
 /// Calls [`raw::mldsa_polyz_unpack_17_x86`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 256`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_polyz_unpack_17_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 576], _cpu: Avx2) {
@@ -403,10 +391,7 @@ pub fn mldsa_polyz_unpack_17_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 576], _
 /// ```
 ///
 /// Calls [`raw::mldsa_polyz_unpack_19_x86`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 256`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 640], _cpu: Avx2) {

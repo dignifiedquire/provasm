@@ -13,7 +13,6 @@ use super::{raw, tables};
 /// hold, in its notation:
 ///
 /// - `(forall i. i < 256 ==> abs(ival(x i)) < &8380417)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_caddq(a: &mut [i32; 256]) {
@@ -140,7 +139,6 @@ pub fn mldsa_ntt_arm(a: &mut [i32; 256]) {
 ///
 /// - `(forall i. i < 256 ==> abs(ival(x i)) <= &75423752)`
 /// - `(forall i. i < 256 ==> abs(ival(y i)) <= &75423752)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_pointwise(r: &mut [i32; 256], a: &[i32; 256], b: &[i32; 256]) {
@@ -175,7 +173,6 @@ pub fn mldsa_pointwise(r: &mut [i32; 256], a: &[i32; 256], b: &[i32; 256]) {
 ///
 /// - `(forall i. i < 1024 ==> abs(ival(x i)) <= &8380416)`
 /// - `(forall i. i < 1024 ==> abs(ival(y i)) <= &75423752)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -212,7 +209,6 @@ pub fn mldsa_pointwise_acc_l4(r: &mut [i32; 256], a: &[i32; 1024], b: &[i32; 102
 ///
 /// - `(forall i. i < 1280 ==> abs(ival(x i)) <= &8380416)`
 /// - `(forall i. i < 1280 ==> abs(ival(y i)) <= &75423752)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -249,7 +245,6 @@ pub fn mldsa_pointwise_acc_l5(r: &mut [i32; 256], a: &[i32; 1280], b: &[i32; 128
 ///
 /// - `(forall i. i < 1792 ==> abs(ival(x i)) <= &8380416)`
 /// - `(forall i. i < 1792 ==> abs(ival(y i)) <= &75423752)`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -321,10 +316,7 @@ pub fn mldsa_poly_use_hint_88(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]
 /// ```
 ///
 /// Calls [`raw::mldsa_polyz_unpack_17_arm`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 256`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_polyz_unpack_17_arm(r: &mut [i32; 256], b: &[u8; 576]) {
@@ -340,10 +332,7 @@ pub fn mldsa_polyz_unpack_17_arm(r: &mut [i32; 256], b: &[u8; 576]) {
 /// ```
 ///
 /// Calls [`raw::mldsa_polyz_unpack_19_arm`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 256`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_polyz_unpack_19_arm(r: &mut [i32; 256], b: &[u8; 640]) {

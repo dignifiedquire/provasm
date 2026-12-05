@@ -20,10 +20,7 @@
 /// Input a; output function return
 /// ```
 ///
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 8`
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

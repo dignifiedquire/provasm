@@ -34,6 +34,7 @@
 /// hold, in its notation:
 ///
 /// - `LENGTH l = 256`
+/// - `(forall i. i < LENGTH l ==> val(EL i l) < 3329)`
 ///
 /// # Safety
 ///

@@ -76,7 +76,6 @@
 /// - `wordlist_from_memory(consts,16) s = MAP (iword: int -> 32 word) mldsa_pointwise_acc_consts`
 /// - `(forall i. i < 1024 ==> abs(ival(x i)) <= &8380416)`
 /// - `(forall i. i < 1024 ==> abs(ival(y i)) <= &75423752)`
-/// - `i < 256`
 ///
 /// # Safety
 ///

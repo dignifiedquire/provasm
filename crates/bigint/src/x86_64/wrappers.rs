@@ -1245,10 +1245,7 @@ pub fn bignum_sub<const P: usize, const M: usize, const N: usize>(z: &mut [u64; 
 /// ```
 ///
 /// Calls [`raw::word_bytereverse`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 8`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_BYTEREVERSE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

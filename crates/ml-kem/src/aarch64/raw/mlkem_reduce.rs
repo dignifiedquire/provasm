@@ -30,10 +30,7 @@
 /// coefficients for ML-KEM, but that is not relevant to its operation.
 /// ```
 ///
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 256`
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

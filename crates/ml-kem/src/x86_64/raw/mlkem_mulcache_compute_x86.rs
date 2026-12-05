@@ -49,7 +49,6 @@
 /// hold, in its notation:
 ///
 /// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
-/// - `i < 128`
 ///
 /// # Safety
 ///

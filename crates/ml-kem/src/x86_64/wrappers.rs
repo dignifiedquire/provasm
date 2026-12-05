@@ -30,7 +30,7 @@ use crate::Avx2;
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `i < 16`
+/// - `abs(ival(a0 i j)) <= &2 pow 12 /\ abs(ival(b0 i j)) <= &2 pow 12 /\ abs(ival(a1 i j)) <= &2 pow 12 /\ abs(ival(b1 i j)) <= &2 pow 12`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k2(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 512]>, b: &Aligned32<[i16; 512]>, bt: &Aligned32<[i16; 256]>, _cpu: Avx2) {
@@ -65,7 +65,7 @@ pub fn mlkem_basemul_k2(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 512]>
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `i < 16`
+/// - `abs(ival(a0 i j)) <= &2 pow 12 /\ abs(ival(b0 i j)) <= &2 pow 12 /\ abs(ival(a1 i j)) <= &2 pow 12 /\ abs(ival(b1 i j)) <= &2 pow 12 /\ abs(ival(a2 i j)) <= &2 pow 12 /\ abs(ival(b2 i j)) <= &2 pow 12`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k3(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 768]>, b: &Aligned32<[i16; 768]>, bt: &Aligned32<[i16; 384]>, _cpu: Avx2) {
@@ -100,7 +100,7 @@ pub fn mlkem_basemul_k3(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 768]>
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `i < 16`
+/// - `abs(ival(a0 i j)) <= &2 pow 12 /\ abs(ival(b0 i j)) <= &2 pow 12 /\ abs(ival(a1 i j)) <= &2 pow 12 /\ abs(ival(b1 i j)) <= &2 pow 12 /\ abs(ival(a2 i j)) <= &2 pow 12 /\ abs(ival(b2 i j)) <= &2 pow 12 /\ abs(ival(a3 i j)) <= &2 pow 12 /\ abs(ival(b3 i j)) <= &2 pow 12`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k4(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 1024]>, b: &Aligned32<[i16; 1024]>, bt: &Aligned32<[i16; 512]>, _cpu: Avx2) {
@@ -148,7 +148,6 @@ pub fn mlkem_frombytes(r: &mut Aligned32<[i16; 256]>, a: &[u8; 384], _cpu: Avx2)
 /// hold, in its notation:
 ///
 /// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
-/// - `i < 256`
 ///
 /// Proof: theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_intt_x86(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
@@ -180,7 +179,6 @@ pub fn mlkem_intt_x86(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// hold, in its notation:
 ///
 /// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
-/// - `i < 128`
 ///
 /// Proof: theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_mulcache_compute_x86(x: &mut Aligned32<[i16; 128]>, a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
@@ -202,10 +200,7 @@ pub fn mlkem_mulcache_compute_x86(x: &mut Aligned32<[i16; 128]>, a: &Aligned32<[
 /// ```
 ///
 /// Calls [`raw::mlkem_reduce`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 256`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_reduce(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
@@ -268,6 +263,7 @@ pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: 
 /// hold, in its notation:
 ///
 /// - `LENGTH l = 256`
+/// - `(forall i. i < LENGTH l ==> val(EL i l) < 3329)`
 ///
 /// Proof: theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_tobytes(r: &mut [u8; 384], a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
@@ -288,10 +284,7 @@ pub fn mlkem_tobytes(r: &mut [u8; 384], a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::mlkem_tomont`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `i < 256`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_tomont(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
