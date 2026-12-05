@@ -7,9 +7,12 @@
 
 use std::sync::LazyLock;
 
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use curve25519_dalek::{EdwardsPoint, Scalar};
 use num_bigint::BigUint;
 use proptest::{prelude::*, sample::select};
 use provasm_test_support::{below, number, pack, unpack, words};
+use serde_json::Value;
 
 type Words = [u64; 4];
 type Unary = fn(&mut Words, &Words);
@@ -91,12 +94,22 @@ fn bytes(number: &BigUint) -> [u8; 32] {
     bytes.try_into().unwrap()
 }
 
-fn hex(text: &str) -> BigUint {
-    let digits: Vec<u8> = (0..text.len())
-        .step_by(2)
-        .map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap())
-        .collect();
-    BigUint::from_bytes_le(&digits)
+fn tests(file: &Value) -> impl Iterator<Item = &Value> {
+    let groups = file["testGroups"].as_array().unwrap().iter();
+    groups.flat_map(|group| group["tests"].as_array().unwrap())
+}
+
+fn number_of_32_bytes(encoded: &[u8]) -> BigUint {
+    assert_eq!(encoded.len(), 32);
+    BigUint::from_bytes_le(encoded)
+}
+
+fn decode_hex(text: &Value) -> BigUint {
+    number_of_32_bytes(&hex::decode(text.as_str().unwrap()).unwrap())
+}
+
+fn decode_base64(text: &Value) -> BigUint {
+    number_of_32_bytes(&URL_SAFE_NO_PAD.decode(text.as_str().unwrap()).unwrap())
 }
 
 fn unary(routine: Unary, x: &Words) -> BigUint {
@@ -437,29 +450,42 @@ fn encoding() -> impl Strategy<Value = BigUint> {
 }
 
 #[test]
-fn x25519_computes_the_vectors_of_rfc_7748() {
-    let vectors = [
-        (
-            "a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4",
-            "e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c",
-            "c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552",
-        ),
-        (
-            "4b66e9d4d1b4673c5ad22691957d6af5c11b6421e0ea01d42ca4169e7918ba0d",
-            "e5210f12786811d3f4b7959d0538ae2c31dbe7106fc03c3efc4cd549c715a493",
-            "95cbde9476e8907d7aade45cb4b873f88b595a68799fa152e6f8f7647aac7957",
-        ),
-    ];
-    for (scalar, point, shared) in vectors {
-        for result in x25519_results(&pack(&[&hex(scalar)]), &pack(&[&hex(point)])) {
-            assert_eq!(result, hex(shared));
+fn x25519_computes_the_wycheproof_vectors() {
+    let file: Value = serde_json::from_str(include_str!("vectors/x25519_test.json")).unwrap();
+    let mut count = 0;
+    for test in tests(&file) {
+        let [scalar, point, shared] =
+            ["private", "public", "shared"].map(|name| decode_hex(&test[name]));
+        for result in x25519_results(&pack(&[&scalar]), &pack(&[&point])) {
+            assert_eq!(result, shared, "{test}");
         }
+        count += 1;
     }
-    let secret = hex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
-    let public = hex("8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a");
-    for result in x25519base_results(&pack(&[&secret])) {
-        assert_eq!(result, public);
+    assert_eq!(count, 518);
+}
+
+#[test]
+fn x25519base_computes_the_public_keys_of_the_wycheproof_private_keys() {
+    let file: Value = serde_json::from_str(include_str!("vectors/x25519_jwk_test.json")).unwrap();
+    let mut count = 0;
+    for test in tests(&file) {
+        let key = &test["private"];
+        assert_eq!(key["crv"], "X25519");
+        let [scalar, public] = ["d", "x"].map(|name| decode_base64(&key[name]));
+        for result in x25519base_results(&pack(&[&scalar])) {
+            assert_eq!(result, public, "{test}");
+        }
+        count += 1;
     }
+    assert_eq!(count, 531);
+}
+
+#[test]
+fn group_order_and_edwards_arithmetic_match_curve25519_dalek() {
+    let largest = Scalar::ZERO - Scalar::ONE;
+    assert_eq!(n(), BigUint::from_bytes_le(largest.as_bytes()) + 1u8);
+    let base = EdwardsPoint::mul_base(&Scalar::ONE);
+    assert_eq!(bytes(&Point::base().encode()), base.compress().to_bytes());
 }
 
 proptest! {
@@ -730,6 +756,14 @@ proptest! {
         for result in x25519base_results(&scalar) {
             prop_assert_eq!(result, expected.clone());
         }
+    }
+
+    #[test]
+    fn edwards_multiples_match_curve25519_dalek(scalar in value()) {
+        let scalar = number(&scalar);
+        let expected = EdwardsPoint::mul_base(&Scalar::from_bytes_mod_order(bytes(&scalar)));
+        let multiple = Point::base().multiply(&scalar);
+        prop_assert_eq!(bytes(&multiple.encode()), expected.compress().to_bytes());
     }
 
     #[test]

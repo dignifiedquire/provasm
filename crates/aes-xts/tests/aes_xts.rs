@@ -1,4 +1,4 @@
-//! Equivalence tests between the AES-256-XTS routines and the `xts-mode` crate.
+//! AES-XTS routines against the `xts-mode` crate and the Wycheproof vectors.
 #![cfg(target_arch = "aarch64")]
 #![allow(clippy::unwrap_used, reason = "tests")]
 #![allow(
@@ -10,10 +10,10 @@ use core::array;
 use std::sync::LazyLock;
 
 use aes::{Aes256, cipher::KeyInit};
-use hex_literal::hex;
 use proptest::{collection::vec, prelude::*};
 use provasm_aes_xts::aarch64::raw;
 use provasm_core::Aes;
+use serde_json::Value;
 use xts_mode::Xts128;
 
 const BLOCK: usize = 16;
@@ -152,6 +152,10 @@ fn expected(direction: Direction, case: &Case) -> Vec<u8> {
     output
 }
 
+fn field(test: &Value, name: &str) -> Vec<u8> {
+    hex::decode(test[name].as_str().unwrap()).unwrap()
+}
+
 fn input() -> impl Strategy<Value = Vec<u8>> {
     let len = prop_oneof![
         1 => Just(BLOCK),
@@ -178,24 +182,31 @@ fn case() -> impl Strategy<Value = Case> {
 }
 
 #[test]
-fn ieee_p1619_vector_10_prefix() {
-    let plaintext: [u8; 160] = array::from_fn(|i| u8::try_from(i).unwrap());
-    let ciphertext = hex!(
-        "1c3b3a102f770386e4836c99e370cf9bea00803f5e482357a4ae12d414a3e63b"
-        "5d31e276f8fe4a8d66b317f9ac683f44680a86ac35adfc3345befecb4bb188fd"
-        "5776926c49a3095eb108fd1098baec70aaa66999a72a82f27d848b21d4a741b0"
-        "c5cd4d5fff9dac89aeba122961d03a757123e9870f8acf1000020887891429ca"
-        "2a3e7a7d7df7b10355165c8b9a6d0a7de8b062c4500dc4cd120c0f7418dae3d0"
-    );
-    let mut case = Case {
-        key1: hex!("2718281828459045235360287471352662497757247093699959574966967627"),
-        key2: hex!("3141592653589793238462643383279502884197169399375105820974944592"),
-        iv: hex!("ff000000000000000000000000000000"),
-        input: plaintext.to_vec(),
-    };
-    assert_eq!(run(Direction::Encrypt, &case), ciphertext);
-    case.input = ciphertext.to_vec();
-    assert_eq!(run(Direction::Decrypt, &case), plaintext);
+fn aes256_xts_computes_the_wycheproof_vectors() {
+    let file: Value = serde_json::from_str(include_str!("vectors/aes_xts_test.json")).unwrap();
+    let mut count = 0;
+    for group in file["testGroups"].as_array().unwrap() {
+        if group["keySize"] != 512 {
+            continue;
+        }
+        for test in group["tests"].as_array().unwrap() {
+            let [key, mut iv, msg, ct] = ["key", "iv", "msg", "ct"].map(|name| field(test, name));
+            assert_eq!(test["result"], "valid");
+            let (key1, key2) = key.split_at(32);
+            iv.resize(BLOCK, 0);
+            let mut case = Case {
+                key1: key1.try_into().unwrap(),
+                key2: key2.try_into().unwrap(),
+                iv: iv.try_into().unwrap(),
+                input: msg.clone(),
+            };
+            assert_eq!(run(Direction::Encrypt, &case), ct, "{test}");
+            case.input = ct;
+            assert_eq!(run(Direction::Decrypt, &case), msg, "{test}");
+            count += 1;
+        }
+    }
+    assert_eq!(count, 41);
 }
 
 #[test]

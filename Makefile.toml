@@ -62,3 +62,28 @@ args = [
      "--tests",
      "--no-fail-fast",
 ]
+
+[tasks.vectors-check]
+description = "Check the vendored test vectors against the pinned Wycheproof submodule"
+script = '''
+set -eu
+source=thirdparty/wycheproof
+count=0
+for file in crates/*/tests/vectors/*; do
+    name=$(basename "$file")
+    readme=$(dirname "$file")/README.md
+    case "$name" in
+        README.md) continue ;;
+        LICENSE) upstream=$source/LICENSE ;;
+        *) upstream=$source/testvectors_v1/$name ;;
+    esac
+    cmp "$file" "$upstream"
+    sum=$(shasum -a 256 "$file" | cut -d " " -f 1)
+    grep -q "$sum" "$readme" || { echo "$readme does not list $sum for $name" >&2; exit 1; }
+    commit=$(git -C "$source" rev-parse HEAD)
+    grep -q "$commit" "$readme" || { echo "$readme does not name commit $commit" >&2; exit 1; }
+    count=$((count + 1))
+done
+test "$count" -gt 0 || { echo "no vendored test vectors found" >&2; exit 1; }
+echo "$count vendored files match $source"
+'''

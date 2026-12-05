@@ -11,6 +11,7 @@ readme = "README.md"
 provasm-core = { version = "0.0.0", path = "../core" }
 
 [dev-dependencies]
+keccak = "0.2"
 proptest = "1.11"
 provasm-test-support = { version = "0.0.0", path = "../test-support" }
 

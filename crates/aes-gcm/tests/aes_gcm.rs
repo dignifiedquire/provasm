@@ -1,4 +1,4 @@
-//! Equivalence tests between the AES-GCM routines and the `aes`, `ctr`, `ghash` and `aes-gcm` crates.
+//! AES-GCM routines against RustCrypto references and the Wycheproof vectors.
 #![cfg(target_arch = "aarch64")]
 #![allow(clippy::unwrap_used, reason = "tests")]
 #![allow(
@@ -19,10 +19,10 @@ use aes_gcm::{
 };
 use ctr::Ctr32BE;
 use ghash::{GHash, universal_hash::UniversalHash};
-use hex_literal::hex;
 use proptest::{collection::vec, prelude::*};
 use provasm_aes_gcm::aarch64::raw;
 use provasm_core::Aes;
+use serde_json::Value;
 
 const BLOCK: usize = 16;
 const GUARD: [u8; BLOCK] = [0xa5; BLOCK];
@@ -318,6 +318,44 @@ fn check_aead<C: Cipher>(
     Ok(())
 }
 
+fn field(test: &Value, name: &str) -> Vec<u8> {
+    hex::decode(test[name].as_str().unwrap()).unwrap()
+}
+
+fn check_wycheproof<C: Cipher>(key_bits: u64) -> (usize, usize) {
+    let file: Value = serde_json::from_str(include_str!("vectors/aes_gcm_test.json")).unwrap();
+    let (mut valid, mut invalid) = (0, 0);
+    for group in file["testGroups"].as_array().unwrap() {
+        if group["keySize"] != key_bits || group["ivSize"] != 96 || group["tagSize"] != 128 {
+            continue;
+        }
+        for test in group["tests"].as_array().unwrap() {
+            let [key, iv, aad, msg, ct, tag] =
+                ["key", "iv", "aad", "msg", "ct", "tag"].map(|name| field(test, name));
+            if msg.len() % BLOCK != 0 {
+                continue;
+            }
+            let key = Key::<C>::try_from(&key[..]).unwrap();
+            let nonce = iv.try_into().unwrap();
+            let (encrypted, encrypt_tag) = gcm::<C>(Direction::Encrypt, &key, nonce, &aad, &msg);
+            let (decrypted, decrypt_tag) = gcm::<C>(Direction::Decrypt, &key, nonce, &aad, &ct);
+            match test["result"].as_str().unwrap() {
+                "valid" => {
+                    assert_eq!((encrypted, &encrypt_tag[..]), (ct, &tag[..]), "{test}");
+                    assert_eq!((decrypted, &decrypt_tag[..]), (msg, &tag[..]), "{test}");
+                    valid += 1;
+                }
+                "invalid" => {
+                    assert_ne!(&decrypt_tag[..], &tag[..], "{test}");
+                    invalid += 1;
+                }
+                result => panic!("unexpected result {result}"),
+            }
+        }
+    }
+    (valid, invalid)
+}
+
 fn blocks() -> impl Strategy<Value = Vec<u8>> {
     (0..=18usize).prop_flat_map(|count| vec(any::<u8>(), count * BLOCK))
 }
@@ -347,41 +385,13 @@ fn case() -> impl Strategy<Value = Case> {
 }
 
 #[test]
-fn nist_test_case_3() {
-    let key = hex!("feffe9928665731c6d6a8f9467308308").into();
-    let nonce = hex!("cafebabefacedbaddecaf888");
-    let plaintext = hex!(
-        "d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a72"
-        "1c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b391aafd255"
-    );
-    let ciphertext = hex!(
-        "42831ec2217774244b7221b784d0d49ce3aa212f2c02a4e035c17e2329aca12e"
-        "21d514b25466931c7d8f6a5aac84aa051ba30b396a0aac973d58e091473f5985"
-    );
-    let tag = hex!("4d5c2af327cd64a62cf35abd2ba6fab4");
-    let encrypted = gcm::<Aes128>(Direction::Encrypt, &key, nonce, &[], &plaintext);
-    assert_eq!(encrypted, (ciphertext.to_vec(), tag));
-    let decrypted = gcm::<Aes128>(Direction::Decrypt, &key, nonce, &[], &ciphertext);
-    assert_eq!(decrypted, (plaintext.to_vec(), tag));
+fn aes128_gcm_computes_the_wycheproof_vectors() {
+    assert_eq!(check_wycheproof::<Aes128>(128), (11, 27));
 }
 
 #[test]
-fn nist_test_case_15() {
-    let key = hex!("feffe9928665731c6d6a8f9467308308feffe9928665731c6d6a8f9467308308").into();
-    let nonce = hex!("cafebabefacedbaddecaf888");
-    let plaintext = hex!(
-        "d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a72"
-        "1c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b391aafd255"
-    );
-    let ciphertext = hex!(
-        "522dc1f099567d07f47f37a32a84427d643a8cdcbfe5c0c97598a2bd2555d1aa"
-        "8cb08e48590dbb3da7b08b1056828838c5f61e6393ba7a0abcc9f662898015ad"
-    );
-    let tag = hex!("b094dac5d93471bdec1a502270e3cc6c");
-    let encrypted = gcm::<Aes256>(Direction::Encrypt, &key, nonce, &[], &plaintext);
-    assert_eq!(encrypted, (ciphertext.to_vec(), tag));
-    let decrypted = gcm::<Aes256>(Direction::Decrypt, &key, nonce, &[], &ciphertext);
-    assert_eq!(decrypted, (plaintext.to_vec(), tag));
+fn aes256_gcm_computes_the_wycheproof_vectors() {
+    assert_eq!(check_wycheproof::<Aes256>(256), (9, 27));
 }
 
 proptest! {

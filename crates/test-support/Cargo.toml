@@ -11,5 +11,13 @@ readme = "README.md"
 num-bigint = "0.4"
 proptest = "1.11"
 
+[dev-dependencies]
+k256 = { version = "0.14", default-features = false, features = ["arithmetic"] }
+p256 = { version = "0.14", default-features = false, features = ["arithmetic"] }
+p384 = { version = "0.14", default-features = false, features = ["arithmetic"] }
+p521 = { version = "0.14", default-features = false, features = ["arithmetic"] }
+primeorder = "0.14"
+sm2 = { version = "0.14", default-features = false, features = ["arithmetic"] }
+
 [lints]
 workspace = true

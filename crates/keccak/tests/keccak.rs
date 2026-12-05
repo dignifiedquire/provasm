@@ -5,6 +5,7 @@
     reason = "reference arithmetic on public test values"
 )]
 
+use keccak::Keccak;
 use proptest::prelude::*;
 #[cfg(target_arch = "aarch64")]
 use provasm_keccak::aarch64 as sha3;
@@ -78,12 +79,24 @@ fn permute_each_state<const N: usize>(input: &[u64; N]) -> [u64; N] {
     output
 }
 
+fn permute_with_the_keccak_crate(mut state: [u64; 25]) -> [u64; 25] {
+    Keccak::new().with_f1600(|f1600| f1600(&mut state));
+    state
+}
+
 #[test]
-fn reference_permutation_matches_the_known_answer_for_the_zero_state() {
-    let mut state = [0u64; 25];
-    reference(&mut state);
-    assert_eq!(state[0], 0xF125_8F79_40E1_DDE7);
-    assert_eq!(state[24], 0xEAF1_FF7B_5CEC_A249);
+fn reference_permutation_matches_the_keccak_crate_for_the_zero_state() {
+    assert_eq!(
+        permute_each_state(&[0; 25]),
+        permute_with_the_keccak_crate([0; 25])
+    );
+}
+
+proptest! {
+    #[test]
+    fn reference_permutation_matches_the_keccak_crate(input in words::<25>()) {
+        prop_assert_eq!(permute_each_state(&input), permute_with_the_keccak_crate(input));
+    }
 }
 
 #[cfg(target_arch = "aarch64")]
