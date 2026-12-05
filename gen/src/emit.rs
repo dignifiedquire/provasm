@@ -237,8 +237,17 @@ fn extent(routine: &Routine, position: usize) -> Option<String> {
     let name = names.get(position)?;
     let regions = &routine.proof.regions;
     let mut sizes = regions.sizes.iter().filter(|(stated, _)| stated == name);
-    let (_, size) = sizes.next()?;
-    if sizes.any(|(_, other)| other != size) || regions.is_unread(name) {
+    let (_, first) = sizes.next()?;
+    // A theorem may read a part of a region it states elsewhere in full, so the caller owes
+    // the largest of the sizes. Sizes in different lengths cannot be compared.
+    let size = sizes.try_fold(first, |largest, (_, other)| {
+        (other.lengths == largest.lengths).then_some(if other.bytes > largest.bytes {
+            other
+        } else {
+            largest
+        })
+    })?;
+    if regions.is_unread(name) {
         return None;
     }
     let width = match *element {

@@ -32,7 +32,7 @@
 ///
 /// # Safety
 ///
-/// - `z` must be valid for reads and writes of the region the theorem states.
+/// - `z` must be valid for reads and writes of `[u64; 32]`.
 /// - `table` must be valid for reads of `[u64; 32 * height]`.
 /// - `table` and `z` must not overlap.
 /// - The theorem also assumes `val idx < val height`.

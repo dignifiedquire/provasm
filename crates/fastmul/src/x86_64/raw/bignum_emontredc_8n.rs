@@ -35,7 +35,7 @@
 ///
 /// # Safety
 ///
-/// - `z` must be valid for reads and writes of the region the theorem states.
+/// - `z` must be valid for reads and writes of `[u64; 2 * k]`.
 /// - `m` must be valid for reads of `[u64; k]`.
 /// - `m` and `z` must not overlap.
 /// - `k` must be a multiple of 8.
