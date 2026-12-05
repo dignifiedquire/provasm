@@ -53,11 +53,11 @@ jobs:
           toolchain: stable
           targets: aarch64-unknown-linux-gnu,aarch64-apple-darwin,x86_64-unknown-linux-gnu,x86_64-apple-darwin
       - name: Regenerate
-        run: cargo run --locked -p s2n-bignum-gen -- generate .
+        run: cargo run --locked -p provasm-gen -- generate .
       - name: Generated sources must match the generator
         run: git diff --exit-code
       - name: Built bytes must equal the proved bytes
-        run: cargo run --locked -p s2n-bignum-gen -- check .
+        run: cargo run --locked -p provasm-gen -- check .
 
   lint:
     name: Clippy and docs
@@ -72,14 +72,10 @@ jobs:
           toolchain: stable
           components: clippy
           targets: aarch64-unknown-linux-gnu,x86_64-unknown-linux-gnu
-      - name: Clippy, all features
+      - name: Clippy
         run: |
-          cargo clippy --locked --workspace --all-features --all-targets --target x86_64-unknown-linux-gnu
-          cargo clippy --locked --workspace --all-features --all-targets --target aarch64-unknown-linux-gnu
-      - name: Clippy, no features
-        run: |
-          cargo clippy --locked --workspace --no-default-features --all-targets --target x86_64-unknown-linux-gnu
-          cargo clippy --locked --workspace --no-default-features --all-targets --target aarch64-unknown-linux-gnu
+          cargo clippy --locked --workspace --all-targets --target x86_64-unknown-linux-gnu
+          cargo clippy --locked --workspace --all-targets --target aarch64-unknown-linux-gnu
       - name: Docs
         run: cargo doc --locked --workspace --all-features --no-deps --document-private-items
 
@@ -114,4 +110,4 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
           toolchain: ${{ env.MSRV }}
-      - run: cargo check --locked -p s2n-bignum --all-features
+      - run: cargo check --locked --workspace --exclude provasm-gen

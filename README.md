@@ -1,10 +1,26 @@
-# s2n-bignum for Rust
+# provasm
 
-This repository exposes the formally verified assembly routines of
-[s2n-bignum](https://github.com/awslabs/s2n-bignum) to Rust, without a C compiler or an
-assembler in the build.
+Formally verified assembly for cryptography, as Rust crates that build without a C compiler
+or an assembler.
+
+The code and its proofs come from [s2n-bignum](https://github.com/awslabs/s2n-bignum). The
+crates here are maintained independently of it.
 
 The status is experimental. Nothing is published, and the interface will change.
+
+## Crates
+
+| Name | Content | s2n-bignum family | MSRV |
+|---|---|---|---|
+| [`provasm-bigint`](crates/bigint) | Integer arithmetic of any length | `generic` | 1.88 |
+| [`provasm-curve25519`](crates/curve25519) | Curve25519 field, scalar and point arithmetic | `curve25519` | 1.88 |
+| [`provasm-fastmul`](crates/fastmul) | Multiplication, squaring and Montgomery reduction of fixed sizes | `fastmul` | 1.88 |
+| [`provasm-keccak`](crates/keccak) | The 1600-bit Keccak permutation | `sha3` | 1.88 |
+| [`provasm-ml-dsa`](crates/ml-dsa) | ML-DSA polynomial arithmetic | `mldsa` | 1.88 |
+| [`provasm-ml-kem`](crates/ml-kem) | ML-KEM polynomial arithmetic | `mlkem` | 1.88 |
+| [`provasm-core`](crates/core) | Types shared by the crates above | none | 1.88 |
+
+The other families of s2n-bignum are not generated yet.
 
 ## What it provides
 
@@ -20,23 +36,22 @@ The status is experimental. Nothing is published, and the interface will change.
 
 ## Coverage
 
-| Family | Feature | aarch64 | x86_64 |
-|---|---|---|---|
-| Curve25519 | `curve25519` | 50 routines | 50 routines |
-| Fixed-size multiplication | `fastmul` | 17 routines | 17 routines |
-| Any-length arithmetic | `generic` | 74 routines | 71 routines |
-| ML-DSA | `mldsa` | 17 routines | 19 routines |
-| ML-KEM | `mlkem` | 10 routines | 12 routines |
-| Keccak | `sha3` | 8 routines | 2 routines |
+| Crate | aarch64 | x86_64 |
+|---|---|---|
+| `provasm-bigint` | 74 routines | 71 routines |
+| `provasm-curve25519` | 50 routines | 50 routines |
+| `provasm-fastmul` | 17 routines | 17 routines |
+| `provasm-keccak` | 8 routines | 2 routines |
+| `provasm-ml-dsa` | 17 routines | 19 routines |
+| `provasm-ml-kem` | 10 routines | 12 routines |
 
-`s2n-bignum/MANIFEST.md` lists every routine with its proof status. The other families of
-s2n-bignum are not generated yet.
+The `MANIFEST.md` of each crate lists its routines with their proof status.
 
 A routine taking a length gets a safe function whose array lengths are const parameters.
 A length the theorem states as a multiple of another is an array of arrays, such as
 `&mut [[u64; K]; 3]`. Where the theorem states a size or a bound the generator
-does not infer, only the raw function exists: 1 routine of `fastmul` and 10 (aarch64) or
-7 (x86_64) of `generic`.
+does not infer, only the raw function exists: 1 routine of `provasm-fastmul` and 10 (aarch64) or
+7 (x86_64) of `provasm-bigint`.
 
 ## What the proofs cover
 
@@ -46,7 +61,7 @@ The upstream proofs are written in HOL Light and are about bytes of machine code
   its arguments.
 - **Timing and bounds proof.** Most routines also have a theorem stating constant time and
   memory safety. The manifest shows which do not.
-- **Table addresses.** Fourteen `curve25519` routines refer to a table by address. Their
+- **Table addresses.** Fourteen `provasm-curve25519` routines refer to a table by address. Their
   theorems hold for any address the instruction can reach, and the linker fails otherwise.
 - **Not covered.** The safe functions, the tables as Rust statics, and the CPU detection
   are ordinary Rust code. Tests cover them, proofs do not.
@@ -60,16 +75,16 @@ conditions the result is unspecified.
 ## Example
 
 ```rust
-use s2n_bignum::Aligned;
+use provasm_ml_dsa::Aligned;
 
 let mut polynomial = Aligned([0i32; 256]);
 
 #[cfg(target_arch = "aarch64")]
-s2n_bignum::aarch64::mldsa::mldsa_ntt_arm(&mut polynomial.0);
+provasm_ml_dsa::aarch64::mldsa_ntt_arm(&mut polynomial.0);
 
 #[cfg(target_arch = "x86_64")]
-if let Some(cpu) = s2n_bignum::Avx2::detect() {
-    s2n_bignum::x86_64::mldsa::mldsa_ntt(&mut polynomial, cpu);
+if let Some(cpu) = provasm_ml_dsa::Avx2::detect() {
+    provasm_ml_dsa::x86_64::mldsa_ntt(&mut polynomial, cpu);
 }
 ```
 
@@ -77,7 +92,8 @@ if let Some(cpu) = s2n_bignum::Avx2::detect() {
 
 | Path | Content |
 |---|---|
-| `s2n-bignum/` | The library. Everything under `src/aarch64` and `src/x86_64` is generated. |
+| `crates/<name>/` | A crate. Its `src`, `README.md` and `MANIFEST.md` are generated; `Cargo.toml` and `tests` are not. |
+| `crates/core/` | `provasm-core`, written by hand. |
 | `gen/` | The generator and the checker. |
 | `thirdparty/s2n-bignum` | The upstream sources and proofs, as a pinned submodule. |
 
@@ -88,13 +104,13 @@ The tasks need [cargo-make](https://crates.io/crates/cargo-make) and
 
 | Task | Command |
 |---|---|
-| Regenerate the library sources | `cargo run -p s2n-bignum-gen -- generate .` |
-| Compare the built bytes with the proved bytes | `cargo run -p s2n-bignum-gen -- check .` |
+| Regenerate the library sources | `cargo run -p provasm-gen -- generate .` |
+| Compare the built bytes with the proved bytes | `cargo run -p provasm-gen -- check .` |
 | Format | `cargo make format` |
 | Lint | `cargo make clippy` |
 | Test | `cargo make test` |
 
-The checker builds the library for two aarch64 and two x86_64 targets, which must be
+The checker builds every generated crate for two aarch64 and two x86_64 targets, which must be
 installed with `rustup target add`.
 
 ## Licence

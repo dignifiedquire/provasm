@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["s2n-bignum", "gen"]
+members = ["crates/*", "gen"]
 
 [workspace.package]
 edition = "2024"

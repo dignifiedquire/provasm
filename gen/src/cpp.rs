@@ -559,7 +559,7 @@ mod tests {
     fn setup_source(source: &str) -> PathBuf {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("s2n-bignum-gen-{}-{id}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("provasm-gen-{}-{id}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         fs::write(
             dir.join("defs.h"),

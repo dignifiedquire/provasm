@@ -13,6 +13,26 @@ use crate::{
 pub(crate) const FAMILIES: [&str; 6] =
     ["curve25519", "fastmul", "generic", "mldsa", "mlkem", "sha3"];
 
+/// Returns the directory and the subject of the crate holding `family`.
+pub(crate) fn package(family: &str) -> Result<(&'static str, &'static str)> {
+    let package = match family {
+        "curve25519" => (
+            "curve25519",
+            "Curve25519 field, scalar and point arithmetic",
+        ),
+        "fastmul" => (
+            "fastmul",
+            "multiplication, squaring and Montgomery reduction of fixed sizes",
+        ),
+        "generic" => ("bigint", "integer arithmetic of any length"),
+        "mldsa" => ("ml-dsa", "ML-DSA polynomial arithmetic"),
+        "mlkem" => ("ml-kem", "ML-KEM polynomial arithmetic"),
+        "sha3" => ("keccak", "the 1600-bit Keccak permutation"),
+        _ => return Err(Error::unsupported(family, "no crate holds this family")),
+    };
+    Ok(package)
+}
+
 /// The instructions every `x86_64` CPU has.
 const BASELINE: [&str; 70] = [
     "adc", "add", "and", "bsf", "bsr", "bswap", "bt", "btc", "btr", "bts", "call", "cmova",

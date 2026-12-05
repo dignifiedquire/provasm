@@ -1,0 +1,17 @@
+[package]
+name = "provasm-fastmul"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Formally verified assembly for multiplication, squaring and Montgomery reduction of fixed sizes, as Rust functions"
+readme = "README.md"
+
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+provasm-core = { version = "0.0.0", path = "../core" }
+
+[dev-dependencies]
+num-bigint = "0.4"
+
+[lints]
+workspace = true

@@ -1,0 +1,22 @@
+# provasm-core
+
+Types shared by the provasm crates. A crate using one of them re-exports it, so this crate
+is seldom a direct dependency.
+
+| Type | Purpose |
+|---|---|
+| `Aligned<T>` | A value at a 64-byte boundary, for routines whose theorems ask for an alignment. |
+| `Adx` | Shows that an `x86_64` CPU has ADX and BMI2. |
+| `Avx2` | Shows that an `x86_64` CPU has AVX2 and the older extensions the routines use with it. |
+| `Sha3` | Shows that an `aarch64` CPU has the SHA-3 instructions. |
+
+A token comes from `detect`, which looks at the CPU, or from the `unsafe` constructor
+`new_unchecked`.
+
+## Minimum supported Rust version
+
+Rust 1.88.
+
+## Licence
+
+Licensed under either of Apache-2.0 or MIT, at your option.

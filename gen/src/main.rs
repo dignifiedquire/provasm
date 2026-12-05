@@ -20,7 +20,7 @@ use std::{
 
 use error::{Error, Result};
 
-const USAGE: &str = "usage: s2n-bignum-gen <generate|check> [workspace] [target...]";
+const USAGE: &str = "usage: provasm-gen <generate|check> [workspace] [target...]";
 
 fn commit(checkout: &Path) -> Result<String> {
     let output = Command::new("git")
@@ -48,7 +48,7 @@ fn run(command: &str, workspace: &Path, targets: &[String]) -> Result<bool> {
     let (routines, skipped) = source::routines(&checkout)?;
     match command {
         "generate" => {
-            let library = workspace.join("s2n-bignum");
+            let library = workspace.join("crates");
             let tables = tables::load(&checkout, &routines)?;
             emit::generate(&library, &routines, &tables, &skipped, &commit(&checkout)?)?;
             println!(

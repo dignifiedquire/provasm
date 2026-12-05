@@ -108,6 +108,66 @@ dependencies = [
 ]
 
 [[package]]
+name = "provasm-bigint"
+version = "0.0.0"
+dependencies = [
+ "num-bigint",
+]
+
+[[package]]
+name = "provasm-core"
+version = "0.0.0"
+dependencies = [
+ "cpufeatures",
+]
+
+[[package]]
+name = "provasm-curve25519"
+version = "0.0.0"
+dependencies = [
+ "num-bigint",
+ "provasm-core",
+]
+
+[[package]]
+name = "provasm-fastmul"
+version = "0.0.0"
+dependencies = [
+ "num-bigint",
+ "provasm-core",
+]
+
+[[package]]
+name = "provasm-gen"
+version = "0.0.0"
+dependencies = [
+ "derive_more",
+ "object",
+ "rustc-demangle",
+]
+
+[[package]]
+name = "provasm-keccak"
+version = "0.0.0"
+dependencies = [
+ "provasm-core",
+]
+
+[[package]]
+name = "provasm-ml-dsa"
+version = "0.0.0"
+dependencies = [
+ "provasm-core",
+]
+
+[[package]]
+name = "provasm-ml-kem"
+version = "0.0.0"
+dependencies = [
+ "provasm-core",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -129,23 +189,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cfcb3a22ef46e85b45de6ee7e79d063319ebb6594faafcf1c225ea92ab6e9b92"
 dependencies = [
  "semver",
-]
-
-[[package]]
-name = "s2n-bignum"
-version = "0.0.0"
-dependencies = [
- "cpufeatures",
- "num-bigint",
-]
-
-[[package]]
-name = "s2n-bignum-gen"
-version = "0.0.0"
-dependencies = [
- "derive_more",
- "object",
- "rustc-demangle",
 ]
 
 [[package]]

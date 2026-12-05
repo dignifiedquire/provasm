@@ -12,11 +12,9 @@ use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
 use crate::{
     error::{Error, Result},
     proof::Code,
-    source::{Arch, FAMILIES, Routine},
+    source::{self, Arch, FAMILIES, Routine},
     tables::Table,
 };
-
-const CRATE: &str = "s2n_bignum";
 
 pub(crate) const TARGETS: [(&str, Arch); 4] = [
     ("aarch64-unknown-linux-gnu", Arch::Aarch64),
@@ -37,7 +35,7 @@ fn failure(message: impl Into<String>) -> Error {
     Error::Check(message.into())
 }
 
-fn objects(dir: &Path, found: &mut Vec<PathBuf>) {
+fn objects(dir: &Path, prefix: &str, found: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -48,14 +46,14 @@ fn objects(dir: &Path, found: &mut Vec<PathBuf>) {
             .to_string_lossy()
             .into_owned();
         if path.is_dir() {
-            objects(&path, found);
-        } else if name.starts_with(CRATE) && name.ends_with(".o") {
+            objects(&path, prefix, found);
+        } else if name.starts_with(prefix) && name.ends_with(".o") {
             found.push(path);
         }
     }
 }
 
-fn build(workspace: &Path, target: &str) -> Result<PathBuf> {
+fn build(workspace: &Path, name: &str, target: &str) -> Result<PathBuf> {
     let target_dir = workspace.join("target").join("check").join(target);
     let status = Command::new("cargo")
         .current_dir(workspace)
@@ -63,11 +61,11 @@ fn build(workspace: &Path, target: &str) -> Result<PathBuf> {
             "rustc",
             "--quiet",
             "--package",
-            "s2n-bignum",
+            &format!("provasm-{name}"),
             "--lib",
             "--release",
         ])
-        .args(["--target", target, "--features", &FAMILIES.join(",")])
+        .args(["--target", target])
         .arg("--target-dir")
         .arg(&target_dir)
         .args(["--", "--emit=obj", "-C", "codegen-units=1"])
@@ -77,10 +75,11 @@ fn build(workspace: &Path, target: &str) -> Result<PathBuf> {
             source,
         })?;
     if !status.success() {
-        return Err(failure(format!("the build for {target} failed")));
+        return Err(failure(format!("the build of {name} for {target} failed")));
     }
     let mut built = Vec::new();
-    objects(&target_dir, &mut built);
+    let prefix = format!("provasm_{}-", name.replace('-', "_"));
+    objects(&target_dir, &prefix, &mut built);
     // An unchanged library is not built again, and an earlier one leaves its object behind.
     let modified = |path: &PathBuf| {
         fs::metadata(path)
@@ -90,7 +89,7 @@ fn build(workspace: &Path, target: &str) -> Result<PathBuf> {
     built
         .into_iter()
         .max_by_key(modified)
-        .ok_or_else(|| failure(format!("the build for {target} left no object")))
+        .ok_or_else(|| failure(format!("the build of {name} for {target} left no object")))
 }
 
 /// The code of a function in an object file.
@@ -114,7 +113,10 @@ fn functions(data: &[u8]) -> Result<HashMap<String, Function>> {
     for symbol in file.symbols() {
         let Ok(name) = symbol.name() else { continue };
         let path = format!("{:#}", rustc_demangle::demangle(name));
-        let Some(index) = symbol.section_index().filter(|_| path.starts_with(CRATE)) else {
+        let Some(index) = symbol
+            .section_index()
+            .filter(|_| path.starts_with("provasm_"))
+        else {
             continue;
         };
         let section = file
@@ -193,16 +195,16 @@ fn difference(built: &Function, proof: &Code, table: Option<&str>) -> Option<Str
 }
 
 fn compare(
-    routines: &[Routine],
+    package: &str,
+    routines: &[&Routine],
     tables: &[Table],
     arch: Arch,
     functions: &HashMap<String, Function>,
-) -> Report {
-    let mut report = Report::default();
-    let own = |routine: &&Routine| routine.arch == arch && routine.alias_of.is_none();
-    for routine in routines.iter().filter(own) {
+    report: &mut Report,
+) {
+    for routine in routines {
         let name = routine.name();
-        let family = format!("{CRATE}::{}::{}", arch.module(), routine.family);
+        let family = format!("provasm_{}::{}", package.replace('-', "_"), arch.module());
         let path = format!("{family}::raw::{name}::{name}");
         if matches!(routine.proof.code, Code::FromObject | Code::Missing) {
             report.unlisted.push(path);
@@ -222,10 +224,9 @@ fn compare(
             Some(reason) => report.different.push(format!("{path}: {reason}")),
         }
     }
-    report
 }
 
-/// Builds the library for `target` and compares every routine with its proof.
+/// Builds every family crate for `target` and compares every routine with its proof.
 pub(crate) fn check(
     workspace: &Path,
     routines: &[Routine],
@@ -233,12 +234,24 @@ pub(crate) fn check(
     target: &str,
     arch: Arch,
 ) -> Result<Report> {
-    let object = build(workspace, target)?;
-    let data = fs::read(&object).map_err(|source| Error::Io {
-        path: object,
-        source,
-    })?;
-    Ok(compare(routines, tables, arch, &functions(&data)?))
+    let mut report = Report::default();
+    for family in FAMILIES {
+        let is_own = |routine: &&Routine| {
+            routine.family == family && routine.arch == arch && routine.alias_of.is_none()
+        };
+        let own: Vec<&Routine> = routines.iter().filter(is_own).collect();
+        if own.is_empty() {
+            continue;
+        }
+        let (package, _) = source::package(family)?;
+        let object = build(workspace, package, target)?;
+        let data = fs::read(&object).map_err(|source| Error::Io {
+            path: object,
+            source,
+        })?;
+        compare(package, &own, tables, arch, &functions(&data)?, &mut report);
+    }
+    Ok(report)
 }
 
 #[cfg(test)]

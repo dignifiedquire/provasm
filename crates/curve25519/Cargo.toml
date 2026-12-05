@@ -1,0 +1,17 @@
+[package]
+name = "provasm-curve25519"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Formally verified assembly for Curve25519 field, scalar and point arithmetic, as Rust functions"
+readme = "README.md"
+
+[dependencies]
+provasm-core = { version = "0.0.0", path = "../core" }
+
+[dev-dependencies]
+num-bigint = "0.4"
+
+[lints]
+workspace = true

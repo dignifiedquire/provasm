@@ -1,0 +1,14 @@
+[package]
+name = "provasm-ml-dsa"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Formally verified assembly for ML-DSA polynomial arithmetic, as Rust functions"
+readme = "README.md"
+
+[dependencies]
+provasm-core = { version = "0.0.0", path = "../core" }
+
+[lints]
+workspace = true
