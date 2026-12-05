@@ -7,7 +7,7 @@ license.workspace = true
 description = "Formally verified assembly for Curve25519 field, scalar and point arithmetic, as Rust functions"
 readme = "README.md"
 
-[dependencies]
+[target.'cfg(target_arch = "x86_64")'.dependencies]
 provasm-core = { version = "0.0.0", path = "../core" }
 
 [dev-dependencies]

@@ -15,11 +15,21 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_copy`.
+/// Copy bignum with zero-extension or truncation, z := x.
+///
+/// ```text
+/// Input x[n]; output z[k]
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_COPY_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of the region the theorem states.
+/// - `x` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_COPY_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_copy(k: u64, z: *mut u64, n: u64, x: *const u64) {
     core::arch::naked_asm!(

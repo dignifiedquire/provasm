@@ -19,11 +19,25 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_cdiv`.
+/// Divide by a single (nonzero) word, z := x / m and return x mod m.
+///
+/// ```text
+/// Inputs x[n], m; outputs function return (remainder) and z[k]
+///
+/// Does the "z := x / m" operation where x is n digits, result z is k.
+/// Truncates the quotient in general, but always (for nonzero m) returns
+/// the true remainder x mod m.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_CDIV_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of `[u64; n]`.
+/// - `x` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_CDIV_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cdiv(k: u64, z: *mut u64, n: u64, x: *const u64, m: u64) -> u64 {

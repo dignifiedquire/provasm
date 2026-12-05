@@ -22,11 +22,26 @@
 // implementation (pq-crystals/dilithium) via the mldsa-native project.
 
 
-/// Runs the s2n-bignum routine `mldsa_polyz_unpack_19_x86`.
+/// x86 variant unpacks directly from the byte buffer (no shuffle table argument).
+///
+/// ```text
+/// Input b[640] (bytes); output r[256] (signed 32-bit words)
+///
+/// Reads 640 bytes of packed input (256 coefficients, 20 bits each) and writes
+/// 256 signed 32-bit output coefficients.  Each packed field x in [0, 2^20-1]
+/// is mapped to the signed value GAMMA1 - x in [-(2^19-1), 2^19].
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i32; 256]` and aligned to 32 bytes.
+/// - `b` must be valid for reads of `[u8; 640]`.
+/// - `b` and `r` must not overlap.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_polyz_unpack_19_x86(r: *mut i32, b: *const u8) {
     core::arch::naked_asm!(

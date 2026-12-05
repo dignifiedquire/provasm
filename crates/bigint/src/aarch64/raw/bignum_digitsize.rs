@@ -16,11 +16,21 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_digitsize`.
+/// Return size of bignum in digits (64-bit word).
+///
+/// ```text
+/// Input x[k]; output function return
+///
+/// In the case of a zero bignum as input the result is 0
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_DIGITSIZE_SUBROUTINE_CORRECT`.
+/// - `x` must be valid for reads of `[u64; k]`.
+///
+/// The theorem `BIGNUM_DIGITSIZE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_digitsize(k: u64, x: *const u64) -> u64 {

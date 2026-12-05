@@ -15,11 +15,23 @@
 // Standard ARM ABI: X0 = r, X1 = b, X2 = t
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mldsa_polyz_unpack_17_arm`.
+/// Unpack packed z polynomial for ML-DSA (GAMMA1 = 2^17, parameter set 44).
+///
+/// ```text
+/// Inputs b[576], t[64] (bytes); output r[256] (signed 32-bit words)
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i32; 256]`.
+/// - `b` must be valid for reads of `[u8; 576]`.
+/// - `t` must be valid for reads of `[u8; 64]`, and hold the values of [`MLDSA_POLYZ_UNPACK_17_INDICES`](super::super::tables::MLDSA_POLYZ_UNPACK_17_INDICES).
+/// - `b` and `r` must not overlap.
+/// - `r` and `t` must not overlap.
+///
+/// The theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_polyz_unpack_17_arm(r: *mut i32, b: *const u8, t: *const u8) {
     core::arch::naked_asm!(

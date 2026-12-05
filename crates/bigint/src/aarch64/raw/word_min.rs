@@ -14,11 +14,18 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `word_min`.
+/// Return minimum of two unsigned 64-bit words.
+///
+/// ```text
+/// Inputs a, b; output function return
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `WORD_MIN_SUBROUTINE_CORRECT`.
+///
+/// The theorem `WORD_MIN_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn word_min(a: u64, b: u64) -> u64 {

@@ -23,11 +23,28 @@
 // Microsoft x64 ABI:   RCX = res, RDX = scalar, R8 = point
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `curve25519_pxscalarmul_alt`.
+/// Projective scalar multiplication, x coordinate only, for curve25519.
+///
+/// ```text
+/// Inputs scalar[4], point[4]; output res[8]
+///
+/// Given the X coordinate of an input point = (X,Y) on curve25519, which
+/// could also be part of a projective representation (X,Y,1) of the same
+/// point, returns a projective representation (X,Z) = scalar * point, where
+/// scalar is a 256-bit number. The corresponding affine form is (X/Z,Y'),
+/// X/Z meaning division modulo 2^255-19, and Y' not being computed by
+/// this function (nor is any Y coordinate of the input point used).
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `CURVE25519_PXSCALARMUL_ALT_SUBROUTINE_CORRECT`.
+/// - `res` must be valid for reads and writes of `[u64; 8]`.
+/// - `scalar` must be valid for reads of `[u64; 4]`.
+/// - `point` must be valid for reads of `[u64; 4]`.
+///
+/// The theorem `CURVE25519_PXSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn curve25519_pxscalarmul_alt(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(

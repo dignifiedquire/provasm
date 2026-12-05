@@ -15,11 +15,20 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_eq`.
+/// Test bignums for equality, x = y.
+///
+/// ```text
+/// Inputs x[m], y[n]; output function return
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_EQ_SUBROUTINE_CORRECT`.
+/// - `x` must be valid for reads of `[u64; m]`.
+/// - `y` must be valid for reads of `[u64; n]`.
+///
+/// The theorem `BIGNUM_EQ_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_eq(m: u64, x: *const u64, n: u64, y: *const u64) -> u64 {

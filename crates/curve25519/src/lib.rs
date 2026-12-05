@@ -10,4 +10,3 @@ pub mod x86_64;
 
 #[cfg(target_arch = "x86_64")]
 pub use provasm_core::Adx;
-pub use provasm_core::Aligned;

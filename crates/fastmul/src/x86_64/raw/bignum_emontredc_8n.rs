@@ -19,11 +19,26 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_emontredc_8n`.
+/// Extended Montgomery reduce in 8-digit blocks, results in input-output buffer.
+///
+/// ```text
+/// Inputs z[2*k], m[k], w; outputs function return (extra result bit) and z[2*k]
+///
+/// Functionally equivalent to bignum_emontredc (see that file for more detail).
+/// But in general assumes that the input k is a multiple of 8.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_EMONTREDC_8N_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of the region the theorem states.
+/// - `m` must be valid for reads of `[u64; k]`.
+/// - `m` and `z` must not overlap.
+/// - `k` must be a multiple of 8.
+/// - The CPU must have ADX and BMI2.
+///
+/// The theorem `BIGNUM_EMONTREDC_8N_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64, w: u64) -> u64 {

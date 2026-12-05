@@ -2,72 +2,217 @@
 
 use super::{raw, tables};
 
-/// Runs [`raw::mlkem_basemul_k2`] on arguments of the lengths and alignments it needs.
+/// Scalar product of 2-element polynomial vectors in NTT domain, with mulcache.
 ///
-/// The result is the one `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a[512], b[512], bt[256] (signed 16-bit words); output r[256] (signed 16-bit words)
+///
+/// The inputs a and b are considered as 2-element vectors of linear
+/// polynomials in the NTT domain (in Montgomery form), and the bt
+/// argument an analogous 2-element vector of mulcaches for the bi:
+///
+///   a0 = a[0..255], a1 = a[256..511]
+///   b0 = b[0..255], b1 = b[256..511]
+///   bt0 = bt[0..127], bt1 = bt[128..255]
+///
+/// Scalar multiplication of those 2-element vectors is performed,
+/// with base multiplication in Fq[X]/(X^2-zeta^i'), with zeta^i'
+/// being a power of zeta = 17, with i bit-reversed as used for NTTs,
+/// making use of the mulcache for optimization.
+///
+/// All input elements are assumed <= 2^12 and the bts are
+/// assumed to be as computed by mlkem_mulcache_compute.
+/// ```
+///
+/// The argument types carry what [`raw::mlkem_basemul_k2`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mlkem_basemul_k2(r: &mut [i16; 256], a: &[i16; 512], b: &[i16; 512], bt: &[i16; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_basemul_k2(r.as_mut_ptr(), a.as_ptr(), b.as_ptr(), bt.as_ptr()) }
 }
 
-/// Runs [`raw::mlkem_basemul_k3`] on arguments of the lengths and alignments it needs.
+/// Scalar product of 3-element polynomial vectors in NTT domain, with mulcache.
 ///
-/// The result is the one `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a[768], b[768], bt[384] (signed 16-bit words); output r[256] (signed 16-bit words)
+///
+/// The inputs a and b are considered as 3-element vectors of linear
+/// polynomials in the NTT domain (in Montgomery form), and the bt
+/// argument an analogous 3-element vector of mulcaches for the bi:
+///
+///   a0 = a[0..255], a1 = a[256..511], a2 = a[512..767]
+///   b0 = b[0..255], b1 = b[256..511], b2 = b[512..767],
+///   bt0 = bt[0..127], bt1 = bt[128..255], bt2 = bt[256..383]
+///
+/// Scalar multiplication of those 3-element vectors is performed,
+/// with base multiplication in Fq[X]/(X^2-zeta^i'), with zeta^i'
+/// being a power of zeta = 17, with i bit-reversed as used for NTTs,
+/// making use of the mulcache for optimization.
+///
+/// All input elements are assumed <= 2^12 and the bts are
+/// assumed to be as computed by mlkem_mulcache_compute.
+/// ```
+///
+/// The argument types carry what [`raw::mlkem_basemul_k3`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mlkem_basemul_k3(r: &mut [i16; 256], a: &[i16; 768], b: &[i16; 768], bt: &[i16; 384]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_basemul_k3(r.as_mut_ptr(), a.as_ptr(), b.as_ptr(), bt.as_ptr()) }
 }
 
-/// Runs [`raw::mlkem_basemul_k4`] on arguments of the lengths and alignments it needs.
+/// Scalar product of 4-element polynomial vectors in NTT domain, with mulcache.
 ///
-/// The result is the one `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a[1024], b[1024], bt[512] (signed 16-bit words); output r[256] (signed 16-bit words)
+///
+/// The inputs a and b are considered as 4-element vectors of linear
+/// polynomials in the NTT domain (in Montgomery form), and the bt
+/// argument an analogous 4-element vector of mulcaches for the bi:
+///
+///   a0 = a[0..255], a1 = a[256..511], a2 = a[512..767], a3 = a[768..1023]
+///   b0 = b[0..255], b1 = b[256..511], b2 = b[512..767], b3 = b[768..1023]
+///   bt0 = bt[0..127], bt1 = bt[128..255], bt2 = bt[256..383], bt3 = bt[384..511]
+///
+/// Scalar multiplication of those 4-element vectors is performed,
+/// with base multiplication in Fq[X]/(X^2-zeta^i'), with zeta^i'
+/// being a power of zeta = 17, with i bit-reversed as used for NTTs,
+/// making use of the mulcache for optimization.
+///
+/// All input elements are assumed <= 2^12 and the bts are
+/// assumed to be as computed by mlkem_mulcache_compute.
+/// ```
+///
+/// The argument types carry what [`raw::mlkem_basemul_k4`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mlkem_basemul_k4(r: &mut [i16; 256], a: &[i16; 1024], b: &[i16; 1024], bt: &[i16; 512]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_basemul_k4(r.as_mut_ptr(), a.as_ptr(), b.as_ptr(), bt.as_ptr()) }
 }
 
-/// Runs [`raw::mlkem_intt`] on arguments of the lengths and alignments it needs.
+/// Inverse number-theoretic transform from ML-KEM.
 ///
-/// The result is the one `MLKEM_INTT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a[256] (signed 16-bit words), z_01234[80] (signed 16-bit words), z_56[384] (signed 16-bit words); output a[256] (signed 16-bit words)
+///
+/// The transform is in-place with input and output a[256], with the input in
+/// bitreversed order and the output mapped into the Montgomery domain via
+/// x |-> (2^16 * x) mod 3329. The two other parameters are expected to point to
+/// tables of constants whose definitions can be found in the mlkem-native
+/// repo (mlkem/native/aarch64/src/aarch64_zetas.c) or our "tests/test.c".
+/// ```
+///
+/// The argument types carry what [`raw::mlkem_intt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mlkem_intt(a: &mut [i16; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::mlkem_intt(a.as_mut_ptr(), tables::INTT_ZETAS_LAYER01234.0.as_ptr(), tables::INTT_ZETAS_LAYER56.0.as_ptr()) }
+    unsafe { raw::mlkem_intt(a.as_mut_ptr(), tables::INTT_ZETAS_LAYER01234.as_ptr(), tables::INTT_ZETAS_LAYER56.as_ptr()) }
 }
 
-/// Runs [`raw::mlkem_mulcache_compute`] on arguments of the lengths and alignments it needs.
+/// Precompute the mulcache data for a polynomial in the NTT domain.
 ///
-/// The result is the one `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a[256], z[128] and t[128] (signed 16-bit words); output x[128] (signed 16-bit words)
+///
+/// The input array a is assumed to represent 128 linear polynomials
+/// in the NTT domain, p_i = a[2i] + a[2i+1] * X where each p_i is in
+/// Fq[X]/(X^2-zeta^i'), with zeta^i' being a power of zeta = 17, with i
+/// bit-reversed as used for NTTs. For each such polynomial, the mulcache
+/// value is a[2i+1] * zeta^i' (modulo 3329 as usual), a value useful to
+/// perform base multiplication of polynomials efficiently. The two other
+/// table arguments z = zetas and t = twisted zetas are expected to point
+/// to tables of zeta-related constants whose definitions can be found in
+/// the mlkem-native repo (mlkem/native/aarch64/src/aarch64_zetas.c) or
+/// our "tests/test.c", as "mulcache_zetas" and "mulcache_zetas_twisted"
+/// ```
+///
+/// The argument types carry what [`raw::mlkem_mulcache_compute`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mlkem_mulcache_compute(x: &mut [i16; 128], a: &[i16; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::mlkem_mulcache_compute(x.as_mut_ptr(), a.as_ptr(), tables::MULCACHE_ZETAS.0.as_ptr(), tables::MULCACHE_ZETAS_TWISTED.0.as_ptr()) }
+    unsafe { raw::mlkem_mulcache_compute(x.as_mut_ptr(), a.as_ptr(), tables::MULCACHE_ZETAS.as_ptr(), tables::MULCACHE_ZETAS_TWISTED.as_ptr()) }
 }
 
-/// Runs [`raw::mlkem_ntt`] on arguments of the lengths and alignments it needs.
+/// Forward number-theoretic transform from ML-KEM.
 ///
-/// The result is the one `MLKEM_NTT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a[256] (signed 16-bit words), z_01234[80] (signed 16-bit words), z_56[384] (signed 16-bit words); output a[256] (signed 16-bit words)
+///
+/// The transform is in-place with input and output a[256], with the output
+/// in bitreversed order. The two other parameters are expected to point to
+/// tables of constants whose definitions can be found in the mlkem-native
+/// repo (mlkem/native/aarch64/src/aarch64_zetas.c) or our "tests/test.c".
+/// ```
+///
+/// The argument types carry what [`raw::mlkem_ntt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLKEM_NTT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mlkem_ntt(a: &mut [i16; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::mlkem_ntt(a.as_mut_ptr(), tables::NTT_ZETAS_LAYER01234.0.as_ptr(), tables::NTT_ZETAS_LAYER56.0.as_ptr()) }
+    unsafe { raw::mlkem_ntt(a.as_mut_ptr(), tables::NTT_ZETAS_LAYER01234.as_ptr(), tables::NTT_ZETAS_LAYER56.as_ptr()) }
 }
 
-/// Runs [`raw::mlkem_reduce`] on arguments of the lengths and alignments it needs.
+/// Canonical modular reduction of polynomial coefficients for ML-KEM.
 ///
-/// The result is the one `MLKEM_REDUCE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a[256] (signed 16-bit words); output a[256] (signed 16-bit words)
+///
+/// This reduces each element of the 256-element array of 16-bit signed
+/// integers modulo 3329 with the result being 0 <= r < 3329, in-place.
+/// This is intended for use when that array represents polynomial
+/// coefficients for ML-KEM, but that is not relevant to its operation.
+/// ```
+///
+/// The argument types carry what [`raw::mlkem_reduce`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mlkem_reduce(a: &mut [i16; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_reduce(a.as_mut_ptr()) }
 }
 
-/// Runs [`raw::mlkem_rej_uniform_variable_time`] on arguments of the lengths and alignments it needs.
+/// Uniform rejection sampling for ML-KEM.
 ///
-/// The result is the one `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs *buf (unsigned bytes), buflen, table (unsigned bytes); output r[256] (signed 16-bit words), return
+///
+/// Interprets the input buffer as packed 12-bit numbers with a length of
+/// buflen bytes, assumed to be a multiple of 24. Fills the output array
+/// with those numbers from the packed buffer that are < 3329, in the order
+/// of appearance, returning the total number of entries written, with a
+/// maximum of 256. The table argument is a specific precomputed table of
+/// constants that is defined in this file (see also our test code):
+///
+///   https://github.com/pq-code-package/mlkem-native/blob/main/mlkem/native/aarch64/src/rej_uniform_table.c
+///
+/// Unique (at the moment) among s2n-bignum functions this is *not* a
+/// constant-time function. The time taken depends not only on the
+/// buffer size "buflen", but also how many elements of the buffer are
+/// needed to provide the 256 entries for the output.
+/// ```
+///
+/// The argument types carry what [`raw::mlkem_rej_uniform_variable_time`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 ///
 /// A build fails unless `N.is_multiple_of(24)`.
 #[must_use]
@@ -79,21 +224,44 @@ pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: 
     };
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::mlkem_rej_uniform_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLKEM_REJ_UNIFORM_TABLE.0.as_ptr()) }
+    unsafe { raw::mlkem_rej_uniform_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLKEM_REJ_UNIFORM_TABLE.as_ptr()) }
 }
 
-/// Runs [`raw::mlkem_tobytes`] on arguments of the lengths and alignments it needs.
+/// Pack ML-KEM polynomial coefficients as 12-bit numbers.
 ///
-/// The result is the one `MLKEM_TOBYTES_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a[256] (signed 16-bit words); output r[384] (bytes)
+///
+/// This accepts an array of 256 16-bit numbers assumed to be in the range
+/// 0 <= a[i] < 2^12 (typically they will be < 3329, the ML-KEM prime).
+/// It packs them into the output array as 12-bit unsigned numbers.
+/// ```
+///
+/// The argument types carry what [`raw::mlkem_tobytes`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mlkem_tobytes(r: &mut [u8; 384], a: &[i16; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mlkem_tobytes(r.as_mut_ptr(), a.as_ptr()) }
 }
 
-/// Runs [`raw::mlkem_tomont`] on arguments of the lengths and alignments it needs.
+/// Conversion of ML-KEM polynomial coefficients to Montgomery form.
 ///
-/// The result is the one `MLKEM_TOMONT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a[256] (signed 16-bit words); output a[256] (signed 16-bit words)
+///
+/// This converts each element of the 256-element array of 16-bit signed
+/// integers modulo 3329 into Montgomery form, giving a signed result
+/// satisfying (output[i] == 2^16 * input[i]) (mod 3329), without full
+/// modular reduction but with |output[i]| < 3329 guaranteed.
+/// ```
+///
+/// The argument types carry what [`raw::mlkem_tomont`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mlkem_tomont(a: &mut [i16; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.

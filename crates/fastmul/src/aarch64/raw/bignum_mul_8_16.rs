@@ -15,11 +15,23 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_mul_8_16`.
+/// Multiply z := x \* y.
+///
+/// ```text
+/// Inputs x[8], y[8]; output z[16]
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MUL_8_16_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 16]`.
+/// - `x` must be valid for reads of `[u64; 8]`.
+/// - `y` must be valid for reads of `[u64; 8]`.
+/// - `x` and `z` must not overlap.
+/// - `y` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_MUL_8_16_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mul_8_16(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(

@@ -27,6 +27,8 @@ pub(crate) const TARGETS: [(&str, Arch); 4] = [
 #[derive(Debug, Default)]
 pub(crate) struct Report {
     pub(crate) identical: usize,
+    /// The routines among the identical ones compared with an object assembled here.
+    pub(crate) assembled: usize,
     pub(crate) unlisted: Vec<String>,
     pub(crate) different: Vec<String>,
 }
@@ -160,6 +162,53 @@ fn functions(data: &[u8]) -> Result<HashMap<String, Function>> {
     Ok(functions)
 }
 
+/// Assembles the upstream source of `routine` and returns the code from its entry label.
+///
+/// The proof of such a routine loads its code from the object file the upstream build makes.
+fn reference(workspace: &Path, routine: &Routine) -> Result<Vec<u8>> {
+    let source = routine.source();
+    let checkout = workspace.join("thirdparty").join("s2n-bignum");
+    let dir = workspace.join("target").join("check").join("reference");
+    let io = |path: &Path| {
+        let path = path.to_owned();
+        move |source| Error::Io { path, source }
+    };
+    fs::create_dir_all(&dir).map_err(io(&dir))?;
+    let object = dir.join(format!("{}-{}.o", routine.arch.module(), routine.stem));
+    let flags: &[&str] = match routine.arch {
+        Arch::Aarch64 => &[
+            "--target=aarch64-unknown-linux-gnu",
+            "-march=armv8.2-a+sha3",
+        ],
+        Arch::X86_64 => &["--target=x86_64-unknown-linux-gnu"],
+    };
+    let compiler = std::env::var("CC").unwrap_or_else(|_| "clang".to_owned());
+    let status = Command::new(&compiler)
+        .args(flags)
+        .arg("-c")
+        .arg("-I")
+        .arg(checkout.join("include"))
+        .arg("-o")
+        .arg(&object)
+        .arg(checkout.join(&source))
+        .status()
+        .map_err(io(Path::new(&compiler)))?;
+    if !status.success() {
+        return Err(failure(format!("{compiler} did not assemble {source}")));
+    }
+    let data = fs::read(&object).map_err(io(&object))?;
+    let file = object::File::parse(&*data).map_err(|error| failure(error.to_string()))?;
+    let entry = file
+        .symbols()
+        .find(|symbol| symbol.name() == Ok(routine.symbol.as_str()));
+    let code = entry.and_then(|symbol| {
+        let section = file.section_by_index(symbol.section_index()?).ok()?;
+        let start = usize::try_from(symbol.address() - section.address()).ok()?;
+        Some(section.data().ok()?.get(start..)?.to_vec())
+    });
+    code.ok_or_else(|| failure(format!("{source}: no code at the entry label")))
+}
+
 /// Returns whether `built` is `proved`, followed at most by alignment padding.
 fn matches(built: &[u8], proved: &[u8]) -> bool {
     built
@@ -200,13 +249,16 @@ fn compare(
     tables: &[Table],
     arch: Arch,
     functions: &HashMap<String, Function>,
+    references: &HashMap<String, Vec<u8>>,
     report: &mut Report,
 ) {
     for routine in routines {
         let name = routine.name();
         let family = format!("provasm_{}::{}", package.replace('-', "_"), arch.module());
         let path = format!("{family}::raw::{name}::{name}");
-        if matches!(routine.proof.code, Code::FromObject | Code::Missing) {
+        let assembled = references.get(&name).cloned().map(Code::Listed);
+        let code = assembled.as_ref().unwrap_or(&routine.proof.code);
+        if matches!(code, Code::FromObject | Code::Missing) {
             report.unlisted.push(path);
             continue;
         }
@@ -219,8 +271,11 @@ fn compare(
             report.different.push(format!("{path}: not in the object"));
             continue;
         };
-        match difference(built, &routine.proof.code, table.as_deref()) {
-            None => report.identical += 1,
+        match difference(built, code, table.as_deref()) {
+            None => {
+                report.identical += 1;
+                report.assembled += usize::from(assembled.is_some());
+            }
             Some(reason) => report.different.push(format!("{path}: {reason}")),
         }
     }
@@ -249,7 +304,22 @@ pub(crate) fn check(
             path: object,
             source,
         })?;
-        compare(package, &own, tables, arch, &functions(&data)?, &mut report);
+        let mut references = HashMap::new();
+        for routine in &own {
+            if routine.proof.code == Code::FromObject {
+                references.insert(routine.name(), reference(workspace, routine)?);
+            }
+        }
+        let functions = functions(&data)?;
+        compare(
+            package,
+            &own,
+            tables,
+            arch,
+            &functions,
+            &references,
+            &mut report,
+        );
     }
     Ok(report)
 }

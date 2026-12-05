@@ -19,11 +19,27 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_sub`.
+/// Subtract, z := x - y.
+///
+/// ```text
+/// Inputs x[m], y[n]; outputs function return (carry-out) and z[p]
+///
+/// Does the z := x - y operation, truncating modulo p words in general and
+/// returning a top borrow (0 or 1) in the p'th place, only subtracting input
+/// words below p (as well as m and n respectively) to get the diff and borrow.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_SUB_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; p]`.
+/// - `x` must be valid for reads of `[u64; m]`.
+/// - `y` must be valid for reads of `[u64; n]`.
+/// - `x` and `z` must not overlap.
+/// - `y` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_SUB_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sub(p: u64, z: *mut u64, m: u64, x: *const u64, n: u64, y: *const u64) -> u64 {

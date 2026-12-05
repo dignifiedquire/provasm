@@ -25,11 +25,31 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_emontredc`.
+/// Extended Montgomery reduce, returning results in input-output buffer.
+///
+/// ```text
+/// Inputs z[2*k], m[k], w; outputs function return (extra result bit) and z[2*k]
+///
+/// Assumes that z initially holds a 2k-digit bignum z_0, m is a k-digit odd
+/// bignum and m * w == -1 (mod 2^64). This function also uses z for the output
+/// as well as returning a carry c of 0 or 1. This encodes two numbers: in the
+/// lower half of the z buffer we have q = z[0..k-1], while the upper half
+/// together with the carry gives r = 2^{64k}*c + z[k..2k-1]. These values
+/// satisfy z_0 + q * m = 2^{64k} * r, i.e. r gives a raw (unreduced) Montgomery
+/// reduction while q gives the multiplier that was used. Another way of
+/// thinking of it is that if z' is the output z with the lower half replaced
+/// with zeros, then z_0 + q * m = 2^{128k} * c + z'.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_EMONTREDC_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of the region the theorem states.
+/// - `m` must be valid for reads of `[u64; k]`.
+/// - `m` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_EMONTREDC_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_emontredc(k: u64, z: *mut u64, m: *const u64, w: u64) -> u64 {

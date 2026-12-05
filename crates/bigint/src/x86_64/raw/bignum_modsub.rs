@@ -16,11 +16,25 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_modsub`.
+/// Subtract modulo m, z := (x - y) mod m, assuming x and y reduced.
+///
+/// ```text
+/// Inputs x[k], y[k], m[k]; output z[k]
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MODSUB_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of `[u64; k]`.
+/// - `y` must be valid for reads of `[u64; k]`.
+/// - `m` must be valid for reads of `[u64; k]`.
+/// - `m` and `z` must not overlap.
+/// - `x` and `z` must not overlap.
+/// - `y` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_MODSUB_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_modsub(k: u64, z: *mut u64, x: *const u64, y: *const u64, m: *const u64) {
     core::arch::naked_asm!(

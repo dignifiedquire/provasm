@@ -27,11 +27,34 @@
 // Standard ARM ABI: X0 = r, X1 = a, X2 = b
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mldsa_pointwise`.
+/// Pointwise multiplication of polynomials in NTT domain (Montgomery form) for ML-DSA.
+///
+/// ```text
+/// Inputs a[256], b[256] (signed 32-bit words); output r[256] (signed 32-bit words)
+///
+/// Performs pointwise multiplication of two polynomials in NTT domain using
+/// Montgomery arithmetic. The polynomials are represented as arrays of 256
+/// signed 32-bit coefficients.
+///
+/// This computes r[i] = montgomery_reduce(a[i] * b[i]) for i = 0..255
+///
+/// The Montgomery reduction is performed with:
+///   Q = 8380417 (MLDSA prime modulus)
+///   QINV = 58728449 (negative inverse of Q mod 2^32)
+///   R = 2^32 (Montgomery parameter)
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i32; 256]`.
+/// - `a` must be valid for reads of `[i32; 256]`.
+/// - `b` must be valid for reads of `[i32; 256]`.
+/// - `a` and `r` must not overlap.
+/// - `b` and `r` must not overlap.
+///
+/// The theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_pointwise(r: *mut i32, a: *const i32, b: *const i32) {
     core::arch::naked_asm!(

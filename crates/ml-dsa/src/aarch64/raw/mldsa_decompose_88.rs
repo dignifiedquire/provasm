@@ -16,11 +16,21 @@
 // Standard ARM ABI: X0 = r1, X1 = a
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mldsa_decompose_88`.
+/// Coefficient decomposition for ML-DSA (GAMMA2 = (Q-1)/88, parameter set 44).
+///
+/// ```text
+/// Input a0[256] (signed 32-bit words); outputs a1[256] (high parts) and a0[256] (low parts)
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT`.
+/// - `a1` must be valid for reads and writes of `[i32; 256]`.
+/// - `a0` must be valid for reads and writes of `[i32; 256]`.
+/// - `a0` and `a1` must not overlap.
+///
+/// The theorem `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_decompose_88(a1: *mut i32, a0: *mut i32) {
     core::arch::naked_asm!(

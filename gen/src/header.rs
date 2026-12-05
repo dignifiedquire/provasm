@@ -44,6 +44,34 @@ pub(crate) fn prototypes(lines: &[String]) -> HashMap<String, Prototype> {
     prototypes
 }
 
+/// Returns the comment above each declaration in the header `text`, by function name.
+///
+/// Declarations following one another without a blank line share a comment.
+pub(crate) fn summaries(text: &str) -> HashMap<String, Vec<String>> {
+    let mut summaries = HashMap::new();
+    let mut comment: Vec<String> = Vec::new();
+    let mut is_open = false;
+    for line in text.lines().map(str::trim) {
+        if let Some(words) = line.strip_prefix("//") {
+            if !is_open {
+                comment.clear();
+            }
+            is_open = true;
+            comment.push(words.trim().to_owned());
+        } else if let Some(declaration) = line.strip_prefix("extern ") {
+            is_open = false;
+            let head = declaration.split('(').next().unwrap_or_default();
+            if let Some(name) = head.split_whitespace().last() {
+                summaries.insert(name.to_owned(), comment.clone());
+            }
+        } else if line.is_empty() {
+            is_open = false;
+            comment.clear();
+        }
+    }
+    summaries
+}
+
 fn scalar(name: &str) -> Option<&'static str> {
     Some(match name {
         "uint8_t" => "u8",
@@ -118,6 +146,20 @@ fn argument(text: &str) -> Option<Argument> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn comment_belongs_to_each_declaration_directly_below_it() {
+        let text = "// Add, z := x + y\n// Inputs x, y; output z\nextern void f (int x);\nextern void f_alt (int x);\n\nextern void g (int x);\n// Other\nextern uint64_t h(int x);";
+        let summaries = summaries(text);
+        let add = vec![
+            "Add, z := x + y".to_owned(),
+            "Inputs x, y; output z".to_owned(),
+        ];
+        assert_eq!(summaries.get("f"), Some(&add));
+        assert_eq!(summaries.get("f_alt"), Some(&add));
+        assert_eq!(summaries.get("g"), Some(&Vec::new()));
+        assert_eq!(summaries.get("h"), Some(&vec!["Other".to_owned()]));
+    }
 
     fn parse(text: &str) -> HashMap<String, Prototype> {
         prototypes(&[text.to_owned()])

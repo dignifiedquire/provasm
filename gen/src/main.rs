@@ -68,8 +68,9 @@ fn run(command: &str, workspace: &Path, targets: &[String]) -> Result<bool> {
             for (target, arch) in selected {
                 let report = check::check(workspace, &routines, &tables, target, arch)?;
                 println!(
-                    "{target}: {} identical, {} different, {} without listed bytes",
+                    "{target}: {} identical ({} of them to an object assembled here), {} different, {} without listed bytes",
                     report.identical,
+                    report.assembled,
                     report.different.len(),
                     report.unlisted.len()
                 );

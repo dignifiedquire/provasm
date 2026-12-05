@@ -16,11 +16,21 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_muladd10`.
+/// Multiply bignum by 10 and add word: z := 10 \* z + d.
+///
+/// ```text
+/// Inputs z[k], d; outputs function return (carry) and z[k]
+///
+/// Although typically the input d < 10, this is not actually required.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MULADD10_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+///
+/// The theorem `BIGNUM_MULADD10_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_muladd10(k: u64, z: *mut u64, d: u64) -> u64 {

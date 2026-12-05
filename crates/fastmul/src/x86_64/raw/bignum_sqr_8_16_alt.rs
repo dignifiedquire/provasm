@@ -16,11 +16,21 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_sqr_8_16_alt`.
+/// Square, z := x^2.
+///
+/// ```text
+/// Input x[8]; output z[16]
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_SQR_8_16_ALT_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 16]`.
+/// - `x` must be valid for reads of `[u64; 8]`.
+/// - `x` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_SQR_8_16_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_sqr_8_16_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(

@@ -2,12 +2,10 @@
 
 //! Tables the routines read.
 
-use crate::Aligned;
-
 /// Holds `ntt_zetas_layer01234` of `arm/proofs/mlkem_ntt.ml`.
 ///
 /// `mlkem_ntt` takes it as `z_01234`.
-pub static NTT_ZETAS_LAYER01234: Aligned<[i16; 80]> = Aligned([
+pub static NTT_ZETAS_LAYER01234: [i16; 80] = [
     -1600, -15749, -749, -7373, -40, -394, -687, -6762,
     630, 6201, -1432, -14095, 848, 8347, 0, 0,
     1062, 10453, 296, 2914, -882, -8682, 0, 0,
@@ -18,12 +16,12 @@ pub static NTT_ZETAS_LAYER01234: Aligned<[i16; 80]> = Aligned([
     -69, -679, 535, 5266, -447, -4400, 0, 0,
     569, 5601, -936, -9213, -450, -4429, 0, 0,
     -1583, -15582, -1355, -13338, 821, 8081, 0, 0,
-]);
+];
 
 /// Holds `ntt_zetas_layer56` of `arm/proofs/mlkem_ntt.ml`.
 ///
 /// `mlkem_ntt` takes it as `z_56`.
-pub static NTT_ZETAS_LAYER56: Aligned<[i16; 384]> = Aligned([
+pub static NTT_ZETAS_LAYER56: [i16; 384] = [
     289, 289, 331, 331, -76, -76, -1573, -1573,
     2845, 2845, 3258, 3258, -748, -748, -15483, -15483,
     17, 17, 583, 583, 1637, 1637, -1041, -1041,
@@ -72,12 +70,12 @@ pub static NTT_ZETAS_LAYER56: Aligned<[i16; 384]> = Aligned([
     -15818, -15818, -14322, -14322, -11999, -11999, 8711, 8711,
     1212, 1212, 1029, 1029, -394, -394, -1175, -1175,
     11930, 11930, 10129, 10129, -3878, -3878, -11566, -11566,
-]);
+];
 
 /// Holds `intt_zetas_layer01234` of `arm/proofs/mlkem_intt.ml`.
 ///
 /// `mlkem_intt` takes it as `z_01234`.
-pub static INTT_ZETAS_LAYER01234: Aligned<[i16; 80]> = Aligned([
+pub static INTT_ZETAS_LAYER01234: [i16; 80] = [
     1583, 15582, -821, -8081, 1355, 13338, 0, 0,
     -569, -5601, 450, 4429, 936, 9213, 0, 0,
     69, 679, 447, 4400, -535, -5266, 0, 0,
@@ -88,12 +86,12 @@ pub static INTT_ZETAS_LAYER01234: Aligned<[i16; 80]> = Aligned([
     -1062, -10453, 882, 8682, -296, -2914, 0, 0,
     1600, 15749, 40, 394, 749, 7373, -848, -8347,
     1432, 14095, -630, -6201, 687, 6762, 0, 0,
-]);
+];
 
 /// Holds `intt_zetas_layer56` of `arm/proofs/mlkem_intt.ml`.
 ///
 /// `mlkem_intt` takes it as `z_56`.
-pub static INTT_ZETAS_LAYER56: Aligned<[i16; 384]> = Aligned([
+pub static INTT_ZETAS_LAYER56: [i16; 384] = [
     -910, -910, -1227, -1227, 219, 219, 855, 855,
     -8957, -8957, -12078, -12078, 2156, 2156, 8416, 8416,
     1175, 1175, 394, 394, -1029, -1029, -1212, -1212,
@@ -142,12 +140,12 @@ pub static INTT_ZETAS_LAYER56: Aligned<[i16; 384]> = Aligned([
     -10828, -10828, -7117, -7117, 6693, 6693, 5591, 5591,
     1041, 1041, -1637, -1637, -583, -583, -17, -17,
     10247, 10247, -16113, -16113, -5739, -5739, -167, -167,
-]);
+];
 
 /// Holds `mulcache_zetas` of `arm/proofs/mlkem_mulcache_compute.ml`.
 ///
 /// `mlkem_mulcache_compute` takes it as `z`.
-pub static MULCACHE_ZETAS: Aligned<[i16; 128]> = Aligned([
+pub static MULCACHE_ZETAS: [i16; 128] = [
     17, -17, -568, 568, 583, -583, -680, 680,
     1637, -1637, 723, -723, -1041, 1041, 1100, -1100,
     1409, -1409, -667, 667, -48, 48, 233, -233,
@@ -164,12 +162,12 @@ pub static MULCACHE_ZETAS: Aligned<[i16; 128]> = Aligned([
     1143, -1143, -1179, 1179, -554, 554, 886, -886,
     -1607, 1607, 1212, -1212, -1455, 1455, 1029, -1029,
     -1219, 1219, -394, 394, 885, -885, -1175, 1175,
-]);
+];
 
 /// Holds `mulcache_zetas_twisted` of `arm/proofs/mlkem_mulcache_compute.ml`.
 ///
 /// `mlkem_mulcache_compute` takes it as `t`.
-pub static MULCACHE_ZETAS_TWISTED: Aligned<[i16; 128]> = Aligned([
+pub static MULCACHE_ZETAS_TWISTED: [i16; 128] = [
     167, -167, -5591, 5591, 5739, -5739, -6693, 6693,
     16113, -16113, 7117, -7117, -10247, 10247, 10828, -10828,
     13869, -13869, -6565, 6565, -472, 472, 2293, -2293,
@@ -186,12 +184,12 @@ pub static MULCACHE_ZETAS_TWISTED: Aligned<[i16; 128]> = Aligned([
     11251, -11251, -11605, 11605, -5453, 5453, 8721, -8721,
     -15818, 15818, 11930, -11930, -14322, 14322, 10129, -10129,
     -11999, 11999, -3878, 3878, 8711, -8711, -11566, 11566,
-]);
+];
 
 /// Holds `mlkem_rej_uniform_table` of `arm/proofs/mlkem_rej_uniform_VARIABLE_TIME.ml`.
 ///
 /// `mlkem_rej_uniform_variable_time` takes it as `table`.
-pub static MLKEM_REJ_UNIFORM_TABLE: Aligned<[u8; 4096]> = Aligned([
+pub static MLKEM_REJ_UNIFORM_TABLE: [u8; 4096] = [
     255, 255, 255, 255, 255, 255, 255, 255,
     255, 255, 255, 255, 255, 255, 255, 255,
     0, 1, 255, 255, 255, 255, 255, 255,
@@ -704,4 +702,4 @@ pub static MLKEM_REJ_UNIFORM_TABLE: Aligned<[u8; 4096]> = Aligned([
     10, 11, 12, 13, 14, 15, 255, 255,
     0, 1, 2, 3, 4, 5, 6, 7,
     8, 9, 10, 11, 12, 13, 14, 15,
-]);
+];

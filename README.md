@@ -16,6 +16,9 @@ The status is experimental. Nothing is published, and the interface will change.
 | [`provasm-curve25519`](crates/curve25519) | Curve25519 field, scalar and point arithmetic | `curve25519` | 1.88 |
 | [`provasm-fastmul`](crates/fastmul) | Multiplication, squaring and Montgomery reduction of fixed sizes | `fastmul` | 1.88 |
 | [`provasm-keccak`](crates/keccak) | The 1600-bit Keccak permutation | `sha3` | 1.88 |
+| [`provasm-p256`](crates/p256) | NIST P-256 field, scalar and point arithmetic | `p256` | 1.88 |
+| [`provasm-p384`](crates/p384) | NIST P-384 field, scalar and point arithmetic | `p384` | 1.88 |
+| [`provasm-p521`](crates/p521) | NIST P-521 field, scalar and point arithmetic | `p521` | 1.88 |
 | [`provasm-ml-dsa`](crates/ml-dsa) | ML-DSA polynomial arithmetic | `mldsa` | 1.88 |
 | [`provasm-ml-kem`](crates/ml-kem) | ML-KEM polynomial arithmetic | `mlkem` | 1.88 |
 | [`provasm-core`](crates/core) | Types shared by the crates above | none | 1.88 |
@@ -40,18 +43,20 @@ The other families of s2n-bignum are not generated yet.
 |---|---|---|
 | `provasm-bigint` | 74 routines | 71 routines |
 | `provasm-curve25519` | 50 routines | 50 routines |
-| `provasm-fastmul` | 17 routines | 17 routines |
+| `provasm-fastmul` | 18 routines | 17 routines |
 | `provasm-keccak` | 8 routines | 2 routines |
 | `provasm-ml-dsa` | 17 routines | 19 routines |
 | `provasm-ml-kem` | 10 routines | 12 routines |
+| `provasm-p256` | 48 routines | 48 routines |
+| `provasm-p384` | 44 routines | 44 routines |
+| `provasm-p521` | 35 routines | 35 routines |
 
 The `MANIFEST.md` of each crate lists its routines with their proof status.
 
 A routine taking a length gets a safe function whose array lengths are const parameters.
 A length the theorem states as a multiple of another is an array of arrays, such as
 `&mut [[u64; K]; 3]`. Where the theorem states a size or a bound the generator
-does not infer, only the raw function exists: 1 routine of `provasm-fastmul` and 10 (aarch64) or
-7 (x86_64) of `provasm-bigint`.
+does not infer, only the raw function exists; the manifests show which routines these are.
 
 ## What the proofs cover
 
@@ -63,6 +68,10 @@ The upstream proofs are written in HOL Light and are about bytes of machine code
   memory safety. The manifest shows which do not.
 - **Table addresses.** Fourteen `provasm-curve25519` routines refer to a table by address. Their
   theorems hold for any address the instruction can reach, and the linker fails otherwise.
+- **Object files.** Thirteen aarch64 proofs load their bytes from the object file the
+  upstream build makes. The checker assembles the upstream source with clang and compares
+  the built code with the result. Both assemblers are LLVM's, so for these routines the
+  check covers the translation into Rust, not the assembler.
 - **Not covered.** The safe functions, the tables as Rust statics, and the CPU detection
   are ordinary Rust code. Tests cover them, proofs do not.
 
@@ -75,9 +84,9 @@ conditions the result is unspecified.
 ## Example
 
 ```rust
-use provasm_ml_dsa::Aligned;
+use provasm_ml_dsa::Aligned32;
 
-let mut polynomial = Aligned([0i32; 256]);
+let mut polynomial = Aligned32([0i32; 256]);
 
 #[cfg(target_arch = "aarch64")]
 provasm_ml_dsa::aarch64::mldsa_ntt_arm(&mut polynomial.0);

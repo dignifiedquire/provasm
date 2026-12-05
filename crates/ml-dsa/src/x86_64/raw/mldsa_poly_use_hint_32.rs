@@ -24,11 +24,25 @@
 // implementation (pq-crystals/dilithium) via the mldsa-native project.
 
 
-/// Runs the s2n-bignum routine `mldsa_poly_use_hint_32`.
+/// Inputs a\[256\], h\[256\] (signed 32-bit words); output b\[256\] (signed 32-bit words).
+///
+/// ```text
+/// For each coefficient a of the input polynomial (a standard canonical
+/// representative, 0 <= a < Q) and hint bit h in {0,1}, compute UseHint(h, a):
+/// the high part of the decomposition of a, adjusted up or down by one modulo
+/// 16 when h = 1. The corrected high part (in [0,16)) is written back in place.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[i32; 256]` and aligned to 32 bytes.
+/// - `h` must be valid for reads of `[i32; 256]` and aligned to 32 bytes.
+/// - `a` and `h` must not overlap.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_poly_use_hint_32(a: *mut i32, h: *const i32) {
     core::arch::naked_asm!(

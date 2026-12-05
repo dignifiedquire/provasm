@@ -7,6 +7,10 @@ mod bignum_emontredc_8n;
 pub use bignum_emontredc_8n::bignum_emontredc_8n;
 
 #[rustfmt::skip]
+mod bignum_emontredc_8n_cdiff;
+pub use bignum_emontredc_8n_cdiff::bignum_emontredc_8n_cdiff;
+
+#[rustfmt::skip]
 mod bignum_kmul_16_32;
 pub use bignum_kmul_16_32::bignum_kmul_16_32;
 

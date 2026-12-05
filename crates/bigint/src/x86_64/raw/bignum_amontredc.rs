@@ -20,11 +20,31 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_amontredc`.
+/// Almost-Montgomery reduce, z :== (x' / 2^{64p}) (congruent mod m).
+///
+/// ```text
+/// Inputs x[n], m[k], p; output z[k]
+///
+/// Does a :== (x' / 2^{64p}) mod m where x' = x if n <= p + k and in general
+/// is the lowest (p+k) digits of x. That is, p-fold almost-Montgomery reduction
+/// w.r.t. a k-digit modulus m giving a k-digit answer.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_AMONTREDC_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of `[u64; n]`.
+/// - `m` must be valid for reads of `[u64; k]`.
+/// - `m` and `z` must not overlap.
+/// - `x` and `z` must not overlap.
+/// - `p` must be less than 2305843009213693952.
+/// - `n` must be less than 2305843009213693952.
+/// - `p` must be less than 2305843009213693952.
+/// - `n` must be less than 2305843009213693952.
+///
+/// The theorem `BIGNUM_AMONTREDC_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_amontredc(k: u64, z: *mut u64, n: u64, x: *const u64, m: *const u64, p: u64) {
     core::arch::naked_asm!(

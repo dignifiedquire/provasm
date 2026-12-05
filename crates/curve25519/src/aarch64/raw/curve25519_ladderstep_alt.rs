@@ -22,11 +22,31 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `curve25519_ladderstep_alt`.
+/// Montgomery ladder step for curve25519.
+///
+/// ```text
+/// Inputs point[8], pp[16], b; output rr[16]
+///
+/// If point = (X,1) and pp = (n * (X,1),[n+1] * (X,1)) then the output
+/// rr = (n' * (X,1),[n'+1] * (X,1)) where n' = 2 * n + b, with input
+/// b assumed to be 0 or 1; in this setting, each pair (X,Z) is assumed to
+/// be a projective y-free representation of an affine curve25519 point
+/// (X/Z,y), with the initial "differential" point having Z = 1 and X its
+/// affine x coordinate. In other words, the ladderstep operation is a
+/// combination of doubling, differential addition and optional swapping.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `CURVE25519_LADDERSTEP_ALT_SUBROUTINE_CORRECT`.
+/// - `rr` must be valid for reads and writes of `[u64; 16]`.
+/// - `point` must be valid for reads of `[u64; 8]`.
+/// - `pp` must be valid for reads of `[u64; 16]`.
+/// - `point` and `rr` must not overlap.
+/// - `pp` and `rr` must not overlap.
+///
+/// The theorem `CURVE25519_LADDERSTEP_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_ladderstep_alt(rr: *mut u64, point: *const u64, pp: *const u64, b: u64) {
     core::arch::naked_asm!(

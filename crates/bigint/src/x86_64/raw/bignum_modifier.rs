@@ -22,11 +22,30 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_modifier`.
+/// Compute "modification" constant z := 2^{64k} mod m.
+///
+/// ```text
+/// Input m[k]; output z[k]; temporary buffer t[>=k]
+///
+/// The last argument points to a temporary buffer t that should have size >= k.
+/// This is called "mod-ifier" because given any other k-digit number x we can
+/// get x MOD m simply and reasonably efficiently just by Montgomery
+/// multiplication of x and z. But one can also consider it the identity for
+/// Montgomery multiplication, assuming you have a reduced multiplier already.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MODIFIER_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `m` must be valid for reads of `[u64; k]`.
+/// - `t` must be valid for reads and writes of `[u64; k]`.
+/// - `m` and `t` must not overlap.
+/// - `m` and `z` must not overlap.
+/// - `t` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_MODIFIER_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64, t: *mut u64) {
     core::arch::naked_asm!(

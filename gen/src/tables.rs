@@ -91,6 +91,8 @@ pub(crate) struct Table {
     pub(crate) name: String,
     pub(crate) element: &'static str,
     pub(crate) values: Vec<i128>,
+    /// The boundary in bytes a routine taking the table asks for.
+    pub(crate) alignment: Option<u32>,
     pub(crate) source: String,
     /// The routines that take the table, each with the argument it is passed as.
     pub users: Vec<(String, &'static str)>,
@@ -217,6 +219,15 @@ pub(crate) fn load(root: &Path, routines: &[Routine]) -> Result<Vec<Table>> {
             return Err(error(format!("{} does not fit {element}", binding.table)));
         }
         let user = (routine.name(), binding.argument);
+        let arguments = routine.prototype.arguments.iter();
+        let alignment = arguments
+            .zip(&routine.alignments)
+            .find_map(|(argument, alignment)| {
+                (argument.name == binding.argument).then_some(*alignment)?
+            });
+        if alignment.is_some_and(|bytes| bytes != 32) {
+            return Err(error(format!("no type aligns {}", binding.table)));
+        }
         let base = binding.table.to_uppercase();
         let is_same = |table: &Table| table.arch == binding.arch && table.family == routine.family;
         let has_other_element = tables
@@ -233,6 +244,7 @@ pub(crate) fn load(root: &Path, routines: &[Routine]) -> Result<Vec<Table>> {
         {
             Some(table) if table.values == values && table.element == *element => {
                 table.users.push(user);
+                table.alignment = table.alignment.max(alignment);
             }
             Some(_) => {
                 let message = format!("{} differs from the table of the same name", binding.table);
@@ -244,6 +256,7 @@ pub(crate) fn load(root: &Path, routines: &[Routine]) -> Result<Vec<Table>> {
                 name,
                 element,
                 values,
+                alignment,
                 source: binding.file.to_owned(),
                 users: vec![user],
                 readers: Vec::new(),
@@ -265,6 +278,7 @@ pub(crate) fn load(root: &Path, routines: &[Routine]) -> Result<Vec<Table>> {
                 name: data.symbol.to_uppercase(),
                 element: "u64",
                 values,
+                alignment: None,
                 source: routine.source(),
                 users: Vec::new(),
                 readers: vec![routine.name()],

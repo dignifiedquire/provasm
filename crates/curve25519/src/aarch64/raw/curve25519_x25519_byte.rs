@@ -37,11 +37,29 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `curve25519_x25519_byte`.
+/// x25519 function for curve25519 (byte array arguments).
+///
+/// ```text
+/// Inputs scalar[32] (bytes), point[32] (bytes); output res[32] (bytes)
+///
+/// Given a scalar n and the X coordinate of an input point P = (X,Y) on
+/// curve25519 (Y can live in any extension field of characteristic 2^255-19),
+/// this returns the X coordinate of n * P = (X, Y), or 0 when n * P is the
+/// point at infinity. Both n and X inputs are first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748);
+/// in particular the lower three bits of n are set to zero. Does not implement
+/// the zero-check specified in Section 6.1.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `CURVE25519_X25519_BYTE_SUBROUTINE_CORRECT`.
+/// - `res` must be valid for reads and writes of `[u8; 32]`.
+/// - `scalar` must be valid for reads of `[u8; 32]`.
+/// - `point` must be valid for reads of `[u8; 32]`.
+///
+/// The theorem `CURVE25519_X25519_BYTE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8, point: *const u8) {
     core::arch::naked_asm!(

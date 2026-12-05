@@ -14,11 +14,18 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `word_popcount`.
+/// Count number of set bits in a single 64-bit word (population count).
+///
+/// ```text
+/// Input a; output function return
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `WORD_POPCOUNT_SUBROUTINE_CORRECT`.
+///
+/// The theorem `WORD_POPCOUNT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn word_popcount(a: u64) -> u64 {

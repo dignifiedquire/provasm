@@ -15,11 +15,19 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_odd`.
+/// Test bignum for odd-ness.
+///
+/// ```text
+/// Input x[k]; output function return
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_ODD_SUBROUTINE_CORRECT`.
+/// - `x` must be valid for reads of `[u64; k]`.
+///
+/// The theorem `BIGNUM_ODD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_odd(k: u64, x: *const u64) -> u64 {

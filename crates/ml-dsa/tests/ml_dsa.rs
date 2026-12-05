@@ -5,17 +5,17 @@
     reason = "reference arithmetic on public test values"
 )]
 
-use provasm_ml_dsa::Aligned;
+use provasm_ml_dsa::Aligned32;
 
 const Q: i64 = 8_380_417;
 const NTT_BOUND: i64 = 75_423_752;
 
-type Polynomial = Aligned<[i32; 256]>;
-type Vector<const N: usize> = Aligned<[i32; N]>;
+type Polynomial = Aligned32<[i32; 256]>;
+type Vector<const N: usize> = Aligned32<[i32; N]>;
 
 #[cfg(target_arch = "aarch64")]
 mod routines {
-    use provasm_ml_dsa::{Aligned, aarch64 as mldsa};
+    use provasm_ml_dsa::{Aligned32, aarch64 as mldsa};
 
     use super::Polynomial;
 
@@ -47,13 +47,13 @@ mod routines {
     }
 
     pub(crate) fn use_hint_32(a: &Polynomial, h: &Polynomial) -> Polynomial {
-        let mut b = Aligned([0; 256]);
+        let mut b = Aligned32([0; 256]);
         mldsa::mldsa_poly_use_hint_32(&mut b.0, &a.0, &h.0);
         b
     }
 
     pub(crate) fn use_hint_88(a: &Polynomial, h: &Polynomial) -> Polynomial {
-        let mut b = Aligned([0; 256]);
+        let mut b = Aligned32([0; 256]);
         mldsa::mldsa_poly_use_hint_88(&mut b.0, &a.0, &h.0);
         b
     }
@@ -64,24 +64,24 @@ mod routines {
 
     pub(crate) fn pointwise_acc_l4(
         r: &mut Polynomial,
-        a: &Aligned<[i32; 1024]>,
-        b: &Aligned<[i32; 1024]>,
+        a: &Aligned32<[i32; 1024]>,
+        b: &Aligned32<[i32; 1024]>,
     ) {
         mldsa::mldsa_pointwise_acc_l4(&mut r.0, &a.0, &b.0);
     }
 
     pub(crate) fn pointwise_acc_l5(
         r: &mut Polynomial,
-        a: &Aligned<[i32; 1280]>,
-        b: &Aligned<[i32; 1280]>,
+        a: &Aligned32<[i32; 1280]>,
+        b: &Aligned32<[i32; 1280]>,
     ) {
         mldsa::mldsa_pointwise_acc_l5(&mut r.0, &a.0, &b.0);
     }
 
     pub(crate) fn pointwise_acc_l7(
         r: &mut Polynomial,
-        a: &Aligned<[i32; 1792]>,
-        b: &Aligned<[i32; 1792]>,
+        a: &Aligned32<[i32; 1792]>,
+        b: &Aligned32<[i32; 1792]>,
     ) {
         mldsa::mldsa_pointwise_acc_l7(&mut r.0, &a.0, &b.0);
     }
@@ -109,7 +109,7 @@ mod routines {
 
 #[cfg(target_arch = "x86_64")]
 mod routines {
-    use provasm_ml_dsa::{Aligned, Avx2, x86_64 as mldsa};
+    use provasm_ml_dsa::{Aligned32, Avx2, x86_64 as mldsa};
 
     use super::Polynomial;
 
@@ -162,24 +162,24 @@ mod routines {
 
     pub(crate) fn pointwise_acc_l4(
         r: &mut Polynomial,
-        a: &Aligned<[i32; 1024]>,
-        b: &Aligned<[i32; 1024]>,
+        a: &Aligned32<[i32; 1024]>,
+        b: &Aligned32<[i32; 1024]>,
     ) {
         mldsa::mldsa_pointwise_acc_l4_x86(r, a, b, cpu());
     }
 
     pub(crate) fn pointwise_acc_l5(
         r: &mut Polynomial,
-        a: &Aligned<[i32; 1280]>,
-        b: &Aligned<[i32; 1280]>,
+        a: &Aligned32<[i32; 1280]>,
+        b: &Aligned32<[i32; 1280]>,
     ) {
         mldsa::mldsa_pointwise_acc_l5_x86(r, a, b, cpu());
     }
 
     pub(crate) fn pointwise_acc_l7(
         r: &mut Polynomial,
-        a: &Aligned<[i32; 1792]>,
-        b: &Aligned<[i32; 1792]>,
+        a: &Aligned32<[i32; 1792]>,
+        b: &Aligned32<[i32; 1792]>,
     ) {
         mldsa::mldsa_pointwise_acc_l7_x86(r, a, b, cpu());
     }
@@ -224,10 +224,10 @@ impl Random {
     }
 }
 
-fn samples<const N: usize>(bound: i64, seed: u64) -> impl Iterator<Item = Aligned<[i32; N]>> {
+fn samples<const N: usize>(bound: i64, seed: u64) -> impl Iterator<Item = Aligned32<[i32; N]>> {
     let mut random = Random(seed);
     (0..64).map(move |case| {
-        Aligned(core::array::from_fn(|_| {
+        Aligned32(core::array::from_fn(|_| {
             let span = 2 * bound.unsigned_abs() + 1;
             let value = match case {
                 0 => -bound,
@@ -257,7 +257,7 @@ fn buffers<const N: usize>(seed: u64) -> impl Iterator<Item = [u8; N]> {
 
 fn field_elements() -> impl Iterator<Item = Polynomial> {
     (0..Q).step_by(256).map(|start| {
-        Aligned(core::array::from_fn(|i| {
+        Aligned32(core::array::from_fn(|i| {
             let value = start + i64::try_from(i).unwrap();
             i32::try_from(if value < Q { value } else { 0 }).unwrap()
         }))
@@ -315,7 +315,7 @@ fn fields(bytes: &[u8], width: usize) -> Vec<u32> {
 
 fn check_decompose(alpha: i64, routine: fn(&mut Polynomial, &mut Polynomial)) {
     for input in field_elements() {
-        let (mut a1, mut a0) = (Aligned([0; 256]), input);
+        let (mut a1, mut a0) = (Aligned32([0; 256]), input);
         routine(&mut a1, &mut a0);
         for ((high, low), r) in a1.0.iter().zip(a0.0).zip(input.0) {
             let expected = decompose(i64::from(r), alpha);
@@ -327,7 +327,7 @@ fn check_decompose(alpha: i64, routine: fn(&mut Polynomial, &mut Polynomial)) {
 fn check_use_hint(alpha: i64, routine: fn(&Polynomial, &Polynomial) -> Polynomial) {
     for input in field_elements() {
         for hint in [0, 1] {
-            let output = routine(&input, &Aligned([hint; 256]));
+            let output = routine(&input, &Aligned32([hint; 256]));
             for (high, r) in output.0.iter().zip(input.0) {
                 let expected = use_hint(i64::from(hint), i64::from(r), alpha);
                 assert_eq!(i64::from(*high), expected);
@@ -339,7 +339,7 @@ fn check_use_hint(alpha: i64, routine: fn(&Polynomial, &Polynomial) -> Polynomia
 fn check_pointwise_acc<const N: usize>(routine: fn(&mut Polynomial, &Vector<N>, &Vector<N>)) {
     let radix = (1i64 << 32) % Q;
     for (a, b) in samples::<N>(Q - 1, 1).zip(samples::<N>(NTT_BOUND, 2)) {
-        let mut r = Aligned([0; 256]);
+        let mut r = Aligned32([0; 256]);
         routine(&mut r, &a, &b);
         for (i, output) in r.0.iter().enumerate() {
             let products = a.0.iter().zip(b.0).skip(i).step_by(256);
@@ -355,7 +355,7 @@ fn check_pointwise_acc<const N: usize>(routine: fn(&mut Polynomial, &Vector<N>, 
 
 fn check_polyz_unpack<const N: usize>(width: usize, routine: fn(&mut Polynomial, &[u8; N])) {
     for bytes in buffers::<N>(3) {
-        let mut r = Aligned([0; 256]);
+        let mut r = Aligned32([0; 256]);
         routine(&mut r, &bytes);
         let expected = fields(&bytes, width)
             .into_iter()
@@ -442,7 +442,7 @@ fn chknorm_reports_a_coefficient_at_the_bound_and_none_below_it() {
 fn chknorm_sees_a_single_large_coefficient_at_every_position() {
     for position in 0..256 {
         for peak in [-(i32::MAX - 1), -1, 1, i32::MAX - 1] {
-            let a = Aligned(core::array::from_fn(
+            let a = Aligned32(core::array::from_fn(
                 |i| {
                     if i == position { peak } else { 0 }
                 },
@@ -478,7 +478,7 @@ fn use_hint_88_matches_fips204_for_every_field_element_and_hint() {
 fn pointwise_returns_the_montgomery_product_of_each_coefficient_pair() {
     let radix = (1i64 << 32) % Q;
     for (a, b) in samples::<256>(NTT_BOUND, 1).zip(samples::<256>(NTT_BOUND, 2)) {
-        let mut r = Aligned([0; 256]);
+        let mut r = Aligned32([0; 256]);
         routines::pointwise(&mut r, &a, &b);
         for ((output, x), y) in r.0.iter().zip(a.0).zip(b.0) {
             assert!(i64::from(output.unsigned_abs()) < Q);
@@ -519,7 +519,7 @@ fn polyz_unpack_19_subtracts_each_20_bit_field_from_gamma1() {
 #[test]
 fn reduce_keeps_the_residue_and_lands_in_the_proved_range() {
     for input in samples::<256>(i64::from(i32::MAX), 1) {
-        let input = Aligned(input.0.map(|value| value.min(0x7fbf_ffff)));
+        let input = Aligned32(input.0.map(|value| value.min(0x7fbf_ffff)));
         let mut output = input;
         routines::reduce(&mut output);
         for (reduced, value) in output.0.iter().zip(input.0) {
@@ -535,7 +535,7 @@ fn reduce_keeps_the_residue_and_lands_in_the_proved_range() {
 #[cfg(target_arch = "x86_64")]
 #[test]
 fn nttunpack_moves_each_coefficient_to_the_position_in_the_proof() {
-    let input: Polynomial = Aligned(core::array::from_fn(|i| {
+    let input: Polynomial = Aligned32(core::array::from_fn(|i| {
         i32::try_from(i).unwrap() * 8_000_003 + 1
     }));
     let mut output = input;

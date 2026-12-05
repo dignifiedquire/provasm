@@ -44,11 +44,24 @@ macro_rules! table_offset {
     };
 }
 
-/// Runs the s2n-bignum routine `curve25519_x25519base_byte_alt`.
+/// x25519 function for curve25519 on base element 9 (byte array arguments).
+///
+/// ```text
+/// Input scalar[32] (bytes); output res[32] (bytes)
+///
+/// Given a scalar n, returns the X coordinate of n * G where G = (9,...) is
+/// the standard generator. The scalar is first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `CURVE25519_X25519BASE_BYTE_ALT_SUBROUTINE_CORRECT`.
+/// - `res` must be valid for reads and writes of `[u8; 32]`.
+/// - `scalar` must be valid for reads of `[u8; 32]`.
+///
+/// The theorem `CURVE25519_X25519BASE_BYTE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_x25519base_byte_alt(res: *mut u8, scalar: *const u8) {
     core::arch::naked_asm!(

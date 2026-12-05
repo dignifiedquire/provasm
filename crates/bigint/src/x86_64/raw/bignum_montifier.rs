@@ -21,11 +21,29 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_montifier`.
+/// Compute "montification" constant z := 2^{128k} mod m.
+///
+/// ```text
+/// Input m[k]; output z[k]; temporary buffer t[>=k]
+///
+/// The last argument points to a temporary buffer t that should have size >= k.
+/// This is called "montifier" because given any other k-digit number x,
+/// whether or not it's reduced modulo m, it can be mapped to its Montgomery
+/// representation (2^{64k} * x) mod m just by Montgomery multiplication by z.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MONTIFIER_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `m` must be valid for reads of `[u64; k]`.
+/// - `t` must be valid for reads and writes of `[u64; k]`.
+/// - `m` and `t` must not overlap.
+/// - `m` and `z` must not overlap.
+/// - `t` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_MONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_montifier(k: u64, z: *mut u64, m: *const u64, t: *mut u64) {
     core::arch::naked_asm!(

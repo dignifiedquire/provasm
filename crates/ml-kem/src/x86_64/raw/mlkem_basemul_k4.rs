@@ -33,11 +33,42 @@
 // Microsoft x64 ABI:   RCX = r, RDX = a, R8 = b, R9 = bt
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mlkem_basemul_k4`.
+/// Scalar product of 4-element polynomial vectors in NTT domain, with mulcache.
+///
+/// ```text
+/// Inputs a[1024], b[1024], bt[512] (signed 16-bit words); output r[256] (signed 16-bit words)
+///
+/// The inputs a and b are considered as 4-element vectors of linear
+/// polynomials in the NTT domain (in Montgomery form), and the bt
+/// argument an analogous 4-element vector of mulcaches for the bi:
+///
+///   a0 = a[0..255], a1 = a[256..511], a2 = a[512..767], a3 = a[768..1023]
+///   b0 = b[0..255], b1 = b[256..511], b2 = b[512..767], b3 = b[768..1023]
+///   bt0 = bt[0..127], bt1 = bt[128..255], bt2 = bt[256..383], bt3 = bt[384..511]
+///
+/// Scalar multiplication of those 4-element vectors is performed,
+/// with base multiplication in Fq[X]/(X^2-zeta^i'), with zeta^i'
+/// being a power of zeta = 17, with i bit-reversed as used for NTTs,
+/// making use of the mulcache for optimization.
+///
+/// All input elements are assumed <= 2^12 and the bts are
+/// assumed to be as computed by mlkem_mulcache_compute.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i16; 256]` and aligned to 32 bytes.
+/// - `a` must be valid for reads of `[i16; 1024]` and aligned to 32 bytes.
+/// - `b` must be valid for reads of `[i16; 1024]` and aligned to 32 bytes.
+/// - `bt` must be valid for reads of `[i16; 512]` and aligned to 32 bytes.
+/// - `r` and `a` must not overlap.
+/// - `r` and `b` must not overlap.
+/// - `r` and `bt` must not overlap.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mlkem_basemul_k4(r: *mut i16, a: *const i16, b: *const i16, bt: *const i16) {
     core::arch::naked_asm!(

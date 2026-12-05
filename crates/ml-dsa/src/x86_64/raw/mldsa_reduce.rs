@@ -25,11 +25,32 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `mldsa_reduce`.
+/// Canonical reduction of polynomial coefficients for ML-DSA.
+///
+/// ```text
+/// Result is centered, -6283009 <= r <= 6283008, and congruent mod 8380417
+/// Assumes each coefficient is <= 0x7fbfffff (else the reduction overflows)
+/// Input a[256] (signed 32-bit words); output a[256] (signed 32-bit words)
+///
+/// This reduces each element of the 256-element array of 32-bit signed
+/// integers modulo 8380417 with the result being centered around zero,
+/// specifically -6283009 <= r <= 6283008, in-place.
+///
+/// Each input coefficient must satisfy a <= 0x7fbfffff (2143289343); this
+/// rules out the top 0x400000 positive values, for which the internal
+/// "+ 4194304" rounding step would overflow a signed 32-bit word and give
+/// an incorrect (non-congruent) result. Every input in the standard ML-DSA
+/// coefficient range comfortably satisfies this.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_REDUCE_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[i32; 256]` and aligned to 32 bytes.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLDSA_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
     core::arch::naked_asm!(

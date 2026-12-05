@@ -8,7 +8,6 @@ pub mod aarch64;
 #[cfg(target_arch = "x86_64")]
 pub mod x86_64;
 
-pub use provasm_core::Aligned;
 #[cfg(target_arch = "x86_64")]
 pub use provasm_core::Avx2;
 #[cfg(target_arch = "aarch64")]

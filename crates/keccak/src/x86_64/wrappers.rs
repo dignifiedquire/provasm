@@ -3,20 +3,54 @@
 use super::{raw, tables};
 use crate::Avx2;
 
-/// Runs [`raw::sha3_keccak4_f1600`] on arguments of the lengths and alignments it needs.
+/// Batched 4-way Keccak-f1600 permutation for SHA3.
 ///
-/// The result is the one `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// On AArch64, sha3_keccak4_f1600 and sha3_keccak4_f1600_alt2 need FEAT_SHA3
+/// Inputs a[100], rc[24]; output a[100]
+///
+/// The input/output argument is in effect four 25-element Keccak arrays
+/// a[0...24], a[25..49], a[50..74] and a[75..99], which could be considered
+/// as type a[25][4].
+///
+/// Keccak-f1600 permutation operation is at the core of SHA3 and SHAKE
+/// and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// The argument types carry what [`raw::sha3_keccak4_f1600`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn sha3_keccak4_f1600(a: &mut [u64; 100], _cpu: Avx2) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::sha3_keccak4_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr()) }
+    unsafe { raw::sha3_keccak4_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
-/// Runs [`raw::sha3_keccak4_f1600_alt`] on arguments of the lengths and alignments it needs.
+/// Batched 4-way Keccak-f1600 permutation for SHA3.
 ///
-/// The result is the one `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// On AArch64, sha3_keccak4_f1600 and sha3_keccak4_f1600_alt2 need FEAT_SHA3
+/// Inputs a[100], rc[24]; output a[100]
+///
+/// The input/output argument is in effect four 25-element Keccak arrays
+/// a[0...24], a[25..49], a[50..74] and a[75..99], which could be considered
+/// as type a[25][4].
+///
+/// Keccak-f1600 permutation operation is at the core of SHA3 and SHAKE
+/// and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// The argument types carry what [`raw::sha3_keccak4_f1600_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn sha3_keccak4_f1600_alt(a: &mut [u64; 100], _cpu: Avx2) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::sha3_keccak4_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr(), tables::RHO8_CONSTANT.0.as_ptr(), tables::RHO56_CONSTANT.0.as_ptr()) }
+    unsafe { raw::sha3_keccak4_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr(), tables::RHO8_CONSTANT.as_ptr(), tables::RHO56_CONSTANT.as_ptr()) }
 }

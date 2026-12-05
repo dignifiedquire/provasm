@@ -16,11 +16,20 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_optneg_p25519`.
+/// Optionally negate modulo p\_25519, z := (-x) mod p\_25519 (if p nonzero) or z := x (if p zero), assuming x reduced.
+///
+/// ```text
+/// Inputs p, x[4]; output z[4]
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_OPTNEG_P25519_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 4]`.
+/// - `x` must be valid for reads of `[u64; 4]`.
+///
+/// The theorem `BIGNUM_OPTNEG_P25519_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_optneg_p25519(z: *mut u64, p: u64, x: *const u64) {
     core::arch::naked_asm!(

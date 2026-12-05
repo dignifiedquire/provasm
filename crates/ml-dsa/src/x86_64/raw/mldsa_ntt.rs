@@ -30,11 +30,37 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `mldsa_ntt`.
+/// Forward number-theoretic transform for ML-DSA.
+///
+/// ```text
+/// Input a[256], zetas[624] (signed 32-bit words); output a[256] (signed 32-bit words)
+///
+/// The transform is in-place with input and output a[256], with the output
+/// in bitreversed order. Computes the forward NTT of a polynomial in place,
+/// transforming from coefficient representation to NTT representation. The input
+/// polynomial a is a 256-element array of signed 32-bit integers representing
+/// coefficients in normal order, assumed to be coefficient-wise bound by MLDSA_Q
+/// (8380417) in absolute value. The zetas parameter points to precomputed twiddle
+/// factors (roots of unity and their Montgomery inverses) required for the NTT
+/// computation. The output polynomial is in bitreversed order and coefficient-wise
+/// bound by 42035261 (just over 5*Q) in absolute value. Output coefficients are
+/// congruent to the mathematical NTT result modulo Q but are not fully reduced.
+///
+/// The implementation uses Montgomery arithmetic for efficient modular reduction
+/// modulo Q = 8380417, maintaining constant-time execution for side-channel
+/// resistance. The transform operates in the ring R_Q = Z_Q[x]/(x^256 + 1).
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_NTT_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[i32; 256]` and aligned to 32 bytes.
+/// - `zetas` must be valid for reads of `[i32; 624]` and aligned to 32 bytes, and hold the values of [`MLDSA_COMPLETE_QDATA`](super::super::tables::MLDSA_COMPLETE_QDATA).
+/// - `a` and `zetas` must not overlap.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLDSA_NTT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_ntt(a: *mut i32, zetas: *const i32) {
     core::arch::naked_asm!(

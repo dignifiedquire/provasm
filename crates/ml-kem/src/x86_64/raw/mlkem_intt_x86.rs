@@ -21,11 +21,28 @@
 // Microsoft x64 ABI:   RCX = a, RDX = qdata
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mlkem_intt_x86`.
+/// Inverse number-theoretic transform from ML-KEM.
+///
+/// ```text
+/// Input a[256] (signed 16-bit words), qdata[624]; output a[256] (signed 16-bit words)
+///
+/// The transform is in-place with input and output a[256], with the input in
+/// bitreversed order and the output mapped into the Montgomery domain via
+/// x |-> (2^16 * x) mod 3329. The second parameter is expected to point to
+/// a table of constants whose definitions can be found in the mlkem-native
+/// repo or our "tests/test.c".
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLKEM_INTT_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[i16; 256]` and aligned to 32 bytes.
+/// - `qdata` must be valid for reads of `[i16; 624]` and aligned to 32 bytes, and hold the values of [`QDATA_FULL`](super::super::tables::QDATA_FULL).
+/// - `a` and `qdata` must not overlap.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mlkem_intt_x86(a: *mut i16, qdata: *const i16) {
     core::arch::naked_asm!(

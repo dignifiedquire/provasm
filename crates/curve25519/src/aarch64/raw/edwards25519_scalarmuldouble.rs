@@ -51,11 +51,32 @@ macro_rules! table_offset {
     };
 }
 
-/// Runs the s2n-bignum routine `edwards25519_scalarmuldouble`.
+/// Double scalar multiplication for edwards25519, fresh and base point.
+///
+/// ```text
+/// Input scalar[4], point[8], bscalar[4]; output res[8]
+///
+/// Given scalar = n, point = P and bscalar = m, returns in res
+/// the point (X,Y) = n * P + m * B where B = (...,4/5) is
+/// the standard basepoint for the edwards25519 (Ed25519) curve.
+///
+/// Both 256-bit coordinates of the input point P are implicitly
+/// reduced modulo 2^255-19 if they are not already in reduced form,
+/// but the conventional usage is that they *are* already reduced.
+/// The scalars can be arbitrary 256-bit numbers but may also be
+/// considered as implicitly reduced modulo the group order.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `EDWARDS25519_SCALARMULDOUBLE_SUBROUTINE_CORRECT`.
+/// - `res` must be valid for reads and writes of `[u64; 8]`.
+/// - `scalar` must be valid for reads of `[u64; 4]`.
+/// - `point` must be valid for reads of `[u64; 8]`.
+/// - `bscalar` must be valid for reads of `[u64; 4]`.
+///
+/// The theorem `EDWARDS25519_SCALARMULDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *const u64, point: *const u64, bscalar: *const u64) {
     core::arch::naked_asm!(

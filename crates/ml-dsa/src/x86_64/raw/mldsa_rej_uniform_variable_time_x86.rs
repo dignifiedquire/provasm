@@ -31,11 +31,39 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `mldsa_rej_uniform_VARIABLE_TIME_x86`.
+/// Uniform rejection sampling for ML-DSA: extract 23-bit coefficients from.
+///
+/// ```text
+/// 3-byte-packed input, keeping only those strictly less than q = 8380417.
+/// Returns the number of accepted coefficients (at most 256).
+/// Inputs buf[840] (uint8_t), table[256] (uint64_t lookup table);
+/// output r[256] (int32_t).
+///
+/// This function implements the rejection-sampling loop for ML-DSA, extracting
+/// 23-bit coefficients from packed 24-bit input bytes and keeping only those
+/// strictly less than q = 8380417. A main AVX2 loop processes 24 bytes (8
+/// coefficients) per iteration using VPERMQ+VPSHUFB extraction, VPAND masking,
+/// VPSUBD+VMOVMSKPS rejection, and VPERMD+table compaction. A scalar tail
+/// handles any remaining bytes after the main loop exits.
+///
+/// This implementation is derived from the public domain AVX2 Dilithium
+/// implementation from CRYSTALS-Dilithium optimized AVX2 implementation by
+/// Bai, Ducas, Kiltz, Lepoint, Lyubashevsky, Schwabe, Seiler, Stehlé
+/// (https://github.com/pq-crystals/dilithium/tree/master/avx2)
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i32; 256]`.
+/// - `buf` must be valid for reads of `[u8; 840]`.
+/// - `table` must be valid for reads of `[u64; 256]`, and hold the values of [`MLDSA_REJ_UNIFORM_TABLE`](super::super::tables::MLDSA_REJ_UNIFORM_TABLE).
+/// - `buf` and `r` must not overlap.
+/// - `r` and `table` must not overlap.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_rej_uniform_variable_time_x86(r: *mut i32, buf: *const u8, table: *const u64) -> u32 {

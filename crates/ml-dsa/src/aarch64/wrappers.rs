@@ -2,18 +2,33 @@
 
 use super::{raw, tables};
 
-/// Runs [`raw::mldsa_caddq`] on arguments of the lengths and alignments it needs.
+/// Conditional addition of Q to polynomial coefficients for ML-DSA.
 ///
-/// The result is the one `MLDSA_CADDQ_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a[256] (signed 32-bit words); output a[256] (signed 32-bit words)
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_caddq`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mldsa_caddq(a: &mut [i32; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_caddq(a.as_mut_ptr()) }
 }
 
-/// Runs [`raw::mldsa_chknorm`] on arguments of the lengths and alignments it needs.
+/// Infinity-norm check of polynomial coefficients for ML-DSA.
 ///
-/// The result is the one `MLDSA_CHKNORM_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Returns 1 if any coefficient has absolute value >= bound, 0 otherwise
+/// Input a[256] (signed 32-bit words), bound (unsigned 32-bit); output function return
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_chknorm`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn mldsa_chknorm(a: &[i32; 256], bound: u64) -> u64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -21,54 +36,122 @@ pub fn mldsa_chknorm(a: &[i32; 256], bound: u64) -> u64 {
     unsafe { raw::mldsa_chknorm(a.as_ptr(), bound) }
 }
 
-/// Runs [`raw::mldsa_decompose_32`] on arguments of the lengths and alignments it needs.
+/// Coefficient decomposition for ML-DSA (GAMMA2 = (Q-1)/32, parameter sets 65/87).
 ///
-/// The result is the one `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a0[256] (signed 32-bit words); outputs a1[256] (high parts) and a0[256] (low parts)
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_decompose_32`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mldsa_decompose_32(a1: &mut [i32; 256], a0: &mut [i32; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_decompose_32(a1.as_mut_ptr(), a0.as_mut_ptr()) }
 }
 
-/// Runs [`raw::mldsa_decompose_88`] on arguments of the lengths and alignments it needs.
+/// Coefficient decomposition for ML-DSA (GAMMA2 = (Q-1)/88, parameter set 44).
 ///
-/// The result is the one `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a0[256] (signed 32-bit words); outputs a1[256] (high parts) and a0[256] (low parts)
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_decompose_88`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mldsa_decompose_88(a1: &mut [i32; 256], a0: &mut [i32; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_decompose_88(a1.as_mut_ptr(), a0.as_mut_ptr()) }
 }
 
-/// Runs [`raw::mldsa_intt_arm`] on arguments of the lengths and alignments it needs.
+/// Inverse number-theoretic transform for ML-DSA.
 ///
-/// The result is the one `MLDSA_INTT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a[256], z_78[384], z_123456[160] (signed 32-bit words); output a[256] (signed 32-bit words)
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_intt_arm`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_INTT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mldsa_intt_arm(a: &mut [i32; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::mldsa_intt_arm(a.as_mut_ptr(), tables::ZETAS_LAYER78.0.as_ptr(), tables::ZETAS_LAYER123456.0.as_ptr()) }
+    unsafe { raw::mldsa_intt_arm(a.as_mut_ptr(), tables::ZETAS_LAYER78.as_ptr(), tables::ZETAS_LAYER123456.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_ntt_arm`] on arguments of the lengths and alignments it needs.
+/// Forward number-theoretic transform for ML-DSA.
 ///
-/// The result is the one `MLDSA_NTT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a[256], z_012345[144], z_67[384] (signed 32-bit words); output a[256] (signed 32-bit words)
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_ntt_arm`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_NTT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mldsa_ntt_arm(a: &mut [i32; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::mldsa_ntt_arm(a.as_mut_ptr(), tables::NTT_ZETAS_LAYER012345.0.as_ptr(), tables::NTT_ZETAS_LAYER67.0.as_ptr()) }
+    unsafe { raw::mldsa_ntt_arm(a.as_mut_ptr(), tables::NTT_ZETAS_LAYER012345.as_ptr(), tables::NTT_ZETAS_LAYER67.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_pointwise`] on arguments of the lengths and alignments it needs.
+/// Pointwise multiplication of polynomials in NTT domain (Montgomery form) for ML-DSA.
 ///
-/// The result is the one `MLDSA_POINTWISE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a[256], b[256] (signed 32-bit words); output r[256] (signed 32-bit words)
+///
+/// Performs pointwise multiplication of two polynomials in NTT domain using
+/// Montgomery arithmetic. The polynomials are represented as arrays of 256
+/// signed 32-bit coefficients.
+///
+/// This computes r[i] = montgomery_reduce(a[i] * b[i]) for i = 0..255
+///
+/// The Montgomery reduction is performed with:
+///   Q = 8380417 (MLDSA prime modulus)
+///   QINV = 58728449 (negative inverse of Q mod 2^32)
+///   R = 2^32 (Montgomery parameter)
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_pointwise`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mldsa_pointwise(r: &mut [i32; 256], a: &[i32; 256], b: &[i32; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_pointwise(r.as_mut_ptr(), a.as_ptr(), b.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_pointwise_acc_l4`] on arguments of the lengths and alignments it needs.
+/// Pointwise multiplication with accumulation for ML-DSA L4.
 ///
-/// The result is the one `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a[1024], b[1024] (signed 32-bit words); output r[256] (signed 32-bit words)
+///
+/// Performs pointwise multiply-accumulate of 4 polynomial pairs in NTT domain
+/// using Montgomery arithmetic:
+///   r[i] = montgomery_reduce(sum_{k=0}^{3} a[i + 256*k] * b[i + 256*k])
+/// for i = 0..255
+///
+/// The Montgomery reduction is performed with:
+///   Q = 8380417 (MLDSA prime modulus)
+///   QINV = 58728449 (negative inverse of Q mod 2^32)
+///   R = 2^32 (Montgomery parameter)
+///
+/// Input bounds (per coefficient, absolute value):
+///   |a[i]| < Q
+///   |b[i]| < 9*Q
+/// Output coefficients are bounded by Q in absolute value.
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_pointwise_acc_l4`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 ///
 /// The theorem assumes that `a` and `b` do not overlap.
 pub fn mldsa_pointwise_acc_l4(r: &mut [i32; 256], a: &[i32; 1024], b: &[i32; 1024]) {
@@ -77,9 +160,31 @@ pub fn mldsa_pointwise_acc_l4(r: &mut [i32; 256], a: &[i32; 1024], b: &[i32; 102
     unsafe { raw::mldsa_pointwise_acc_l4(r.as_mut_ptr(), a.as_ptr(), b.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_pointwise_acc_l5`] on arguments of the lengths and alignments it needs.
+/// Pointwise multiplication with accumulation for ML-DSA L5.
 ///
-/// The result is the one `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a[1280], b[1280] (signed 32-bit words); output r[256] (signed 32-bit words)
+///
+/// Performs pointwise multiply-accumulate of 5 polynomial pairs in NTT domain
+/// using Montgomery arithmetic:
+///   r[i] = montgomery_reduce(sum_{k=0}^{4} a[i + 256*k] * b[i + 256*k])
+/// for i = 0..255
+///
+/// The Montgomery reduction is performed with:
+///   Q = 8380417 (MLDSA prime modulus)
+///   QINV = 58728449 (negative inverse of Q mod 2^32)
+///   R = 2^32 (Montgomery parameter)
+///
+/// Input bounds (per coefficient, absolute value):
+///   |a[i]| < Q
+///   |b[i]| < 9*Q
+/// Output coefficients are bounded by Q in absolute value.
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_pointwise_acc_l5`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 ///
 /// The theorem assumes that `a` and `b` do not overlap.
 pub fn mldsa_pointwise_acc_l5(r: &mut [i32; 256], a: &[i32; 1280], b: &[i32; 1280]) {
@@ -88,9 +193,31 @@ pub fn mldsa_pointwise_acc_l5(r: &mut [i32; 256], a: &[i32; 1280], b: &[i32; 128
     unsafe { raw::mldsa_pointwise_acc_l5(r.as_mut_ptr(), a.as_ptr(), b.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_pointwise_acc_l7`] on arguments of the lengths and alignments it needs.
+/// Pointwise multiplication with accumulation for ML-DSA L7.
 ///
-/// The result is the one `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a[1792], b[1792] (signed 32-bit words); output r[256] (signed 32-bit words)
+///
+/// Performs pointwise multiply-accumulate of 7 polynomial pairs in NTT domain
+/// using Montgomery arithmetic:
+///   r[i] = montgomery_reduce(sum_{k=0}^{6} a[i + 256*k] * b[i + 256*k])
+/// for i = 0..255
+///
+/// The Montgomery reduction is performed with:
+///   Q = 8380417 (MLDSA prime modulus)
+///   QINV = 58728449 (negative inverse of Q mod 2^32)
+///   R = 2^32 (Montgomery parameter)
+///
+/// Input bounds (per coefficient, absolute value):
+///   |a[i]| < Q
+///   |b[i]| < 9*Q
+/// Output coefficients are bounded by Q in absolute value.
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_pointwise_acc_l7`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 ///
 /// The theorem assumes that `a` and `b` do not overlap.
 pub fn mldsa_pointwise_acc_l7(r: &mut [i32; 256], a: &[i32; 1792], b: &[i32; 1792]) {
@@ -99,45 +226,110 @@ pub fn mldsa_pointwise_acc_l7(r: &mut [i32; 256], a: &[i32; 1792], b: &[i32; 179
     unsafe { raw::mldsa_pointwise_acc_l7(r.as_mut_ptr(), a.as_ptr(), b.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_poly_use_hint_32`] on arguments of the lengths and alignments it needs.
+/// Inputs a\[256\], h\[256\] (signed 32-bit words); output b\[256\] (signed 32-bit words).
 ///
-/// The result is the one `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Implements mld_use_hint for ML-DSA parameter sets 65/87:
+///   GAMMA2 = (Q-1)/32 = 261888
+///   2*GAMMA2 = 523776
+///   Output range: [0, 15]
+///
+/// Algorithm per coefficient:
+///   1. Decompose: a1 = round_down(a / 523776), a0 = a - a1*523776
+///      If a > 31*GAMMA2 = 8118528, wrap: a1=0, a0=a-Q
+///   2. delta = (a0 <= 0) ? -1 : 1
+///   3. b = (a1 + delta * h) & 15
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_poly_use_hint_32`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mldsa_poly_use_hint_32(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_poly_use_hint_32(b.as_mut_ptr(), a.as_ptr(), h.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_poly_use_hint_88`] on arguments of the lengths and alignments it needs.
+/// Inputs a\[256\], h\[256\] (signed 32-bit words); output b\[256\] (signed 32-bit words).
 ///
-/// The result is the one `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Implements mld_use_hint for ML-DSA parameter set 44:
+///   GAMMA2 = (Q-1)/88 = 95232
+///   2*GAMMA2 = 190464
+///   Output range: [0, 43]
+///
+/// Algorithm per coefficient:
+///   1. Decompose: a1 = round_down(a / 190464), a0 = a - a1*190464
+///      If a > 87*GAMMA2 = 8285184, wrap: a1=0, a0=a-Q
+///   2. delta = (a0 <= 0) ? -1 : 1
+///   3. b = min((a1 + delta * h) & ~mask_gt_43, 43)
+///      where mask_gt_43 clears values > 43 and umin clamps to 43
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_poly_use_hint_88`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mldsa_poly_use_hint_88(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::mldsa_poly_use_hint_88(b.as_mut_ptr(), a.as_ptr(), h.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_polyz_unpack_17_arm`] on arguments of the lengths and alignments it needs.
+/// Unpack packed z polynomial for ML-DSA (GAMMA1 = 2^17, parameter set 44).
 ///
-/// The result is the one `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs b[576], t[64] (bytes); output r[256] (signed 32-bit words)
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_polyz_unpack_17_arm`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mldsa_polyz_unpack_17_arm(r: &mut [i32; 256], b: &[u8; 576]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::mldsa_polyz_unpack_17_arm(r.as_mut_ptr(), b.as_ptr(), tables::MLDSA_POLYZ_UNPACK_17_INDICES.0.as_ptr()) }
+    unsafe { raw::mldsa_polyz_unpack_17_arm(r.as_mut_ptr(), b.as_ptr(), tables::MLDSA_POLYZ_UNPACK_17_INDICES.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_polyz_unpack_19_arm`] on arguments of the lengths and alignments it needs.
+/// Unpack packed z polynomial for ML-DSA (GAMMA1 = 2^19, parameter sets 65/87).
 ///
-/// The result is the one `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs b[640], t[64] (bytes); output r[256] (signed 32-bit words)
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_polyz_unpack_19_arm`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn mldsa_polyz_unpack_19_arm(r: &mut [i32; 256], b: &[u8; 640]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::mldsa_polyz_unpack_19_arm(r.as_mut_ptr(), b.as_ptr(), tables::MLDSA_POLYZ_UNPACK_19_INDICES.0.as_ptr()) }
+    unsafe { raw::mldsa_polyz_unpack_19_arm(r.as_mut_ptr(), b.as_ptr(), tables::MLDSA_POLYZ_UNPACK_19_INDICES.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_rej_uniform_variable_time`] on arguments of the lengths and alignments it needs.
+/// Uniform rejection sampling for ML-DSA.
 ///
-/// The result is the one `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs *buf (unsigned bytes), buflen, table (unsigned bytes); output r[256] (signed 32-bit words), return
+///
+/// Interprets the input buffer as packed 24-bit numbers with a length of
+/// buflen bytes, assumed to be a multiple of 24. Masks each to 23 bits and
+/// fills the output array with those numbers that are < q = 8380417, in the
+/// order of appearance, returning the total number of entries written, with a
+/// maximum of 256. The table argument is a specific precomputed table of
+/// constants that is defined alongside the proof (see also our test code).
+///
+/// Like its ML-KEM counterpart, this is *not* a constant-time function. The
+/// time taken depends not only on the buffer size "buflen", but also how many
+/// elements of the buffer are needed to provide the 256 entries for the output.
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_rej_uniform_variable_time`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 ///
 /// A build fails unless `N.is_multiple_of(24)`.
 #[must_use]
@@ -149,12 +341,41 @@ pub fn mldsa_rej_uniform_variable_time<const N: usize>(r: &mut [i32; 256], buf: 
     };
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::mldsa_rej_uniform_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLDSA_REJ_UNIFORM_TABLE.0.as_ptr()) }
+    unsafe { raw::mldsa_rej_uniform_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLDSA_REJ_UNIFORM_TABLE.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_rej_uniform_eta2_variable_time`] on arguments of the lengths and alignments it needs.
+/// Rejection sampling for ML-DSA secret key (eta = 2; parameter sets 44/87).
 ///
-/// The result is the one `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// The x86 (AVX2) backend has a divergent interface from the Arm (NEON) one:
+/// x86 reads a fixed-size input buffer and a 2048-byte table, so it uses an
+/// _x86-suffixed symbol; Arm takes a variable buflen and a 4096-byte table.
+/// Inputs buf[buflen], buflen, table[4096] (uint8_t); output r[256] (signed 32-bit words)
+///
+/// Extracts up to 256 coefficients in the range [-2, 2] from a buffer of
+/// SHAKE256 output bytes. Each input byte contributes two 4-bit nibbles; a
+/// nibble is accepted iff its value is < 15 (rejection sampling for uniform
+/// distribution on {0, ..., 14}), and the accepted value n is mapped to
+/// (2 - n mod 5) stored as int32. Uses a 256-entry lookup table (table[i] is
+/// a 16-byte TBL index permutation for the 8-bit acceptance mask i) to
+/// compact accepted nibbles via NEON TBL/TBL2.
+///
+/// Inputs:
+///   r[256]    (int32_t, output)  — sampled coefficients; at most `outlen`
+///                                  written
+///   buf       (const uint8_t*)   — SHAKE256 output, buflen bytes
+///   buflen    (unsigned)         — number of bytes in buf (must be 8-divisible,
+///                                  >= 8)
+///   table[4096] (const uint8_t*) — 256 × 16-byte TBL permutation table
+///
+/// Output:
+///   return value (uint64_t)       — number of coefficients written (<= 256)
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_rej_uniform_eta2_variable_time`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 ///
 /// A build fails unless `N.is_multiple_of(8) && N >= 8`.
 #[must_use]
@@ -166,12 +387,41 @@ pub fn mldsa_rej_uniform_eta2_variable_time<const N: usize>(r: &mut [i32; 256], 
     };
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::mldsa_rej_uniform_eta2_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLDSA_REJ_UNIFORM_ETA_TABLE.0.as_ptr()) }
+    unsafe { raw::mldsa_rej_uniform_eta2_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLDSA_REJ_UNIFORM_ETA_TABLE.as_ptr()) }
 }
 
-/// Runs [`raw::mldsa_rej_uniform_eta4_variable_time`] on arguments of the lengths and alignments it needs.
+/// Rejection sampling for ML-DSA secret key (eta = 4; parameter set 65).
 ///
-/// The result is the one `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// The x86 (AVX2) backend has a divergent interface from the Arm (NEON) one:
+/// x86 reads a fixed-size input buffer and a 2048-byte table, so it uses an
+/// _x86-suffixed symbol; Arm takes a variable buflen and a 4096-byte table.
+/// Inputs buf[buflen], buflen, table[4096] (uint8_t); output r[256] (signed 32-bit words)
+///
+/// Extracts up to 256 coefficients in the range [-4, 4] from a buffer of
+/// SHAKE256 output bytes. Each input byte contributes two 4-bit nibbles; a
+/// nibble is accepted iff its value is < 9 (rejection sampling for uniform
+/// distribution on {0, ..., 8}), and the accepted value n is mapped to
+/// (4 - n) stored as int32. Uses a 256-entry lookup table (table[i] is a
+/// 16-byte TBL index permutation for the 8-bit acceptance mask i) to
+/// compact accepted nibbles via NEON TBL/TBL2.
+///
+/// Inputs:
+///   r[256]    (int32_t, output)  — sampled coefficients; at most `outlen`
+///                                  written
+///   buf       (const uint8_t*)   — SHAKE256 output, buflen bytes
+///   buflen    (unsigned)         — number of bytes in buf (must be 8-divisible,
+///                                  >= 8)
+///   table[4096] (const uint8_t*) — 256 × 16-byte TBL permutation table
+///
+/// Output:
+///   return value (uint64_t)       — number of coefficients written (<= 256)
+/// ```
+///
+/// The argument types carry what [`raw::mldsa_rej_uniform_eta4_variable_time`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 ///
 /// A build fails unless `N.is_multiple_of(8) && N >= 8`.
 #[must_use]
@@ -183,5 +433,5 @@ pub fn mldsa_rej_uniform_eta4_variable_time<const N: usize>(r: &mut [i32; 256], 
     };
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::mldsa_rej_uniform_eta4_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLDSA_REJ_UNIFORM_ETA_TABLE.0.as_ptr()) }
+    unsafe { raw::mldsa_rej_uniform_eta4_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLDSA_REJ_UNIFORM_ETA_TABLE.as_ptr()) }
 }

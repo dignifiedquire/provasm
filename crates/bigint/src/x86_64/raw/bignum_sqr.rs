@@ -18,11 +18,24 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_sqr`.
+/// Square, z := x^2.
+///
+/// ```text
+/// Input x[n]; output z[k]
+///
+/// Does the "z := x^2" operation where x is n digits and result z is k.
+/// Truncates the result in general unless k >= 2 * n
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_SQR_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of `[u64; n]`.
+/// - `x` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_SQR_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_sqr(k: u64, z: *mut u64, n: u64, x: *const u64) {
     core::arch::naked_asm!(

@@ -16,11 +16,23 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_moddouble`.
+/// Double modulo m, z := (2 \* x) mod m, assuming x reduced.
+///
+/// ```text
+/// Inputs x[k], m[k]; output z[k]
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MODDOUBLE_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of `[u64; k]`.
+/// - `m` must be valid for reads of `[u64; k]`.
+/// - `m` and `z` must not overlap.
+/// - `x` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_MODDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_moddouble(k: u64, z: *mut u64, x: *const u64, m: *const u64) {
     core::arch::naked_asm!(

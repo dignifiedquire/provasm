@@ -5,18 +5,18 @@
     reason = "reference arithmetic on public test values"
 )]
 
-use provasm_ml_kem::Aligned;
+use provasm_ml_kem::Aligned32;
 
 const Q: i64 = 3329;
 
-type Polynomial = Aligned<[i16; 256]>;
-type Vector<const N: usize> = Aligned<[i16; N]>;
+type Polynomial = Aligned32<[i16; 256]>;
+type Vector<const N: usize> = Aligned32<[i16; N]>;
 type Basemul<const N: usize, const M: usize> =
     fn(&mut Polynomial, &Vector<N>, &Vector<N>, &Vector<M>);
 
 #[cfg(target_arch = "aarch64")]
 mod routines {
-    use provasm_ml_kem::{Aligned, aarch64 as mlkem};
+    use provasm_ml_kem::{Aligned32, aarch64 as mlkem};
 
     use super::Polynomial;
 
@@ -46,7 +46,7 @@ mod routines {
         mlkem::mlkem_tomont(&mut a.0);
     }
 
-    pub(crate) fn mulcache_compute(x: &mut Aligned<[i16; 128]>, a: &Polynomial) {
+    pub(crate) fn mulcache_compute(x: &mut Aligned32<[i16; 128]>, a: &Polynomial) {
         mlkem::mlkem_mulcache_compute(&mut x.0, &a.0);
     }
 
@@ -60,27 +60,27 @@ mod routines {
 
     pub(crate) fn basemul_k2(
         r: &mut Polynomial,
-        a: &Aligned<[i16; 512]>,
-        b: &Aligned<[i16; 512]>,
-        bt: &Aligned<[i16; 256]>,
+        a: &Aligned32<[i16; 512]>,
+        b: &Aligned32<[i16; 512]>,
+        bt: &Aligned32<[i16; 256]>,
     ) {
         mlkem::mlkem_basemul_k2(&mut r.0, &a.0, &b.0, &bt.0);
     }
 
     pub(crate) fn basemul_k3(
         r: &mut Polynomial,
-        a: &Aligned<[i16; 768]>,
-        b: &Aligned<[i16; 768]>,
-        bt: &Aligned<[i16; 384]>,
+        a: &Aligned32<[i16; 768]>,
+        b: &Aligned32<[i16; 768]>,
+        bt: &Aligned32<[i16; 384]>,
     ) {
         mlkem::mlkem_basemul_k3(&mut r.0, &a.0, &b.0, &bt.0);
     }
 
     pub(crate) fn basemul_k4(
         r: &mut Polynomial,
-        a: &Aligned<[i16; 1024]>,
-        b: &Aligned<[i16; 1024]>,
-        bt: &Aligned<[i16; 512]>,
+        a: &Aligned32<[i16; 1024]>,
+        b: &Aligned32<[i16; 1024]>,
+        bt: &Aligned32<[i16; 512]>,
     ) {
         mlkem::mlkem_basemul_k4(&mut r.0, &a.0, &b.0, &bt.0);
     }
@@ -88,7 +88,7 @@ mod routines {
 
 #[cfg(target_arch = "x86_64")]
 mod routines {
-    use provasm_ml_kem::{Aligned, Avx2, x86_64 as mlkem};
+    use provasm_ml_kem::{Aligned32, Avx2, x86_64 as mlkem};
 
     use super::Polynomial;
 
@@ -127,7 +127,7 @@ mod routines {
         mlkem::mlkem_tomont(a, cpu());
     }
 
-    pub(crate) fn mulcache_compute(x: &mut Aligned<[i16; 128]>, a: &Polynomial) {
+    pub(crate) fn mulcache_compute(x: &mut Aligned32<[i16; 128]>, a: &Polynomial) {
         mlkem::mlkem_mulcache_compute_x86(x, a, cpu());
     }
 
@@ -149,27 +149,27 @@ mod routines {
 
     pub(crate) fn basemul_k2(
         r: &mut Polynomial,
-        a: &Aligned<[i16; 512]>,
-        b: &Aligned<[i16; 512]>,
-        bt: &Aligned<[i16; 256]>,
+        a: &Aligned32<[i16; 512]>,
+        b: &Aligned32<[i16; 512]>,
+        bt: &Aligned32<[i16; 256]>,
     ) {
         mlkem::mlkem_basemul_k2(r, a, b, bt, cpu());
     }
 
     pub(crate) fn basemul_k3(
         r: &mut Polynomial,
-        a: &Aligned<[i16; 768]>,
-        b: &Aligned<[i16; 768]>,
-        bt: &Aligned<[i16; 384]>,
+        a: &Aligned32<[i16; 768]>,
+        b: &Aligned32<[i16; 768]>,
+        bt: &Aligned32<[i16; 384]>,
     ) {
         mlkem::mlkem_basemul_k3(r, a, b, bt, cpu());
     }
 
     pub(crate) fn basemul_k4(
         r: &mut Polynomial,
-        a: &Aligned<[i16; 1024]>,
-        b: &Aligned<[i16; 1024]>,
-        bt: &Aligned<[i16; 512]>,
+        a: &Aligned32<[i16; 1024]>,
+        b: &Aligned32<[i16; 1024]>,
+        bt: &Aligned32<[i16; 512]>,
     ) {
         mlkem::mlkem_basemul_k4(r, a, b, bt, cpu());
     }
@@ -189,7 +189,7 @@ impl Random {
 fn samples(bound: i64, seed: u64) -> impl Iterator<Item = Polynomial> {
     let mut random = Random(seed);
     (0..64).map(move |case| {
-        Aligned(core::array::from_fn(|_| {
+        Aligned32(core::array::from_fn(|_| {
             let span = 2 * bound.unsigned_abs() + 1;
             let value = match case {
                 0 => -bound,
@@ -205,7 +205,7 @@ fn samples(bound: i64, seed: u64) -> impl Iterator<Item = Polynomial> {
 fn words() -> impl Iterator<Item = Polynomial> {
     (i16::MIN..=i16::MAX)
         .step_by(256)
-        .map(|start| Aligned(core::array::from_fn(|i| start + i16::try_from(i).unwrap())))
+        .map(|start| Aligned32(core::array::from_fn(|i| start + i16::try_from(i).unwrap())))
 }
 
 fn bitmap(sources: &[u32], n: usize) -> usize {
@@ -264,14 +264,14 @@ fn check_basemul<const N: usize, const M: usize>(routine: Basemul<N, M>) {
             routines::ntt(x);
             routines::reduce(x);
             routines::ntt(y);
-            let mut cache = Aligned([0; 128]);
+            let mut cache = Aligned32([0; 128]);
             routines::mulcache_compute(&mut cache, y);
             caches.push(cache);
         }
-        let a_hat = Aligned(core::array::from_fn(|i| a_hat[i / 256].0[i % 256]));
-        let b_hat = Aligned(core::array::from_fn(|i| b_hat[i / 256].0[i % 256]));
-        let caches = Aligned(core::array::from_fn(|i| caches[i / 128].0[i % 128]));
-        let mut r = Aligned([0; 256]);
+        let a_hat = Aligned32(core::array::from_fn(|i| a_hat[i / 256].0[i % 256]));
+        let b_hat = Aligned32(core::array::from_fn(|i| b_hat[i / 256].0[i % 256]));
+        let caches = Aligned32(core::array::from_fn(|i| caches[i / 128].0[i % 128]));
+        let mut r = Aligned32([0; 256]);
         routine(&mut r, &a_hat, &b_hat, &caches);
         routines::intt(&mut r);
         let residues = r.0.map(|value| i64::from(value).rem_euclid(Q));
@@ -356,7 +356,7 @@ fn basemul_k4_multiplies_two_vectors_of_polynomials() {
 #[test]
 fn tobytes_packs_each_coefficient_into_12_bits() {
     for input in samples(Q - 1, 1) {
-        let input = Aligned(input.0.map(|value| value.rem_euclid(3329)));
+        let input = Aligned32(input.0.map(|value| value.rem_euclid(3329)));
         let mut bytes = [0; 384];
         routines::tobytes(&mut bytes, &input);
         for (i, field) in fields(&bytes).into_iter().enumerate() {
@@ -396,7 +396,7 @@ fn frombytes_unpacks_each_12_bit_field_to_the_position_in_the_proof() {
     let mut random = Random(5);
     for _ in 0..64 {
         let bytes = core::array::from_fn(|_| random.next().to_le_bytes()[0]);
-        let mut r = Aligned([0; 256]);
+        let mut r = Aligned32([0; 256]);
         routines::frombytes(&mut r, &bytes);
         let fields = fields(&bytes);
         for (i, coefficient) in r.0.iter().enumerate() {
@@ -409,7 +409,7 @@ fn frombytes_unpacks_each_12_bit_field_to_the_position_in_the_proof() {
 #[cfg(target_arch = "x86_64")]
 #[test]
 fn unpack_moves_each_coefficient_to_the_position_in_the_proof() {
-    let input: Polynomial = Aligned(core::array::from_fn(|i| {
+    let input: Polynomial = Aligned32(core::array::from_fn(|i| {
         i16::try_from(i).unwrap() * 127 + 1
     }));
     let mut output = input;

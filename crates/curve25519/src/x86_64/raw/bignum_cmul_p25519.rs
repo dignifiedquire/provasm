@@ -17,11 +17,21 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_cmul_p25519`.
+/// Multiply by a single word modulo p\_25519, z := (c \* x) mod p\_25519, assuming x reduced.
+///
+/// ```text
+/// Inputs c, x[4]; output z[4]
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_CMUL_P25519_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 4]`.
+/// - `x` must be valid for reads of `[u64; 4]`.
+/// - The CPU must have ADX and BMI2.
+///
+/// The theorem `BIGNUM_CMUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_cmul_p25519(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(

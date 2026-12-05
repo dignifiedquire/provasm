@@ -20,11 +20,23 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `word_recip`.
+/// Single-word reciprocal, 2^64 + ret = ceil(2^128/a) - 1 if MSB of "a" is set.
+///
+/// ```text
+/// Input a; output function return
+///
+/// Given an input word "a" with its top bit set (i.e. 2^63 <= a < 2^64), the
+/// result "x" is implicitly augmented with a leading 1 giving x' = 2^64 + x.
+/// The result is x' = ceil(2^128 / a) - 1, which except for the single
+/// special case a = 2^63 is the same thing as x' = floor(2^128 / a).
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `WORD_RECIP_SUBROUTINE_CORRECT`.
+///
+/// The theorem `WORD_RECIP_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn word_recip(a: u64) -> u64 {

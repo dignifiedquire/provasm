@@ -22,11 +22,25 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_bitfield`.
+/// Select bitfield starting at bit n with length l \<= 64.
+///
+/// ```text
+/// Inputs x[k], n, l; output function return
+///
+/// One-word bitfield from a k-digit (digit=64 bits) bignum, in constant-time
+/// style. Bitfield starts at bit n and has length l, indexing from 0 (=LSB).
+/// Digits above the top are treated uniformly as zero, as usual. Since the
+/// result is returned in a single word, effectively we use l' = min(64,l)
+/// for the length.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_BITFIELD_SUBROUTINE_CORRECT`.
+/// - `x` must be valid for reads of `[u64; k]`.
+///
+/// The theorem `BIGNUM_BITFIELD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_bitfield(k: u64, x: *const u64, n: u64, l: u64) -> u64 {

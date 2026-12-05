@@ -17,11 +17,22 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_of_word`.
+/// Convert single digit to bignum, z := n.
+///
+/// ```text
+/// Input n; output z[k]
+///
+/// Create a k-digit (digit=64 bits) bignum at z with value n (mod 2^k)
+/// where n is a word. The "mod 2^k" only matters in the degenerate k = 0 case.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_OF_WORD_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+///
+/// The theorem `BIGNUM_OF_WORD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_of_word(k: u64, z: *mut u64, n: u64) {
     core::arch::naked_asm!(

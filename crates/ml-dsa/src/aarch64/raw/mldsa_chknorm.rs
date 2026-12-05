@@ -15,11 +15,20 @@
 // Standard ARM ABI: X0 = a, W1 = bound; result in W0
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mldsa_chknorm`.
+/// Infinity-norm check of polynomial coefficients for ML-DSA.
+///
+/// ```text
+/// Returns 1 if any coefficient has absolute value >= bound, 0 otherwise
+/// Input a[256] (signed 32-bit words), bound (unsigned 32-bit); output function return
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads of `[i32; 256]`.
+///
+/// The theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_chknorm(a: *const i32, bound: u64) -> u64 {

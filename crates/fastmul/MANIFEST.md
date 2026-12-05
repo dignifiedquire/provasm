@@ -11,6 +11,8 @@ Columns:
 - *Bytes*: where the proved machine code comes from. A routine with the bytes of
   another is a second label at the same address. Relocated code refers to a table
   of the crate, and its theorem holds for any address of the table within reach.
+  Bytes from the object file are not in the proof file; the checker assembles the
+  upstream source with clang and compares the built code with the result.
 - *Notice*: the licence of the source requires the copyright notice to be kept.
 - *Rust function*: `safe` if the crate has a safe function whose types carry the
   lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`
@@ -20,6 +22,7 @@ Columns:
 | Architecture | Routine | Functional proof | Timing and bounds proof | Variable time | Bytes | Notice | Rust function | CPU |
 |---|---|---|---|---|---|---|---|---|
 | aarch64 | `bignum_emontredc_8n` | yes | yes | no | 3468 listed | no | raw |  |
+| aarch64 | `bignum_emontredc_8n_cdiff` | yes | no | no | from the object file | yes | raw |  |
 | aarch64 | `bignum_kmul_16_32` | yes | yes | no | 2932 listed | no | safe |  |
 | aarch64 | `bignum_kmul_32_64` | yes | yes | no | 4816 listed | no | safe |  |
 | aarch64 | `bignum_ksqr_16_32` | yes | yes | no | 2164 listed | no | safe |  |
@@ -53,9 +56,3 @@ Columns:
 | x86_64 | `bignum_sqr_6_12_alt` | yes | no | no | 552 listed | no | safe |  |
 | x86_64 | `bignum_sqr_8_16` | yes | no | no | 918 listed | no | safe | Adx |
 | x86_64 | `bignum_sqr_8_16_alt` | yes | no | no | 906 listed | no | safe |  |
-
-## Left out
-
-| Source | Reason |
-|---|---|
-| `arm/fastmul/bignum_emontredc_8n_cdiff.S` | the proof lists no bytes to compare the built code with |

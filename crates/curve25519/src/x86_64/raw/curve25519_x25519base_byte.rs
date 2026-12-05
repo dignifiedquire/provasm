@@ -26,13 +26,31 @@
 // Microsoft x64 ABI:   RCX = res, RDX = scalar
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `curve25519_x25519base_byte`.
+/// x25519 function for curve25519 on base element 9 (byte array arguments).
+///
+/// ```text
+/// Input scalar[32] (bytes); output res[32] (bytes)
+///
+/// The function has a second prototype considering the arguments as arrays
+/// of bytes rather than 64-bit words. The underlying code is the same, since
+/// the x86 platform is little-endian.
+///
+/// Given a scalar n, returns the X coordinate of n * G where G = (9,...) is
+/// the standard generator. The scalar is first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
+/// ```
 ///
 /// It has the code of [`curve25519_x25519base`](super::curve25519_x25519base()).
 ///
+/// Outside the conditions on values stated above, the result is unspecified.
+///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `CURVE25519_X25519BASE_BYTE_SUBROUTINE_CORRECT`.
+/// - `res` must be valid for reads and writes of `[u8; 32]`.
+/// - `scalar` must be valid for reads of `[u8; 32]`.
+/// - The CPU must have ADX and BMI2.
+///
+/// The theorem `CURVE25519_X25519BASE_BYTE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[inline]
 pub unsafe fn curve25519_x25519base_byte(res: *mut u8, scalar: *const u8) {
     // SAFETY: the caller meets the theorem, which is about the code entered here.

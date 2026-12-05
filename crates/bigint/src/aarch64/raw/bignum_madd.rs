@@ -19,11 +19,27 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_madd`.
+/// Multiply-add, z := z + x \* y.
+///
+/// ```text
+/// Inputs x[m], y[n]; outputs function return (carry-out) and z[k]
+///
+/// Does the "z := x * y + z" operation, while also returning a "next" or
+/// "carry" word. In the case where m + n <= p (i.e. the pure product would
+/// fit in the destination) this is the remainder for the exact result.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MADD_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of `[u64; m]`.
+/// - `y` must be valid for reads of `[u64; n]`.
+/// - `x` and `z` must not overlap.
+/// - `y` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_MADD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_madd(k: u64, z: *mut u64, m: u64, x: *const u64, n: u64, y: *const u64) -> u64 {

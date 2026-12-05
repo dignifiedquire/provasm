@@ -20,11 +20,26 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_ksqr_16_32`.
+/// Square, z := x^2.
+///
+/// ```text
+/// Input x[16]; output z[32]; temporary buffer t[>=24]
+///
+/// In this x86 code the final temporary space argument t is unused, but
+/// it is retained in the prototype above for API consistency with ARM.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_KSQR_16_32_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 32]`.
+/// - `x` must be valid for reads of `[u64; 16]`.
+/// - `t` must be valid for reads and writes of `[u64; 24]`.
+/// - `x` and `z` must not overlap.
+/// - The CPU must have ADX and BMI2.
+///
+/// The theorem `BIGNUM_KSQR_16_32_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_ksqr_16_32(z: *mut u64, x: *const u64, t: *mut u64) {
     core::arch::naked_asm!(

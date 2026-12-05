@@ -137,10 +137,190 @@ macro_rules! table_offset {
 "#;
 
 /// Returns the source file of `routine`.
+/// Returns `text` with the characters Markdown interprets escaped.
+fn escape(text: &str) -> String {
+    let mut escaped = String::new();
+    for c in text.chars() {
+        if "\\`*_[]<>".contains(c) {
+            escaped.push('\\');
+        }
+        escaped.push(c);
+    }
+    escaped
+}
+
+/// Returns the paragraphs of the leading comment box describing what the routine computes.
+fn description(banner: &[String]) -> Vec<Vec<String>> {
+    let is_rule = |line: &&String| line.starts_with("// ----");
+    let inside = banner.iter().skip_while(|line| !is_rule(line)).skip(1);
+    let lines: Vec<&str> = inside
+        .take_while(|line| !is_rule(line))
+        .map(|line| line.strip_prefix("//").unwrap_or(line))
+        .collect();
+    let indent = lines.iter().filter(|line| !line.trim().is_empty());
+    let indent = indent
+        .map(|line| line.len() - line.trim_start().len())
+        .min();
+    let indent = indent.unwrap_or_default();
+    let is_interface = |paragraph: &&[&str]| {
+        let text = paragraph.join(" ");
+        text.contains("extern ") || text.contains(" ABI")
+    };
+    lines
+        .split(|line| line.trim().is_empty())
+        .skip(1)
+        .filter(|paragraph| !paragraph.is_empty() && !is_interface(paragraph))
+        .map(|paragraph| {
+            let cut = |line: &&str| line.get(indent..).unwrap_or_default().to_owned();
+            paragraph.iter().map(cut).collect()
+        })
+        .collect()
+}
+
+/// Returns the doc lines saying what `routine` computes, in the words of s2n-bignum.
+fn overview(routine: &Routine) -> String {
+    let mut text = String::new();
+    let (first, rest) = match routine.summary.split_first() {
+        Some((first, rest)) => (escape(first.trim_end_matches('.')), rest),
+        None => (
+            format!("Runs the s2n-bignum routine `{}`", routine.symbol),
+            &[][..],
+        ),
+    };
+    let _ = writeln!(text, "/// {first}.");
+    let mut paragraphs: Vec<Vec<String>> = Vec::new();
+    if !rest.is_empty() {
+        paragraphs.push(rest.to_vec());
+    }
+    paragraphs.extend(description(&routine.banner));
+    if !paragraphs.is_empty() {
+        let _ = writeln!(text, "///\n/// ```text");
+        for (at, paragraph) in paragraphs.iter().enumerate() {
+            if at > 0 {
+                let _ = writeln!(text, "///");
+            }
+            for line in paragraph {
+                let _ = writeln!(text, "/// {line}");
+            }
+        }
+        let _ = writeln!(text, "/// ```");
+    }
+    text
+}
+
+/// Returns the type of the region the argument at `position` points to, if the proof states one.
+fn extent(routine: &Routine, position: usize) -> Option<String> {
+    let argument = routine.prototype.arguments.get(position)?;
+    let Type::Pointer { element, len, .. } = &argument.ty else {
+        return None;
+    };
+    if let Some(len) = len {
+        return Some(format!("[{element}; {len}]"));
+    }
+    let [names] = routine.proof.arguments.as_slice() else {
+        return None;
+    };
+    let name = names.get(position)?;
+    let regions = &routine.proof.regions;
+    let mut sizes = regions.sizes.iter().filter(|(stated, _)| stated == name);
+    let (_, size) = sizes.next()?;
+    if sizes.any(|(_, other)| other != size) || regions.unread.contains(name) {
+        return None;
+    }
+    let width = match *element {
+        "u8" | "i8" => 1,
+        "u16" | "i16" => 2,
+        "u32" | "i32" => 4,
+        "u64" | "i64" => 8,
+        _ => return None,
+    };
+    let count = size
+        .bytes
+        .checked_div(width)
+        .filter(|_| size.bytes.is_multiple_of(width))?;
+    let header = |length: &String| {
+        let at = names.iter().position(|stated| stated == length)?;
+        Some(routine.prototype.arguments.get(at)?.name.clone())
+    };
+    let mut factors: Vec<String> = size.lengths.iter().map(header).collect::<Option<_>>()?;
+    if count != 1 || factors.is_empty() {
+        factors.insert(0, count.to_string());
+    }
+    Some(format!("[{element}; {}]", factors.join(" * ")))
+}
+
+/// Returns what a caller of the raw function must ensure, as far as the proof was understood.
+fn requirements(routine: &Routine, tables: &[&Table]) -> Vec<String> {
+    let name = routine.name();
+    let mut lines = Vec::new();
+    let arguments = routine.prototype.arguments.iter().zip(&routine.alignments);
+    for (position, (argument, alignment)) in arguments.enumerate() {
+        let Type::Pointer { is_mutable, .. } = &argument.ty else {
+            continue;
+        };
+        let param = &argument.name;
+        let table = tables.iter().find(|table| {
+            let mut users = table.users.iter();
+            users.any(|(user, bound)| *user == name && bound == param)
+        });
+        let access = if *is_mutable {
+            "reads and writes"
+        } else {
+            "reads"
+        };
+        let mut line = match extent(routine, position) {
+            Some(extent) => format!("`{param}` must be valid for {access} of `{extent}`"),
+            None => {
+                format!("`{param}` must be valid for {access} of the region the theorem states")
+            }
+        };
+        if let Some(bytes) = alignment {
+            let _ = write!(line, " and aligned to {bytes} bytes");
+        }
+        if let Some(table) = table {
+            let _ = write!(
+                line,
+                ", and hold the values of [`{0}`](super::super::tables::{0})",
+                table.name
+            );
+        }
+        lines.push(format!("{line}."));
+    }
+    let regions = &routine.proof.regions;
+    if let [names] = routine.proof.arguments.as_slice() {
+        let header = |stated: &String| {
+            let at = names.iter().position(|name| name == stated)?;
+            Some(routine.prototype.arguments.get(at)?.name.clone())
+        };
+        for (a, b) in &regions.disjoint {
+            if let Some((a, b)) = header(a).zip(header(b)) {
+                lines.push(format!("`{a}` and `{b}` must not overlap."));
+            }
+        }
+        for bound in &regions.bounds {
+            let Some(length) = header(&bound.length) else {
+                continue;
+            };
+            let value = bound.value;
+            lines.push(match bound.relation {
+                Relation::Less => format!("`{length}` must be less than {value}."),
+                Relation::AtMost => format!("`{length}` must be at most {value}."),
+                Relation::AtLeast => format!("`{length}` must be at least {value}."),
+                Relation::MultipleOf => format!("`{length}` must be a multiple of {value}."),
+            });
+        }
+    }
+    if let Some(feature) = routine.feature {
+        lines.push(format!("The CPU must have {}.", feature.extensions()));
+    }
+    lines
+}
+
 fn routine_file(
     routine: &Routine,
     target: Option<&Routine>,
     table: Option<&str>,
+    tables: &[&Table],
     commit: &str,
 ) -> Result<String> {
     let mut text = String::new();
@@ -163,11 +343,7 @@ fn routine_file(
         text.push_str(TABLE_MACROS);
     }
     let _ = writeln!(text);
-    let _ = writeln!(
-        text,
-        "/// Runs the s2n-bignum routine `{}`.",
-        routine.symbol
-    );
+    text.push_str(&overview(routine));
     let _ = writeln!(text, "///");
     if let Some(target) = target {
         let _ = writeln!(
@@ -177,11 +353,20 @@ fn routine_file(
         );
         let _ = writeln!(text, "///");
     }
+    let _ = writeln!(
+        text,
+        "/// Outside the conditions on values stated above, the result is unspecified."
+    );
+    let _ = writeln!(text, "///");
     let _ = writeln!(text, "/// # Safety");
+    let _ = writeln!(text, "///");
+    for line in requirements(routine, tables) {
+        let _ = writeln!(text, "/// - {line}");
+    }
     let _ = writeln!(text, "///");
     let _ = writeln!(
         text,
-        "/// The arguments must meet the preconditions of the theorem `{theorem}`."
+        "/// The theorem `{theorem}` of s2n-bignum states these conditions in full."
     );
     if routine.prototype.result.is_some() {
         let _ = writeln!(text, "#[must_use]");
@@ -221,7 +406,10 @@ fn routine_file(
 }
 
 fn tables_file(tables: &[&Table]) -> String {
-    let mut text = format!("{NOTE}\n\n//! Tables the routines read.\n\nuse crate::Aligned;\n");
+    let mut text = format!("{NOTE}\n\n//! Tables the routines read.\n");
+    if tables.iter().any(|table| table.alignment.is_some()) {
+        text.push_str("\nuse crate::Aligned32;\n");
+    }
     for table in tables {
         let (name, element, len) = (&table.name, table.element, table.values.len());
         let _ = writeln!(text);
@@ -238,15 +426,19 @@ fn tables_file(tables: &[&Table]) -> String {
         for routine in &table.readers {
             let _ = writeln!(text, "/// `{routine}` refers to it.");
         }
-        let _ = writeln!(
-            text,
-            "pub static {name}: Aligned<[{element}; {len}]> = Aligned(["
-        );
+        let (open, close) = match table.alignment {
+            Some(_) => (
+                format!("Aligned32<[{element}; {len}]> = Aligned32(["),
+                "]);",
+            ),
+            None => (format!("[{element}; {len}] = ["), "];"),
+        };
+        let _ = writeln!(text, "pub static {name}: {open}");
         for row in table.values.chunks(8) {
             let row: Vec<String> = row.iter().map(i128::to_string).collect();
             let _ = writeln!(text, "    {},", row.join(", "));
         }
-        let _ = writeln!(text, "]);");
+        let _ = writeln!(text, "{close}");
     }
     text
 }
@@ -489,7 +681,8 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
         match (&argument.ty, table) {
             (_, Some(table)) => {
                 supplied.push(position);
-                arguments.push(format!("tables::{}.0.as_ptr()", table.name));
+                let field = if table.alignment.is_some() { ".0" } else { "" };
+                arguments.push(format!("tables::{}{field}.as_ptr()", table.name));
             }
             (_, None) if buffer.is_some_and(|b| b.length == position) => {
                 length = format!(
@@ -560,9 +753,9 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
                     ("&", "as_ptr()")
                 };
                 match alignment {
-                    Some(bytes) if *bytes > 64 => return None,
+                    Some(bytes) if *bytes != 32 => return None,
                     Some(_) => {
-                        params.push(format!("{param}: {reference}Aligned<[{element}; {len}]>"));
+                        params.push(format!("{param}: {reference}Aligned32<[{element}; {len}]>"));
                         arguments.push(format!("{param}.0.{pointer}"));
                     }
                     None => {
@@ -583,14 +776,20 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
         .unwrap_or_default();
     let theorem = &routine.theorem;
     let mut text = String::new();
+    text.push_str(&overview(routine));
+    let _ = writeln!(text, "///");
     let _ = writeln!(
         text,
-        "/// Runs [`raw::{name}`] on arguments of the lengths and alignments it needs."
+        "/// The argument types carry what [`raw::{name}`] needs for memory safety. Conditions on"
+    );
+    let _ = writeln!(
+        text,
+        "/// values stated above are not checked, and outside them the result is unspecified."
     );
     let _ = writeln!(text, "///");
     let _ = writeln!(
         text,
-        "/// The result is the one `{theorem}` states if its conditions on values hold."
+        "/// The theorem `{theorem}` of s2n-bignum states the result."
     );
     let stated = match (&buffer, &shape) {
         (Some(buffer), _) => conditions(*buffer),
@@ -663,7 +862,7 @@ fn wrappers_file(routines: &[&Routine], tables: &[&Table]) -> String {
         imports.push("tables");
     }
     let mut text = format!("{NOTE}\n\nuse super::{{{}}};\n", imports.join(", "));
-    for token in ["Aligned", "Adx", "Avx2", "Sha3"] {
+    for token in ["Aligned32", "Adx", "Avx2", "Sha3"] {
         let is_used = body.contains(&format!("{token}<")) || body.contains(&format!(": {token})"));
         if is_used || body.contains(&format!(": {token},")) {
             let _ = writeln!(text, "use crate::{token};");
@@ -676,7 +875,7 @@ fn wrappers_file(routines: &[&Routine], tables: &[&Table]) -> String {
 /// The shared types a family crate can re-export, with the architecture each exists on.
 const SHARED: [(&str, Option<Arch>); 4] = [
     ("Adx", Some(Arch::X86_64)),
-    ("Aligned", None),
+    ("Aligned32", None),
     ("Avx2", Some(Arch::X86_64)),
     ("Sha3", Some(Arch::Aarch64)),
 ];
@@ -732,6 +931,8 @@ fn manifest(
         "- *Bytes*: where the proved machine code comes from. A routine with the bytes of",
         "  another is a second label at the same address. Relocated code refers to a table",
         "  of the crate, and its theorem holds for any address of the table within reach.",
+        "  Bytes from the object file are not in the proof file; the checker assembles the",
+        "  upstream source with clang and compares the built code with the result.",
         "- *Notice*: the licence of the source requires the copyright notice to be kept.",
         "- *Rust function*: `safe` if the crate has a safe function whose types carry the",
         "  lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`",
@@ -812,9 +1013,11 @@ const README_REST: &str = "
 ## What the proofs cover
 
 The upstream proofs are written in HOL Light and are about bytes of machine code. A checker
-in the repository confirms that the compiler emits those bytes for every routine. Every
-routine has a theorem stating its result; the table above counts those with a theorem
-stating constant time and memory safety as well.
+in the repository confirms that the compiler emits those bytes for every routine. Where a
+proof loads its bytes from an object file, the checker assembles the upstream source and
+compares with that; the manifest marks these routines. Every routine has a theorem stating
+its result; the table above counts those with a theorem stating constant time and memory
+safety as well.
 
 The safe functions, the tables and the CPU detection are ordinary Rust code. Tests cover
 them, proofs do not.
@@ -916,7 +1119,7 @@ pub(crate) fn generate(
                 });
                 let table = tables.iter().find(|table| table.readers.contains(&name));
                 let table = table.map(|table| table.name.as_str());
-                let text = routine_file(routine, target, table, commit)?;
+                let text = routine_file(routine, target, table, &tables, commit)?;
                 write(&dir.join("raw").join(format!("{name}.rs")), &text)?;
             }
             if !tables.is_empty() {
@@ -952,13 +1155,47 @@ mod tests {
 
     #[test]
     fn crate_root_exports_each_shared_type_on_the_architecture_having_it() {
-        let wrappers = "use crate::Aligned;\nuse crate::Avx2;\n";
+        let wrappers = "use crate::Aligned32;\nuse crate::Avx2;\n";
         let text = lib_file("ML-DSA", &[Arch::X86_64], wrappers);
-        assert!(text.contains("\npub use provasm_core::Aligned;\n"));
+        assert!(text.contains("\npub use provasm_core::Aligned32;\n"));
         let token = "#[cfg(target_arch = \"x86_64\")]\npub use provasm_core::Avx2;\n";
         assert!(text.contains(token));
         assert!(!text.contains("Sha3") && !text.contains("aarch64"));
         assert!(!lib_file("integers", &[Arch::X86_64], "").contains("provasm_core"));
+    }
+
+    #[test]
+    fn description_keeps_the_prose_of_the_comment_box_and_drops_the_interface() {
+        let banner = [
+            "// Copyright",
+            "",
+            "// ------------",
+            "// Add, z := x + y",
+            "// Inputs x[4]; output z[4]",
+            "//",
+            "//    extern void f(uint64_t z[static 4]);",
+            "//",
+            "// Does z := x + y,",
+            "//   assuming x < p.",
+            "//",
+            "// Standard ARM ABI: X0 = z",
+            "// ------------",
+            "// A later comment",
+        ];
+        let banner: Vec<String> = banner.iter().map(|line| (*line).to_owned()).collect();
+        let prose = vec![
+            "Does z := x + y,".to_owned(),
+            "  assuming x < p.".to_owned(),
+        ];
+        assert_eq!(description(&banner), [prose]);
+    }
+
+    #[test]
+    fn escape_keeps_markdown_from_reading_a_formula() {
+        assert_eq!(
+            escape("z := (x * y) mod p_256, x[4] < 2"),
+            "z := (x \\* y) mod p\\_256, x\\[4\\] \\< 2"
+        );
     }
 
     #[test]

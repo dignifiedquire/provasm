@@ -32,11 +32,23 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `mldsa_intt_arm`.
+/// Inverse number-theoretic transform for ML-DSA.
+///
+/// ```text
+/// Input a[256], z_78[384], z_123456[160] (signed 32-bit words); output a[256] (signed 32-bit words)
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_INTT_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[i32; 256]`.
+/// - `z_78` must be valid for reads of `[i32; 384]`, and hold the values of [`ZETAS_LAYER78`](super::super::tables::ZETAS_LAYER78).
+/// - `z_123456` must be valid for reads of `[i32; 160]`, and hold the values of [`ZETAS_LAYER123456`](super::super::tables::ZETAS_LAYER123456).
+/// - `a` and `z_123456` must not overlap.
+/// - `a` and `z_78` must not overlap.
+///
+/// The theorem `MLDSA_INTT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_intt_arm(a: *mut i32, z_78: *const i32, z_123456: *const i32) {
     core::arch::naked_asm!(

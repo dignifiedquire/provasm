@@ -25,11 +25,33 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_optsubadd`.
+/// Optionally subtract or add, z := x + sgn(p) \* y interpreting p as signed.
+///
+/// ```text
+/// Inputs x[k], p, y[k]; outputs function return (carry-out) and z[k]
+///
+/// If p has top bit set (i.e. is negative as a signed int) return z := x - y
+/// Else if p is nonzero (i.e. is positive as a signed int) return z := x + y
+/// Otherwise (i.e. p is zero) return z := x
+///
+/// Return in X0 = the top carry, which will be 0 or 1, and appropriate for
+/// addition or subtraction respectively (and always zero for p = 0)
+///
+/// 2^{64*k} * -carryout + z = x - y [for subtraction]
+/// 2^{64*k} * carryout + z = x + y [for addition]
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_OPTSUBADD_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of `[u64; k]`.
+/// - `y` must be valid for reads of `[u64; k]`.
+/// - `x` and `z` must not overlap.
+/// - `y` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_OPTSUBADD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_optsubadd(k: u64, z: *mut u64, x: *const u64, p: u64, y: *const u64) -> u64 {

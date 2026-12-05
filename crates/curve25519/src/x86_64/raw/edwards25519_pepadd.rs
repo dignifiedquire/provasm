@@ -22,11 +22,28 @@
 // Microsoft x64 ABI:   RCX = p3, RDX = p1, R8 = p2
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `edwards25519_pepadd`.
+/// Extended projective + precomputed mixed addition for edwards25519.
+///
+/// ```text
+/// Inputs p1[16], p2[12]; output p3[16]
+///
+/// The output p3 and the first input p1 are points (x,y) on edwards25519
+/// represented in extended projective quadruples (X,Y,Z,T) where
+/// x = X / Z, y = Y / Z and x * y = T / Z. The second input p2 is a triple
+/// encoding its point (x,y) as (y - x,y + x,2 * d * x * y) where d is the
+/// usual Edwards curve parameter for edwards25519.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `EDWARDS25519_PEPADD_SUBROUTINE_CORRECT`.
+/// - `p3` must be valid for reads and writes of `[u64; 16]`.
+/// - `p1` must be valid for reads of `[u64; 16]`.
+/// - `p2` must be valid for reads of `[u64; 12]`.
+/// - The CPU must have ADX and BMI2.
+///
+/// The theorem `EDWARDS25519_PEPADD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn edwards25519_pepadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(

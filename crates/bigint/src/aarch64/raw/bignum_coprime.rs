@@ -23,11 +23,33 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_coprime`.
+/// Test bignums for coprimality, gcd(x,y) = 1.
+///
+/// ```text
+/// Inputs x[m], y[n]; output function return; temporary buffer t[>=2*max(m,n)]
+///
+/// Test for whether two bignums are coprime (no common factor besides 1).
+/// This is equivalent to testing if their gcd is 1, but a bit faster than
+/// doing those two computations separately.
+///
+/// Here bignum x is m digits long, y is n digits long and the temporary
+/// buffer t needs to be 2 * max(m,n) digits long. The return value is
+/// 1 if coprime(x,y) and 0 otherwise.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_COPRIME_SUBROUTINE_CORRECT`.
+/// - `x` must be valid for reads of `[u64; m]`.
+/// - `y` must be valid for reads of `[u64; n]`.
+/// - `t` must be valid for reads and writes of the region the theorem states.
+/// - `t` and `x` must not overlap.
+/// - `t` and `y` must not overlap.
+/// - `m` must be less than 144115188075855872.
+/// - `n` must be less than 144115188075855872.
+///
+/// The theorem `BIGNUM_COPRIME_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const u64, t: *mut u64) -> u64 {

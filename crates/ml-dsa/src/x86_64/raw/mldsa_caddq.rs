@@ -21,11 +21,23 @@
 // implementation (pq-crystals/dilithium) via the mldsa-native project.
 
 
-/// Runs the s2n-bignum routine `mldsa_caddq`.
+/// Conditional addition of Q to polynomial coefficients for ML-DSA.
+///
+/// ```text
+/// Input a[256] (signed 32-bit words); output a[256] (signed 32-bit words)
+///
+/// For each coefficient x in (-Q, Q), computes x rem Q in [0, Q).
+/// If x < 0, adds Q = 8380417; otherwise leaves x unchanged.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[i32; 256]` and aligned to 32 bytes.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_caddq(a: *mut i32) {
     core::arch::naked_asm!(

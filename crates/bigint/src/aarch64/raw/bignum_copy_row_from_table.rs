@@ -19,11 +19,25 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_copy_row_from_table`.
+/// Given table: uint64\_t\[height\*width\], copy table\[idx\*width...(idx+1)\*width-1\].
+///
+/// ```text
+/// into z[0..width-1].
+/// This function is constant-time with respect to the value of `idx`. This is
+/// achieved by reading the whole table and using the bit-masking to get the
+/// `idx`-th row.
+/// Input table[height*width]; output z[width]
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_COPY_ROW_FROM_TABLE_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; width]`.
+/// - `table` must be valid for reads of `[u64; height * width]`.
+/// - `table` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_COPY_ROW_FROM_TABLE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_copy_row_from_table(z: *mut u64, table: *const u64, height: u64, width: u64, idx: u64) {
     core::arch::naked_asm!(

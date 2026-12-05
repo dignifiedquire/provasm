@@ -35,11 +35,45 @@
 // Uses 576 bytes of stack as scratch for nibble packing.
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mldsa_rej_uniform_eta4_VARIABLE_TIME`.
+/// Rejection sampling for ML-DSA secret key (eta = 4; parameter set 65).
+///
+/// ```text
+/// The x86 (AVX2) backend has a divergent interface from the Arm (NEON) one:
+/// x86 reads a fixed-size input buffer and a 2048-byte table, so it uses an
+/// _x86-suffixed symbol; Arm takes a variable buflen and a 4096-byte table.
+/// Inputs buf[buflen], buflen, table[4096] (uint8_t); output r[256] (signed 32-bit words)
+///
+/// Extracts up to 256 coefficients in the range [-4, 4] from a buffer of
+/// SHAKE256 output bytes. Each input byte contributes two 4-bit nibbles; a
+/// nibble is accepted iff its value is < 9 (rejection sampling for uniform
+/// distribution on {0, ..., 8}), and the accepted value n is mapped to
+/// (4 - n) stored as int32. Uses a 256-entry lookup table (table[i] is a
+/// 16-byte TBL index permutation for the 8-bit acceptance mask i) to
+/// compact accepted nibbles via NEON TBL/TBL2.
+///
+/// Inputs:
+///   r[256]    (int32_t, output)  — sampled coefficients; at most `outlen`
+///                                  written
+///   buf       (const uint8_t*)   — SHAKE256 output, buflen bytes
+///   buflen    (unsigned)         — number of bytes in buf (must be 8-divisible,
+///                                  >= 8)
+///   table[4096] (const uint8_t*) — 256 × 16-byte TBL permutation table
+///
+/// Output:
+///   return value (uint64_t)       — number of coefficients written (<= 256)
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i32; 256]`.
+/// - `buf` must be valid for reads of `[u8; buflen]`.
+/// - `table` must be valid for reads of `[u8; 4096]`, and hold the values of [`MLDSA_REJ_UNIFORM_ETA_TABLE`](super::super::tables::MLDSA_REJ_UNIFORM_ETA_TABLE).
+/// - `buflen` must be a multiple of 8.
+/// - `buflen` must be at least 8.
+///
+/// The theorem `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_rej_uniform_eta4_variable_time(r: *mut i32, buf: *const u8, buflen: u64, table: *const u8) -> u64 {

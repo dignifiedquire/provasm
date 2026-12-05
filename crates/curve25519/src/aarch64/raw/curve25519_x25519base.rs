@@ -44,11 +44,24 @@ macro_rules! table_offset {
     };
 }
 
-/// Runs the s2n-bignum routine `curve25519_x25519base`.
+/// x25519 function for curve25519 on base element 9.
+///
+/// ```text
+/// Input scalar[4]; output res[4]
+///
+/// Given a scalar n, returns the X coordinate of n * G where G = (9,...) is
+/// the standard generator. The scalar is first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `CURVE25519_X25519BASE_SUBROUTINE_CORRECT`.
+/// - `res` must be valid for reads and writes of `[u64; 4]`.
+/// - `scalar` must be valid for reads of `[u64; 4]`.
+///
+/// The theorem `CURVE25519_X25519BASE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_x25519base(res: *mut u64, scalar: *const u64) {
     core::arch::naked_asm!(

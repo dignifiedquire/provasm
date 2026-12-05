@@ -19,11 +19,24 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_normalize`.
+/// Normalize bignum in-place by shifting left till top bit is 1.
+///
+/// ```text
+/// Input z[k]; outputs function return (bits shifted left) and z[k]
+///
+/// Given a k-digit bignum z, this function shifts it left by its number of
+/// leading zero bits, to give result with top bit 1, unless the input number
+/// was 0. The return is the same as the output of bignum_clz, i.e. the number
+/// of bits shifted (nominally 64 * k in the case of zero input).
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_NORMALIZE_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+///
+/// The theorem `BIGNUM_NORMALIZE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_normalize(k: u64, z: *mut u64) -> u64 {

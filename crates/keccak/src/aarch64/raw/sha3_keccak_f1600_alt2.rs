@@ -26,11 +26,33 @@
 // Standard ARM ABI: X0 = a, X1 = rc
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `sha3_keccak_f1600_alt2`.
+/// Keccak-f1600 permutation for SHA3.
+///
+/// ```text
+/// On AArch64, sha3_keccak_f1600_alt needs FEAT_SHA3
+/// Inputs a[25], rc[24]; output a[25]
+///
+/// Thinking of the input/output array a as a row-major flattening of a
+/// 5x5 matrix of 64-bit words, this performs the Keccak-f1600 permutation,
+/// all 24 rounds with the distinct round constants rc[i] for each one. For
+/// correct operation, the input pointer rc should point at the standard
+/// round constants as in the specification:
+///
+///   https://keccak.team/keccak_specs_summary.html#roundConstants
+///
+/// This operation is at the core of SHA3 and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `SHA3_KECCAK_F1600_ALT2_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[u64; 25]`.
+/// - `rc` must be valid for reads of `[u64; 24]`, and hold the values of [`ROUND_CONSTANTS`](super::super::tables::ROUND_CONSTANTS).
+///
+/// The theorem `SHA3_KECCAK_F1600_ALT2_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn sha3_keccak_f1600_alt2(a: *mut u64, rc: *const u64) {
     core::arch::naked_asm!(

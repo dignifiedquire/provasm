@@ -2,54 +2,111 @@
 
 use super::{raw};
 
-/// Runs [`raw::bignum_add_p25519`] on arguments of the lengths and alignments it needs.
+/// Add modulo p\_25519, z := (x + y) mod p\_25519, assuming x and y reduced.
 ///
-/// The result is the one `BIGNUM_ADD_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[4], y[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_add_p25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_ADD_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_add_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_add_p25519(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_cmul_p25519`] on arguments of the lengths and alignments it needs.
+/// Multiply by a single word modulo p\_25519, z := (c \* x) mod p\_25519, assuming x reduced.
 ///
-/// The result is the one `BIGNUM_CMUL_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs c, x[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_cmul_p25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CMUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_cmul_p25519(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_cmul_p25519(z.as_mut_ptr(), c, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_cmul_p25519_alt`] on arguments of the lengths and alignments it needs.
+/// Multiply by a single word modulo p\_25519, z := (c \* x) mod p\_25519, assuming x reduced.
 ///
-/// The result is the one `BIGNUM_CMUL_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs c, x[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_cmul_p25519_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CMUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_cmul_p25519_alt(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_cmul_p25519_alt(z.as_mut_ptr(), c, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_double_p25519`] on arguments of the lengths and alignments it needs.
+/// Double modulo p\_25519, z := (2 \* x) mod p\_25519, assuming x reduced.
 ///
-/// The result is the one `BIGNUM_DOUBLE_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_double_p25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_DOUBLE_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_double_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_double_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_inv_p25519`] on arguments of the lengths and alignments it needs.
+/// Modular inverse modulo p\_25519 = 2^255 - 19.
 ///
-/// The result is the one `BIGNUM_INV_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output z[4]
+///
+/// Assuming the 4-digit input x is coprime to p_25519, i.e. is not divisible
+/// by it, returns z < p_25519 such that x * z == 1 (mod p_25519). Note that
+/// x does not need to be reduced modulo p_25519, but the output always is.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_inv_p25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_INV_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_inv_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_inv_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_invsqrt_p25519`] on arguments of the lengths and alignments it needs.
+/// Inverse square root modulo p\_25519.
 ///
-/// The result is the one `BIGNUM_INVSQRT_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output function return (Legendre symbol) and z[4]
+///
+/// Given a 4-digit input x, returns a modular inverse square root mod p_25519,
+/// i.e. a z such that x * z^2 == 1 (mod p_25519), whenever one exists. The
+/// inverse square root z is chosen so that its LSB is even (note that p_25519-z
+/// is another possibility). The function return is the Legendre/Jacobi symbol
+/// (x//p_25519), which indicates whether indeed x has a modular inverse square
+/// root and hence whether the result is meaningful:
+///
+///   0: x is divisible by p_25519 so trivially there is no inverse square root
+///  +1: x is coprime to p_25519 and z is indeed an inverse square root
+///  -1: x is coprime to p_25519 but there is no (inverse or direct) square root
+/// ```
+///
+/// The argument types carry what [`raw::bignum_invsqrt_p25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_INVSQRT_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_invsqrt_p25519(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -57,9 +114,27 @@ pub fn bignum_invsqrt_p25519(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
     unsafe { raw::bignum_invsqrt_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_invsqrt_p25519_alt`] on arguments of the lengths and alignments it needs.
+/// Inverse square root modulo p\_25519.
 ///
-/// The result is the one `BIGNUM_INVSQRT_P25519_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output function return (Legendre symbol) and z[4]
+///
+/// Given a 4-digit input x, returns a modular inverse square root mod p_25519,
+/// i.e. a z such that x * z^2 == 1 (mod p_25519), whenever one exists. The
+/// inverse square root z is chosen so that its LSB is even (note that p_25519-z
+/// is another possibility). The function return is the Legendre/Jacobi symbol
+/// (x//p_25519), which indicates whether indeed x has a modular inverse square
+/// root and hence whether the result is meaningful:
+///
+///   0: x is divisible by p_25519 so trivially there is no inverse square root
+///  +1: x is coprime to p_25519 and z is indeed an inverse square root
+///  -1: x is coprime to p_25519 but there is no (inverse or direct) square root
+/// ```
+///
+/// The argument types carry what [`raw::bignum_invsqrt_p25519_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_INVSQRT_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_invsqrt_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -67,27 +142,61 @@ pub fn bignum_invsqrt_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
     unsafe { raw::bignum_invsqrt_p25519_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_madd_n25519`] on arguments of the lengths and alignments it needs.
+/// Multiply-add modulo the order of the curve25519/edwards25519 basepoint.
 ///
-/// The result is the one `BIGNUM_MADD_N25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[4], y[4], c[4]; output z[4]
+///
+/// Performs z := (x * y + c) mod n_25519, where the modulus is
+/// n_25519 = 2^252 + 27742317777372353535851937790883648493, the
+/// order of the curve25519/edwards25519 basepoint. The result z
+/// and the inputs x, y and c are all 4 digits (256 bits).
+/// ```
+///
+/// The argument types carry what [`raw::bignum_madd_n25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MADD_N25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_madd_n25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], c: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_madd_n25519(z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), c.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_madd_n25519_alt`] on arguments of the lengths and alignments it needs.
+/// Multiply-add modulo the order of the curve25519/edwards25519 basepoint.
 ///
-/// The result is the one `BIGNUM_MADD_N25519_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[4], y[4], c[4]; output z[4]
+///
+/// Performs z := (x * y + c) mod n_25519, where the modulus is
+/// n_25519 = 2^252 + 27742317777372353535851937790883648493, the
+/// order of the curve25519/edwards25519 basepoint. The result z
+/// and the inputs x, y and c are all 4 digits (256 bits).
+/// ```
+///
+/// The argument types carry what [`raw::bignum_madd_n25519_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MADD_N25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_madd_n25519_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], c: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_madd_n25519_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), c.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_mod_m25519`] on arguments of the lengths and alignments it needs.
+/// Reduce modulo group order, z := x mod m\_25519.
 ///
-/// The result is the one `BIGNUM_MOD_M25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output z[4]
+///
+/// Reduction is modulo the group order of curve25519/edwards25519.
+/// This is the full group order, 8 * the standard basepoint order.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_mod_m25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MOD_M25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_mod_m25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -96,18 +205,38 @@ pub fn bignum_mod_m25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
     unsafe { raw::bignum_mod_m25519(z.as_mut_ptr(), k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_mod_m25519_4`] on arguments of the lengths and alignments it needs.
+/// Reduce modulo group order, z := x mod m\_25519.
 ///
-/// The result is the one `BIGNUM_MOD_M25519_4_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output z[4]
+///
+/// Reduction is modulo the group order of curve25519/edwards25519.
+/// This is the full group order, 8 * the standard basepoint order.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_mod_m25519_4`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MOD_M25519_4_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_mod_m25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_mod_m25519_4(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_mod_n25519`] on arguments of the lengths and alignments it needs.
+/// Reduce modulo basepoint order, z := x mod n\_25519.
 ///
-/// The result is the one `BIGNUM_MOD_N25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output z[4]
+///
+/// Reduction is modulo the order of the curve25519/edwards25519 basepoint,
+/// which is n_25519 = 2^252 + 27742317777372353535851937790883648493
+/// ```
+///
+/// The argument types carry what [`raw::bignum_mod_n25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MOD_N25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_mod_n25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -116,81 +245,157 @@ pub fn bignum_mod_n25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
     unsafe { raw::bignum_mod_n25519(z.as_mut_ptr(), k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_mod_n25519_4`] on arguments of the lengths and alignments it needs.
+/// Reduce modulo basepoint order, z := x mod n\_25519.
 ///
-/// The result is the one `BIGNUM_MOD_N25519_4_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output z[4]
+///
+/// Reduction is modulo the order of the curve25519/edwards25519 basepoint.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_mod_n25519_4`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MOD_N25519_4_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_mod_n25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_mod_n25519_4(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_mod_p25519_4`] on arguments of the lengths and alignments it needs.
+/// Reduce modulo field characteristic, z := x mod p\_25519.
 ///
-/// The result is the one `BIGNUM_MOD_P25519_4_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_mod_p25519_4`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MOD_P25519_4_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_mod_p25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_mod_p25519_4(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_mul_p25519`] on arguments of the lengths and alignments it needs.
+/// Multiply modulo p\_25519, z := (x \* y) mod p\_25519.
 ///
-/// The result is the one `BIGNUM_MUL_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[4], y[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_mul_p25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_mul_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_mul_p25519(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_mul_p25519_alt`] on arguments of the lengths and alignments it needs.
+/// Multiply modulo p\_25519, z := (x \* y) mod p\_25519.
 ///
-/// The result is the one `BIGNUM_MUL_P25519_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[4], y[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_mul_p25519_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MUL_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_mul_p25519_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_mul_p25519_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_neg_p25519`] on arguments of the lengths and alignments it needs.
+/// Negate modulo p\_25519, z := (-x) mod p\_25519, assuming x reduced.
 ///
-/// The result is the one `BIGNUM_NEG_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_neg_p25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_NEG_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_neg_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_neg_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_optneg_p25519`] on arguments of the lengths and alignments it needs.
+/// Optionally negate modulo p\_25519, z := (-x) mod p\_25519 (if p nonzero) or z := x (if p zero), assuming x reduced.
 ///
-/// The result is the one `BIGNUM_OPTNEG_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p, x[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_optneg_p25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_OPTNEG_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_optneg_p25519(z: &mut [u64; 4], p: u64, x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_optneg_p25519(z.as_mut_ptr(), p, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_sqr_p25519`] on arguments of the lengths and alignments it needs.
+/// Square modulo p\_25519, z := (x^2) mod p\_25519.
 ///
-/// The result is the one `BIGNUM_SQR_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_sqr_p25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_SQR_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_sqr_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_sqr_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_sqr_p25519_alt`] on arguments of the lengths and alignments it needs.
+/// Square modulo p\_25519, z := (x^2) mod p\_25519.
 ///
-/// The result is the one `BIGNUM_SQR_P25519_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_sqr_p25519_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_SQR_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_sqr_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_sqr_p25519_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_sqrt_p25519`] on arguments of the lengths and alignments it needs.
+/// Square root modulo p\_25519.
 ///
-/// The result is the one `BIGNUM_SQRT_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output function return (Legendre symbol) and z[4]
+///
+/// Given a 4-digit input x, returns a modular square root mod p_25519, i.e.
+/// a z such that z^2 == x (mod p_25519), whenever one exists. The square
+/// root z is chosen so that its LSB is even (note that p_25519 - z is
+/// another square root). The function return is the Legendre/Jacobi symbol
+/// (x//p_25519), which indicates whether indeed x has a modular square root
+/// and hence whether the result is meaningful:
+///
+///   0: x is divisible by p_25519 and z is the square root 0
+///  +1: x is coprime to p_25519 and z is a square root
+///  -1: x is coprime to p_25519 but not a quadratic residue
+/// ```
+///
+/// The argument types carry what [`raw::bignum_sqrt_p25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_SQRT_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_sqrt_p25519(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -198,9 +403,27 @@ pub fn bignum_sqrt_p25519(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
     unsafe { raw::bignum_sqrt_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_sqrt_p25519_alt`] on arguments of the lengths and alignments it needs.
+/// Square root modulo p\_25519.
 ///
-/// The result is the one `BIGNUM_SQRT_P25519_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[4]; output function return (Legendre symbol) and z[4]
+///
+/// Given a 4-digit input x, returns a modular square root mod p_25519, i.e.
+/// a z such that z^2 == x (mod p_25519), whenever one exists. The square
+/// root z is chosen so that its LSB is even (note that p_25519 - z is
+/// another square root). The function return is the Legendre/Jacobi symbol
+/// (x//p_25519), which indicates whether indeed x has a modular square root
+/// and hence whether the result is meaningful:
+///
+///   0: x is divisible by p_25519 and z is the square root 0
+///  +1: x is coprime to p_25519 and z is a square root
+///  -1: x is coprime to p_25519 but not a quadratic residue
+/// ```
+///
+/// The argument types carry what [`raw::bignum_sqrt_p25519_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_SQRT_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_sqrt_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -208,126 +431,318 @@ pub fn bignum_sqrt_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
     unsafe { raw::bignum_sqrt_p25519_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_sub_p25519`] on arguments of the lengths and alignments it needs.
+/// Subtract modulo p\_25519, z := (x - y) mod p\_25519, assuming x and y reduced.
 ///
-/// The result is the one `BIGNUM_SUB_P25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[4], y[4]; output z[4]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_sub_p25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_SUB_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_sub_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_sub_p25519(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
-/// Runs [`raw::curve25519_ladderstep`] on arguments of the lengths and alignments it needs.
+/// Montgomery ladder step for curve25519.
 ///
-/// The result is the one `CURVE25519_LADDERSTEP_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs point[8], pp[16], b; output rr[16]
+///
+/// If point = (X,1) and pp = (n * (X,1),[n+1] * (X,1)) then the output
+/// rr = (n' * (X,1),[n'+1] * (X,1)) where n' = 2 * n + b, with input
+/// b assumed to be 0 or 1; in this setting, each pair (X,Z) is assumed to
+/// be a projective y-free representation of an affine curve25519 point
+/// (X/Z,y), with the initial "differential" point having Z = 1 and X its
+/// affine x coordinate. In other words, the ladderstep operation is a
+/// combination of doubling, differential addition and optional swapping.
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_ladderstep`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_LADDERSTEP_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_ladderstep(rr: &mut [u64; 16], point: &[u64; 8], pp: &[u64; 16], b: u64) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_ladderstep(rr.as_mut_ptr(), point.as_ptr(), pp.as_ptr(), b) }
 }
 
-/// Runs [`raw::curve25519_ladderstep_alt`] on arguments of the lengths and alignments it needs.
+/// Montgomery ladder step for curve25519.
 ///
-/// The result is the one `CURVE25519_LADDERSTEP_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs point[8], pp[16], b; output rr[16]
+///
+/// If point = (X,1) and pp = (n * (X,1),[n+1] * (X,1)) then the output
+/// rr = (n' * (X,1),[n'+1] * (X,1)) where n' = 2 * n + b, with input
+/// b assumed to be 0 or 1; in this setting, each pair (X,Z) is assumed to
+/// be a projective y-free representation of an affine curve25519 point
+/// (X/Z,y), with the initial "differential" point having Z = 1 and X its
+/// affine x coordinate. In other words, the ladderstep operation is a
+/// combination of doubling, differential addition and optional swapping.
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_ladderstep_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_LADDERSTEP_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_ladderstep_alt(rr: &mut [u64; 16], point: &[u64; 8], pp: &[u64; 16], b: u64) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_ladderstep_alt(rr.as_mut_ptr(), point.as_ptr(), pp.as_ptr(), b) }
 }
 
-/// Runs [`raw::curve25519_pxscalarmul`] on arguments of the lengths and alignments it needs.
+/// Projective scalar multiplication, x coordinate only, for curve25519.
 ///
-/// The result is the one `CURVE25519_PXSCALARMUL_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs scalar[4], point[4]; output res[8]
+///
+/// Given the X coordinate of an input point = (X,Y) on curve25519, which
+/// could also be part of a projective representation (X,Y,1) of the same
+/// point, returns a projective representation (X,Z) = scalar * point, where
+/// scalar is a 256-bit number. The corresponding affine form is (X/Z,Y'),
+/// X/Z meaning division modulo 2^255-19, and Y' not being computed by
+/// this function (nor is any Y coordinate of the input point used).
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_pxscalarmul`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_PXSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_pxscalarmul(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_pxscalarmul(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
-/// Runs [`raw::curve25519_pxscalarmul_alt`] on arguments of the lengths and alignments it needs.
+/// Projective scalar multiplication, x coordinate only, for curve25519.
 ///
-/// The result is the one `CURVE25519_PXSCALARMUL_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs scalar[4], point[4]; output res[8]
+///
+/// Given the X coordinate of an input point = (X,Y) on curve25519, which
+/// could also be part of a projective representation (X,Y,1) of the same
+/// point, returns a projective representation (X,Z) = scalar * point, where
+/// scalar is a 256-bit number. The corresponding affine form is (X/Z,Y'),
+/// X/Z meaning division modulo 2^255-19, and Y' not being computed by
+/// this function (nor is any Y coordinate of the input point used).
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_pxscalarmul_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_PXSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_pxscalarmul_alt(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_pxscalarmul_alt(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
-/// Runs [`raw::curve25519_x25519`] on arguments of the lengths and alignments it needs.
+/// x25519 function for curve25519.
 ///
-/// The result is the one `CURVE25519_X25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs scalar[4], point[4]; output res[4]
+///
+/// Given a scalar n and the X coordinate of an input point P = (X,Y) on
+/// curve25519 (Y can live in any extension field of characteristic 2^255-19),
+/// this returns the X coordinate of n * P = (X, Y), or 0 when n * P is the
+/// point at infinity. Both n and X inputs are first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748);
+/// in particular the lower three bits of n are set to zero. Does not implement
+/// the zero-check specified in Section 6.1.
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_x25519`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_X25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_x25519(res: &mut [u64; 4], scalar: &[u64; 4], point: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_x25519(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
-/// Runs [`raw::curve25519_x25519_alt`] on arguments of the lengths and alignments it needs.
+/// x25519 function for curve25519.
 ///
-/// The result is the one `CURVE25519_X25519_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs scalar[4], point[4]; output res[4]
+///
+/// Given a scalar n and the X coordinate of an input point P = (X,Y) on
+/// curve25519 (Y can live in any extension field of characteristic 2^255-19),
+/// this returns the X coordinate of n * P = (X, Y), or 0 when n * P is the
+/// point at infinity. Both n and X inputs are first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748);
+/// in particular the lower three bits of n are set to zero. Does not implement
+/// the zero-check specified in Section 6.1.
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_x25519_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_X25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_x25519_alt(res: &mut [u64; 4], scalar: &[u64; 4], point: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_x25519_alt(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
-/// Runs [`raw::curve25519_x25519_byte`] on arguments of the lengths and alignments it needs.
+/// x25519 function for curve25519 (byte array arguments).
 ///
-/// The result is the one `CURVE25519_X25519_BYTE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs scalar[32] (bytes), point[32] (bytes); output res[32] (bytes)
+///
+/// Given a scalar n and the X coordinate of an input point P = (X,Y) on
+/// curve25519 (Y can live in any extension field of characteristic 2^255-19),
+/// this returns the X coordinate of n * P = (X, Y), or 0 when n * P is the
+/// point at infinity. Both n and X inputs are first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748);
+/// in particular the lower three bits of n are set to zero. Does not implement
+/// the zero-check specified in Section 6.1.
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_x25519_byte`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_X25519_BYTE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_x25519_byte(res: &mut [u8; 32], scalar: &[u8; 32], point: &[u8; 32]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_x25519_byte(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
-/// Runs [`raw::curve25519_x25519_byte_alt`] on arguments of the lengths and alignments it needs.
+/// x25519 function for curve25519 (byte array arguments).
 ///
-/// The result is the one `CURVE25519_X25519_BYTE_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs scalar[32] (bytes), point[32] (bytes); output res[32] (bytes)
+///
+/// Given a scalar n and the X coordinate of an input point P = (X,Y) on
+/// curve25519 (Y can live in any extension field of characteristic 2^255-19),
+/// this returns the X coordinate of n * P = (X, Y), or 0 when n * P is the
+/// point at infinity. Both n and X inputs are first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748);
+/// in particular the lower three bits of n are set to zero. Does not implement
+/// the zero-check specified in Section 6.1.
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_x25519_byte_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_X25519_BYTE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_x25519_byte_alt(res: &mut [u8; 32], scalar: &[u8; 32], point: &[u8; 32]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_x25519_byte_alt(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
-/// Runs [`raw::curve25519_x25519base`] on arguments of the lengths and alignments it needs.
+/// x25519 function for curve25519 on base element 9.
 ///
-/// The result is the one `CURVE25519_X25519BASE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input scalar[4]; output res[4]
+///
+/// Given a scalar n, returns the X coordinate of n * G where G = (9,...) is
+/// the standard generator. The scalar is first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_x25519base`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_X25519BASE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_x25519base(res: &mut [u64; 4], scalar: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_x25519base(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
-/// Runs [`raw::curve25519_x25519base_alt`] on arguments of the lengths and alignments it needs.
+/// x25519 function for curve25519 on base element 9.
 ///
-/// The result is the one `CURVE25519_X25519BASE_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input scalar[4]; output res[4]
+///
+/// Given a scalar n, returns the X coordinate of n * G where G = (9,...) is
+/// the standard generator. The scalar is first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_x25519base_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_X25519BASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_x25519base_alt(res: &mut [u64; 4], scalar: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_x25519base_alt(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
-/// Runs [`raw::curve25519_x25519base_byte`] on arguments of the lengths and alignments it needs.
+/// x25519 function for curve25519 on base element 9 (byte array arguments).
 ///
-/// The result is the one `CURVE25519_X25519BASE_BYTE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input scalar[32] (bytes); output res[32] (bytes)
+///
+/// Given a scalar n, returns the X coordinate of n * G where G = (9,...) is
+/// the standard generator. The scalar is first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_x25519base_byte`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_X25519BASE_BYTE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_x25519base_byte(res: &mut [u8; 32], scalar: &[u8; 32]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_x25519base_byte(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
-/// Runs [`raw::curve25519_x25519base_byte_alt`] on arguments of the lengths and alignments it needs.
+/// x25519 function for curve25519 on base element 9 (byte array arguments).
 ///
-/// The result is the one `CURVE25519_X25519BASE_BYTE_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input scalar[32] (bytes); output res[32] (bytes)
+///
+/// Given a scalar n, returns the X coordinate of n * G where G = (9,...) is
+/// the standard generator. The scalar is first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
+/// ```
+///
+/// The argument types carry what [`raw::curve25519_x25519base_byte_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `CURVE25519_X25519BASE_BYTE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn curve25519_x25519base_byte_alt(res: &mut [u8; 32], scalar: &[u8; 32]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::curve25519_x25519base_byte_alt(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_decode`] on arguments of the lengths and alignments it needs.
+/// Decode compressed 256-bit form of edwards25519 point.
 ///
-/// The result is the one `EDWARDS25519_DECODE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input c[32] (bytes); output function return and z[8]
+///
+/// This interprets the input byte string as a little-endian number
+/// representing a point (x,y) on the edwards25519 curve, encoded as
+/// 2^255 * x_0 + y where x_0 is the least significant bit of x. It
+/// returns the full pair of coordinates x (at z) and y (at z+4). The
+/// return code is 0 for success and 1 for failure, which means that
+/// the input does not correspond to the encoding of any edwards25519
+/// point. This can happen for three reasons, where y = the lowest
+/// 255 bits of the input:
+///
+///  * y >= p_25519
+///    Input y coordinate is not reduced
+///  * (y^2 - 1) * (1 + d_25519 * y^2) has no modular square root
+///    There is no x such that (x,y) is on the curve
+///  * y^2 = 1 and top bit of input is set
+///    Cannot be the canonical encoding of (0,1) or (0,-1)
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_decode`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_DECODE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn edwards25519_decode(z: &mut [u64; 8], c: &[u8; 32]) -> u64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -335,9 +750,32 @@ pub fn edwards25519_decode(z: &mut [u64; 8], c: &[u8; 32]) -> u64 {
     unsafe { raw::edwards25519_decode(z.as_mut_ptr(), c.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_decode_alt`] on arguments of the lengths and alignments it needs.
+/// Decode compressed 256-bit form of edwards25519 point.
 ///
-/// The result is the one `EDWARDS25519_DECODE_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input c[32] (bytes); output function return and z[8]
+///
+/// This interprets the input byte string as a little-endian number
+/// representing a point (x,y) on the edwards25519 curve, encoded as
+/// 2^255 * x_0 + y where x_0 is the least significant bit of x. It
+/// returns the full pair of coordinates x (at z) and y (at z+4). The
+/// return code is 0 for success and 1 for failure, which means that
+/// the input does not correspond to the encoding of any edwards25519
+/// point. This can happen for three reasons, where y = the lowest
+/// 255 bits of the input:
+///
+///  * y >= p_25519
+///    Input y coordinate is not reduced
+///  * (y^2 - 1) * (1 + d_25519 * y^2) has no modular square root
+///    There is no x such that (x,y) is on the curve
+///  * y^2 = 1 and top bit of input is set
+///    Cannot be the canonical encoding of (0,1) or (0,-1)
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_decode_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_DECODE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn edwards25519_decode_alt(z: &mut [u64; 8], c: &[u8; 32]) -> u64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -345,117 +783,289 @@ pub fn edwards25519_decode_alt(z: &mut [u64; 8], c: &[u8; 32]) -> u64 {
     unsafe { raw::edwards25519_decode_alt(z.as_mut_ptr(), c.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_encode`] on arguments of the lengths and alignments it needs.
+/// Encode edwards25519 point into compressed form as 256-bit number.
 ///
-/// The result is the one `EDWARDS25519_ENCODE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input p[8]; output z[32] (bytes)
+///
+/// This assumes that the input buffer p points to a pair of 256-bit
+/// numbers x (at p) and y (at p+4) representing a point (x,y) on the
+/// edwards25519 curve. It is assumed that both x and y are < p_25519
+/// but there is no checking of this, nor of the fact that (x,y) is
+/// in fact on the curve.
+///
+/// The output in z is a little-endian array of bytes corresponding to
+/// the standard compressed encoding of a point as 2^255 * x_0 + y
+/// where x_0 is the least significant bit of x.
+/// See "https://datatracker.ietf.org/doc/html/rfc8032#section-5.1.2"
+/// In this implementation, y is simply truncated to 255 bits, but if
+/// it is reduced mod p_25519 as expected this does not affect values.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_encode`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_ENCODE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_encode(z: &mut [u8; 32], p: &[u64; 8]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_encode(z.as_mut_ptr(), p.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_epadd`] on arguments of the lengths and alignments it needs.
+/// Extended projective addition for edwards25519.
 ///
-/// The result is the one `EDWARDS25519_EPADD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p1[16], p2[16]; output p3[16]
+///
+/// The output p3 and both inputs p1 and p2 are points (x,y) on
+/// edwards25519 represented in extended projective quadruples (X,Y,Z,T)
+/// where x = X / Z, y = Y / Z and x * y = T / Z.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_epadd`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_EPADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_epadd(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 16]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_epadd(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_epadd_alt`] on arguments of the lengths and alignments it needs.
+/// Extended projective addition for edwards25519.
 ///
-/// The result is the one `EDWARDS25519_EPADD_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p1[16], p2[16]; output p3[16]
+///
+/// The output p3 and both inputs p1 and p2 are points (x,y) on
+/// edwards25519 represented in extended projective quadruples (X,Y,Z,T)
+/// where x = X / Z, y = Y / Z and x * y = T / Z.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_epadd_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_EPADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_epadd_alt(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 16]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_epadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_epdouble`] on arguments of the lengths and alignments it needs.
+/// Extended projective doubling for edwards25519.
 ///
-/// The result is the one `EDWARDS25519_EPDOUBLE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p1[12]; output p3[16]
+///
+/// If p1 is a point on edwards25519, returns its double p3 = 2 * p1.
+/// The output p3 is in extended projective coordinates, representing
+/// affine (x,y) by a quadruple (X,Y,Z,T) where x = X / Z, y = Y / Z
+/// and x * y = T / Z. The input p1 may also be in the same extended
+/// projective representation, but the final T field is not used so
+/// a more basic projective triple (X,Y,Z) suffices.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_epdouble`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_EPDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_epdouble(p3: &mut [u64; 16], p1: &[u64; 12]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_epdouble(p3.as_mut_ptr(), p1.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_epdouble_alt`] on arguments of the lengths and alignments it needs.
+/// Extended projective doubling for edwards25519.
 ///
-/// The result is the one `EDWARDS25519_EPDOUBLE_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p1[12]; output p3[16]
+///
+/// If p1 is a point on edwards25519, returns its double p3 = 2 * p1.
+/// The output p3 is in extended projective coordinates, representing
+/// affine (x,y) by a quadruple (X,Y,Z,T) where x = X / Z, y = Y / Z
+/// and x * y = T / Z. The input p1 may also be in the same extended
+/// projective representation, but the final T field is not used so
+/// a more basic projective triple (X,Y,Z) suffices.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_epdouble_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_EPDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_epdouble_alt(p3: &mut [u64; 16], p1: &[u64; 12]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_epdouble_alt(p3.as_mut_ptr(), p1.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_pdouble`] on arguments of the lengths and alignments it needs.
+/// Projective doubling for edwards25519.
 ///
-/// The result is the one `EDWARDS25519_PDOUBLE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p1[12]; output p3[12]
+///
+/// If p1 is a point on edwards25519, returns its double p3 = 2 * p1.
+/// Input and output are in pure projective coordinates, representing
+/// an affine (x,y) by a triple (X,Y,Z) where x = X / Z, y = Y / Z.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_pdouble`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_PDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_pdouble(p3: &mut [u64; 12], p1: &[u64; 12]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_pdouble(p3.as_mut_ptr(), p1.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_pdouble_alt`] on arguments of the lengths and alignments it needs.
+/// Projective doubling for edwards25519.
 ///
-/// The result is the one `EDWARDS25519_PDOUBLE_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p1[12]; output p3[12]
+///
+/// If p1 is a point on edwards25519, returns its double p3 = 2 * p1.
+/// Input and output are in pure projective coordinates, representing
+/// an affine (x,y) by a triple (X,Y,Z) where x = X / Z, y = Y / Z.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_pdouble_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_PDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_pdouble_alt(p3: &mut [u64; 12], p1: &[u64; 12]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_pdouble_alt(p3.as_mut_ptr(), p1.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_pepadd`] on arguments of the lengths and alignments it needs.
+/// Extended projective + precomputed mixed addition for edwards25519.
 ///
-/// The result is the one `EDWARDS25519_PEPADD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p1[16], p2[12]; output p3[16]
+///
+/// The output p3 and the first input p1 are points (x,y) on edwards25519
+/// represented in extended projective quadruples (X,Y,Z,T) where
+/// x = X / Z, y = Y / Z and x * y = T / Z. The second input p2 is a triple
+/// encoding its point (x,y) as (y - x,y + x,2 * d * x * y) where d is the
+/// usual Edwards curve parameter for edwards25519.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_pepadd`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_PEPADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_pepadd(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 12]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_pepadd(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_pepadd_alt`] on arguments of the lengths and alignments it needs.
+/// Extended projective + precomputed mixed addition for edwards25519.
 ///
-/// The result is the one `EDWARDS25519_PEPADD_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p1[16], p2[12]; output p3[16]
+///
+/// The output p3 and the first input p1 are points (x,y) on edwards25519
+/// represented in extended projective quadruples (X,Y,Z,T) where
+/// x = X / Z, y = Y / Z and x * y = T / Z. The second input p2 is a triple
+/// encoding its point (x,y) as (y - x,y + x,2 * d * x * y) where d is the
+/// usual Edwards curve parameter for edwards25519.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_pepadd_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_PEPADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_pepadd_alt(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 12]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_pepadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_scalarmulbase`] on arguments of the lengths and alignments it needs.
+/// Scalar multiplication by standard basepoint for edwards25519 (Ed25519).
 ///
-/// The result is the one `EDWARDS25519_SCALARMULBASE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input scalar[4]; output res[8]
+///
+/// Given a scalar n, returns point (X,Y) = n * B where B = (...,4/5) is
+/// the standard basepoint for the edwards25519 (Ed25519) curve.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_scalarmulbase`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_SCALARMULBASE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_scalarmulbase(res: &mut [u64; 8], scalar: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_scalarmulbase(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_scalarmulbase_alt`] on arguments of the lengths and alignments it needs.
+/// Scalar multiplication by standard basepoint for edwards25519 (Ed25519).
 ///
-/// The result is the one `EDWARDS25519_SCALARMULBASE_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input scalar[4]; output res[8]
+///
+/// Given a scalar n, returns point (X,Y) = n * B where B = (...,4/5) is
+/// the standard basepoint for the edwards25519 (Ed25519) curve.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_scalarmulbase_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_SCALARMULBASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_scalarmulbase_alt(res: &mut [u64; 8], scalar: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_scalarmulbase_alt(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_scalarmuldouble`] on arguments of the lengths and alignments it needs.
+/// Double scalar multiplication for edwards25519, fresh and base point.
 ///
-/// The result is the one `EDWARDS25519_SCALARMULDOUBLE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input scalar[4], point[8], bscalar[4]; output res[8]
+///
+/// Given scalar = n, point = P and bscalar = m, returns in res
+/// the point (X,Y) = n * P + m * B where B = (...,4/5) is
+/// the standard basepoint for the edwards25519 (Ed25519) curve.
+///
+/// Both 256-bit coordinates of the input point P are implicitly
+/// reduced modulo 2^255-19 if they are not already in reduced form,
+/// but the conventional usage is that they *are* already reduced.
+/// The scalars can be arbitrary 256-bit numbers but may also be
+/// considered as implicitly reduced modulo the group order.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_scalarmuldouble`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_SCALARMULDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_scalarmuldouble(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 8], bscalar: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::edwards25519_scalarmuldouble(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr(), bscalar.as_ptr()) }
 }
 
-/// Runs [`raw::edwards25519_scalarmuldouble_alt`] on arguments of the lengths and alignments it needs.
+/// Double scalar multiplication for edwards25519, fresh and base point.
 ///
-/// The result is the one `EDWARDS25519_SCALARMULDOUBLE_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input scalar[4], point[8], bscalar[4]; output res[8]
+///
+/// Given scalar = n, point = P and bscalar = m, returns in res
+/// the point (X,Y) = n * P + m * B where B = (...,4/5) is
+/// the standard basepoint for the edwards25519 (Ed25519) curve.
+///
+/// Both 256-bit coordinates of the input point P are implicitly
+/// reduced modulo 2^255-19 if they are not already in reduced form,
+/// but the conventional usage is that they *are* already reduced.
+/// The scalars can be arbitrary 256-bit numbers but may also be
+/// considered as implicitly reduced modulo the group order.
+/// ```
+///
+/// The argument types carry what [`raw::edwards25519_scalarmuldouble_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `EDWARDS25519_SCALARMULDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn edwards25519_scalarmuldouble_alt(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 8], bscalar: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.

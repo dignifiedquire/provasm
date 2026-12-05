@@ -14,11 +14,19 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_nonzero`.
+/// Test bignum for nonzero-ness x =/= 0.
+///
+/// ```text
+/// Input x[k]; output function return
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_NONZERO_SUBROUTINE_CORRECT`.
+/// - `x` must be valid for reads of `[u64; k]`.
+///
+/// The theorem `BIGNUM_NONZERO_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_nonzero(k: u64, x: *const u64) -> u64 {

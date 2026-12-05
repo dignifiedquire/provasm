@@ -21,11 +21,26 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_cdiv_exact`.
+/// Divide by a single word, z := x / m when known to be exact.
+///
+/// ```text
+/// Inputs x[n], m; output z[k]
+///
+/// Does the "z := x / m" operation where x is n digits and result z is k,
+/// *assuming* that m is nonzero and that the input x is in fact an
+/// exact multiple of m. (If this isn't known, use the general bignum_cdiv
+/// function instead.) In general the result is truncated to k digits.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_CDIV_EXACT_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of `[u64; n]`.
+/// - `x` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_CDIV_EXACT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_cdiv_exact(k: u64, z: *mut u64, n: u64, x: *const u64, m: u64) {
     core::arch::naked_asm!(

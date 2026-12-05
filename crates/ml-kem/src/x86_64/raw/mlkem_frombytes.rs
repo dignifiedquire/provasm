@@ -19,11 +19,25 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `mlkem_frombytes`.
+/// Unpack ML-KEM polynomial coefficients.
+///
+/// ```text
+/// Input a[384] (bytes); output r[256] (signed 16-bit words)
+///
+/// This accepts an array of 384 bytes and unpacks them into 256 16-bit numbers
+/// in the range 0 <= a[i] < 2^12 (typically they will be < 3329, the ML-KEM prime).
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLKEM_FROMBYTES_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i16; 256]` and aligned to 32 bytes.
+/// - `a` must be valid for reads of `[u8; 384]`.
+/// - `a` and `r` must not overlap.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLKEM_FROMBYTES_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mlkem_frombytes(r: *mut i16, a: *const u8) {
     core::arch::naked_asm!(

@@ -19,11 +19,32 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_modinv`.
+/// Invert modulo m, z = (1/a) mod b, assuming b is an odd number \> 1, a coprime to b.
+///
+/// ```text
+/// Inputs a[k], b[k]; output z[k]; temporary buffer t[>=3*k]
+///
+/// k-digit (digit=64 bits) "z := a^-1 mod b" (modular inverse of a modulo b)
+/// using t as a temporary buffer (t at least 3*k words = 24*k bytes), and
+/// assuming that a and b are coprime *and* that b is an odd number > 1.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MODINV_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `a` must be valid for reads of `[u64; k]`.
+/// - `b` must be valid for reads of `[u64; k]`.
+/// - `t` must be valid for reads and writes of `[u64; 3 * k]`.
+/// - `t` and `a` must not overlap.
+/// - `t` and `b` must not overlap.
+/// - `t` and `z` must not overlap.
+/// - `a` and `z` must not overlap.
+/// - `b` and `z` must not overlap.
+/// - `k` must be less than 144115188075855872.
+///
+/// The theorem `BIGNUM_MODINV_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, b: *const u64, t: *mut u64) {
     core::arch::naked_asm!(

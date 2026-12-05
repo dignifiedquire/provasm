@@ -17,11 +17,25 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_mux`.
+/// Multiplex/select z := x (if p nonzero) or z := y (if p zero).
+///
+/// ```text
+/// Inputs p, x[k], y[k]; output z[k]
+///
+/// It is assumed that all numbers x, y and z have the same size k digits.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MUX_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of `[u64; k]`.
+/// - `y` must be valid for reads of `[u64; k]`.
+/// - `x` and `z` must not overlap.
+/// - `y` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_MUX_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mux(p: u64, k: u64, z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(

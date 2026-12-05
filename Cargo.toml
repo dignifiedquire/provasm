@@ -50,3 +50,9 @@ unnecessary_safety_comment = "warn"
 unused_async = "warn"
 unwrap_in_result = "warn"
 unwrap_used = "warn"
+
+[profile.dev.package.num-bigint]
+opt-level = 3
+
+[profile.dev.package.provasm-test-support]
+opt-level = 3

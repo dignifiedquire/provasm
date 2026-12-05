@@ -26,11 +26,32 @@
 // Microsoft x64 ABI:   RCX = z, RDX = x
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `bignum_sqrt_p25519`.
+/// Square root modulo p\_25519.
+///
+/// ```text
+/// Input x[4]; output function return (Legendre symbol) and z[4]
+///
+/// Given a 4-digit input x, returns a modular square root mod p_25519, i.e.
+/// a z such that z^2 == x (mod p_25519), whenever one exists. The square
+/// root z is chosen so that its LSB is even (note that p_25519 - z is
+/// another square root). The function return is the Legendre/Jacobi symbol
+/// (x//p_25519), which indicates whether indeed x has a modular square root
+/// and hence whether the result is meaningful:
+///
+///   0: x is divisible by p_25519 and z is the square root 0
+///  +1: x is coprime to p_25519 and z is a square root
+///  -1: x is coprime to p_25519 but not a quadratic residue
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_SQRT_P25519_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 4]`.
+/// - `x` must be valid for reads of `[u64; 4]`.
+/// - The CPU must have ADX and BMI2.
+///
+/// The theorem `BIGNUM_SQRT_P25519_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_sqrt_p25519(z: *mut u64, x: *const u64) -> i64 {

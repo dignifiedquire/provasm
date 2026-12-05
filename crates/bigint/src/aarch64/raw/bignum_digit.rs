@@ -18,11 +18,23 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_digit`.
+/// Select digit x\[n\].
+///
+/// ```text
+/// Inputs x[k], n; output function return
+///
+/// n'th digit of a k-digit (digit=64 bits) bignum, in constant-time style.
+/// Indexing starts at 0, which is the least significant digit (little-endian).
+/// Returns zero if n >= k, i.e. we read a digit off the end of the bignum.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_DIGIT_SUBROUTINE_CORRECT`.
+/// - `x` must be valid for reads of `[u64; k]`.
+///
+/// The theorem `BIGNUM_DIGIT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_digit(k: u64, x: *const u64, n: u64) -> u64 {

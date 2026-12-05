@@ -19,11 +19,25 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_shl_small`.
+/// Shift bignum left by c \< 64 bits z := x \* 2^c.
+///
+/// ```text
+/// Inputs x[n], c; outputs function return (carry-out) and z[k]
+///
+/// Does the "z := x << c" operation where x is n digits, result z is p.
+/// The shift count c is masked to 6 bits so it actually uses c' = c mod 64.
+/// The return value is the "next word" of a p+1 bit result, if n <= p.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_SHL_SMALL_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of `[u64; n]`.
+/// - `x` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_SHL_SMALL_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_shl_small(k: u64, z: *mut u64, n: u64, x: *const u64, c: u64) -> u64 {

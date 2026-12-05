@@ -24,11 +24,31 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `sha3_keccak4_f1600`.
+/// Batched 4-way Keccak-f1600 permutation for SHA3.
+///
+/// ```text
+/// On AArch64, sha3_keccak4_f1600 and sha3_keccak4_f1600_alt2 need FEAT_SHA3
+/// Inputs a[100], rc[24]; output a[100]
+///
+/// The input/output argument is in effect four 25-element Keccak arrays
+/// a[0...24], a[25..49], a[50..74] and a[75..99], which could be considered
+/// as type a[25][4].
+///
+/// Keccak-f1600 permutation operation is at the core of SHA3 and SHAKE
+/// and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[u64; 100]`.
+/// - `rc` must be valid for reads of `[u64; 24]`, and hold the values of [`ROUND_CONSTANTS`](super::super::tables::ROUND_CONSTANTS).
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn sha3_keccak4_f1600(a: *mut u64, rc: *const u64) {
     core::arch::naked_asm!(

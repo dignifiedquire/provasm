@@ -2,14 +2,14 @@
 
 //! Tables the routines read.
 
-use crate::Aligned;
+use crate::Aligned32;
 
 /// Holds `qdata_full` of `x86/proofs/mlkem_ntt.ml`.
 ///
 /// `mlkem_ntt_x86` takes it as `qdata`.
 /// `mlkem_intt_x86` takes it as `qdata`.
 /// `mlkem_mulcache_compute_x86` takes it as `qdata`.
-pub static QDATA_FULL: Aligned<[i16; 624]> = Aligned([
+pub static QDATA_FULL: Aligned32<[i16; 624]> = Aligned32([
     3854, 3340, 2826, 2312, 1798, 1284, 770, 256,
     3854, 3340, 2826, 2312, 1798, 1284, 770, 256,
     7, 0, 6, 0, 5, 0, 4, 0,
@@ -93,7 +93,7 @@ pub static QDATA_FULL: Aligned<[i16; 624]> = Aligned([
 /// Holds `mlkem_rej_uniform_table` of `x86/proofs/mlkem_rej_uniform_VARIABLE_TIME.ml`.
 ///
 /// `mlkem_rej_uniform_variable_time` takes it as `table`.
-pub static MLKEM_REJ_UNIFORM_TABLE: Aligned<[u8; 4096]> = Aligned([
+pub static MLKEM_REJ_UNIFORM_TABLE: [u8; 4096] = [
     255, 255, 255, 255, 255, 255, 255, 255,
     255, 255, 255, 255, 255, 255, 255, 255,
     0, 1, 255, 255, 255, 255, 255, 255,
@@ -606,4 +606,4 @@ pub static MLKEM_REJ_UNIFORM_TABLE: Aligned<[u8; 4096]> = Aligned([
     10, 11, 12, 13, 14, 15, 255, 255,
     0, 1, 2, 3, 4, 5, 6, 7,
     8, 9, 10, 11, 12, 13, 14, 15,
-]);
+];

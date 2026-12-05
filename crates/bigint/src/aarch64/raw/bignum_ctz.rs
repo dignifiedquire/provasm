@@ -20,11 +20,24 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_ctz`.
+/// Count trailing zero bits.
+///
+/// ```text
+/// Input x[k]; output function return
+///
+/// In the case of a zero bignum as input the result is 64 * k
+///
+/// In principle this has a precondition k < 2^58, but obviously that
+/// is always true in practice because of address space limitations
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_CTZ_SUBROUTINE_CORRECT`.
+/// - `x` must be valid for reads of `[u64; k]`.
+///
+/// The theorem `BIGNUM_CTZ_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_ctz(k: u64, x: *const u64) -> u64 {

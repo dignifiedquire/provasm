@@ -2,12 +2,10 @@
 
 //! Tables the routines read.
 
-use crate::Aligned;
-
 /// Holds `ntt_zetas_layer012345` of `arm/proofs/mldsa_ntt.ml`.
 ///
 /// `mldsa_ntt_arm` takes it as `z_012345`.
-pub static NTT_ZETAS_LAYER012345: Aligned<[i32; 144]> = Aligned([
+pub static NTT_ZETAS_LAYER012345: [i32; 144] = [
     -3572223, -915382907, 3765607, 964937599, 3761513, 963888510, -3201494, -820383522,
     -2883726, -738955404, -3145678, -806080660, -3201430, -820367122, 0, 0,
     -601683, -154181397, -3370349, -863652652, -4063053, -1041158200, 3602218, 923069133,
@@ -26,12 +24,12 @@ pub static NTT_ZETAS_LAYER012345: Aligned<[i32; 144]> = Aligned([
     3192354, 818041395, 556856, 142694469, 3870317, 991769559, 0, 0,
     -1221177, -312926867, 2815639, 721508096, 2283733, 585207070, 2917338, 747568486,
     1853806, 475038184, 3345963, 857403734, 1858416, 476219497, 0, 0,
-]);
+];
 
 /// Holds `ntt_zetas_layer67` of `arm/proofs/mldsa_ntt.ml`.
 ///
 /// `mldsa_ntt_arm` takes it as `z_67`.
-pub static NTT_ZETAS_LAYER67: Aligned<[i32; 384]> = Aligned([
+pub static NTT_ZETAS_LAYER67: [i32; 384] = [
     3073009, 1277625, -2635473, 3852015, 787459213, 327391679, -675340520, 987079667,
     1753, -2659525, 2660408, -59148, 449207, -681503850, 681730119, -15156688,
     -1935420, -1455890, -1780227, 2772600, -495951789, -373072124, -456183549, 710479343,
@@ -80,12 +78,12 @@ pub static NTT_ZETAS_LAYER67: Aligned<[i32; 384]> = Aligned([
     -3818627, -1922253, -2236726, 1744507, -978523985, -492577742, -573161516, 447030292,
     -303005, -3974485, 1900052, 1054478, -77645096, -1018462631, 486888731, 270210213,
     3531229, -3773731, -781875, -731434, 904878186, -967019376, -200355636, -187430119,
-]);
+];
 
 /// Holds `zetas_layer78` of `arm/proofs/mldsa_intt.ml`.
 ///
 /// `mldsa_intt_arm` takes it as `z_78`.
-pub static ZETAS_LAYER78: Aligned<[i32; 384]> = Aligned([
+pub static ZETAS_LAYER78: [i32; 384] = [
     -1744507, 2236726, 1922253, 3818627, -447030292, 573161516, 492577742, 978523985,
     731434, 781875, 3773731, -3531229, 187430119, 200355636, 967019376, -904878186,
     -1054478, -1900052, 3974485, 303005, -270210213, -486888731, 1018462631, 77645096,
@@ -134,12 +132,12 @@ pub static ZETAS_LAYER78: Aligned<[i32; 384]> = Aligned([
     -3852015, 2635473, -1277625, -3073009, -987079667, 675340520, -327391679, -787459213,
     -2772600, 1780227, 1455890, 1935420, -710479343, 456183549, 373072124, 495951789,
     59148, -2660408, 2659525, -1753, 15156688, -681730119, 681503850, -449207,
-]);
+];
 
 /// Holds `zetas_layer123456` of `arm/proofs/mldsa_intt.ml`.
 ///
 /// `mldsa_intt_arm` takes it as `z_123456`.
-pub static ZETAS_LAYER123456: Aligned<[i32; 160]> = Aligned([
+pub static ZETAS_LAYER123456: [i32; 160] = [
     -2283733, -585207070, 0, 0, -1858416, -476219497, -3345963, -857403734,
     -2815639, -721508096, 0, 0, -1853806, -475038184, -2917338, -747568486,
     3585098, 918682129, 0, 0, -3870317, -991769559, -556856, -142694469,
@@ -160,12 +158,12 @@ pub static ZETAS_LAYER123456: Aligned<[i32; 160]> = Aligned([
     3145678, 806080660, 2883726, 738955404, 3201494, 820383522, 1221177, 312926867,
     -557458, -142848732, 1005239, 257592709, -3764867, -964747974, -2129892, -545785280,
     -2682288, -687336873, -3542485, -907762539, 601683, 154181397, 0, 0,
-]);
+];
 
 /// Holds `mldsa_polyz_unpack_17_indices` of `common/mlkem_mldsa.ml`.
 ///
 /// `mldsa_polyz_unpack_17_arm` takes it as `t`.
-pub static MLDSA_POLYZ_UNPACK_17_INDICES: Aligned<[u8; 64]> = Aligned([
+pub static MLDSA_POLYZ_UNPACK_17_INDICES: [u8; 64] = [
     0, 1, 2, 255, 2, 3, 4, 255,
     4, 5, 6, 255, 6, 7, 8, 255,
     9, 10, 11, 255, 11, 12, 13, 255,
@@ -174,12 +172,12 @@ pub static MLDSA_POLYZ_UNPACK_17_INDICES: Aligned<[u8; 64]> = Aligned([
     6, 7, 8, 255, 8, 9, 10, 255,
     11, 12, 13, 255, 13, 14, 15, 255,
     15, 28, 29, 255, 29, 30, 31, 255,
-]);
+];
 
 /// Holds `mldsa_polyz_unpack_19_indices` of `common/mlkem_mldsa.ml`.
 ///
 /// `mldsa_polyz_unpack_19_arm` takes it as `t`.
-pub static MLDSA_POLYZ_UNPACK_19_INDICES: Aligned<[u8; 64]> = Aligned([
+pub static MLDSA_POLYZ_UNPACK_19_INDICES: [u8; 64] = [
     0, 1, 2, 255, 2, 3, 4, 255,
     5, 6, 7, 255, 7, 8, 9, 255,
     10, 11, 12, 255, 12, 13, 14, 255,
@@ -188,12 +186,12 @@ pub static MLDSA_POLYZ_UNPACK_19_INDICES: Aligned<[u8; 64]> = Aligned([
     9, 10, 11, 255, 11, 12, 13, 255,
     14, 15, 24, 255, 24, 25, 26, 255,
     27, 28, 29, 255, 29, 30, 31, 255,
-]);
+];
 
 /// Holds `mldsa_rej_uniform_table` of `arm/proofs/mldsa_rej_uniform_VARIABLE_TIME.ml`.
 ///
 /// `mldsa_rej_uniform_variable_time` takes it as `table`.
-pub static MLDSA_REJ_UNIFORM_TABLE: Aligned<[u8; 256]> = Aligned([
+pub static MLDSA_REJ_UNIFORM_TABLE: [u8; 256] = [
     255, 255, 255, 255, 255, 255, 255, 255,
     255, 255, 255, 255, 255, 255, 255, 255,
     0, 1, 2, 3, 255, 255, 255, 255,
@@ -226,13 +224,13 @@ pub static MLDSA_REJ_UNIFORM_TABLE: Aligned<[u8; 256]> = Aligned([
     12, 13, 14, 15, 255, 255, 255, 255,
     0, 1, 2, 3, 4, 5, 6, 7,
     8, 9, 10, 11, 12, 13, 14, 15,
-]);
+];
 
 /// Holds `mldsa_rej_uniform_eta_table` of `arm/proofs/mldsa_rej_uniform_eta_table.ml`.
 ///
 /// `mldsa_rej_uniform_eta2_variable_time` takes it as `table`.
 /// `mldsa_rej_uniform_eta4_variable_time` takes it as `table`.
-pub static MLDSA_REJ_UNIFORM_ETA_TABLE: Aligned<[u8; 4096]> = Aligned([
+pub static MLDSA_REJ_UNIFORM_ETA_TABLE: [u8; 4096] = [
     255, 255, 255, 255, 255, 255, 255, 255,
     255, 255, 255, 255, 255, 255, 255, 255,
     0, 1, 255, 255, 255, 255, 255, 255,
@@ -745,4 +743,4 @@ pub static MLDSA_REJ_UNIFORM_ETA_TABLE: Aligned<[u8; 4096]> = Aligned([
     10, 11, 12, 13, 14, 15, 255, 255,
     0, 1, 2, 3, 4, 5, 6, 7,
     8, 9, 10, 11, 12, 13, 14, 15,
-]);
+];

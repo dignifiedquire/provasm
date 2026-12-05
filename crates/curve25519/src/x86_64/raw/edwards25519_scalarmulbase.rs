@@ -18,11 +18,24 @@
 // Microsoft x64 ABI:   RCX = res, RDX = scalar
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `edwards25519_scalarmulbase`.
+/// Scalar multiplication by standard basepoint for edwards25519 (Ed25519).
+///
+/// ```text
+/// Input scalar[4]; output res[8]
+///
+/// Given a scalar n, returns point (X,Y) = n * B where B = (...,4/5) is
+/// the standard basepoint for the edwards25519 (Ed25519) curve.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `EDWARDS25519_SCALARMULBASE_SUBROUTINE_CORRECT`.
+/// - `res` must be valid for reads and writes of `[u64; 8]`.
+/// - `scalar` must be valid for reads of `[u64; 4]`.
+/// - The CPU must have ADX and BMI2.
+///
+/// The theorem `EDWARDS25519_SCALARMULBASE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *const u64) {
     core::arch::naked_asm!(

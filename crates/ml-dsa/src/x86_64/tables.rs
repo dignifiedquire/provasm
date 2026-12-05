@@ -2,13 +2,13 @@
 
 //! Tables the routines read.
 
-use crate::Aligned;
+use crate::Aligned32;
 
 /// Holds `mldsa_complete_qdata` of `x86/proofs/mldsa_ntt.ml`.
 ///
 /// `mldsa_ntt` takes it as `zetas`.
 /// `mldsa_intt` takes it as `zetas`.
-pub static MLDSA_COMPLETE_QDATA: Aligned<[i32; 624]> = Aligned([
+pub static MLDSA_COMPLETE_QDATA: Aligned32<[i32; 624]> = Aligned32([
     8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417,
     58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449,
     -8395782, -8395782, -8395782, -8395782, -8395782, -8395782, -8395782, -8395782,
@@ -92,7 +92,7 @@ pub static MLDSA_COMPLETE_QDATA: Aligned<[i32; 624]> = Aligned([
 /// Holds `mldsa_pointwise_consts` of `common/mlkem_mldsa.ml`.
 ///
 /// `mldsa_pointwise_x86` takes it as `qdata`.
-pub static MLDSA_POINTWISE_CONSTS: Aligned<[i32; 16]> = Aligned([
+pub static MLDSA_POINTWISE_CONSTS: Aligned32<[i32; 16]> = Aligned32([
     58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449,
     8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417,
 ]);
@@ -102,7 +102,7 @@ pub static MLDSA_POINTWISE_CONSTS: Aligned<[i32; 16]> = Aligned([
 /// `mldsa_pointwise_acc_l4_x86` takes it as `qdata`.
 /// `mldsa_pointwise_acc_l5_x86` takes it as `qdata`.
 /// `mldsa_pointwise_acc_l7_x86` takes it as `qdata`.
-pub static MLDSA_POINTWISE_ACC_CONSTS: Aligned<[i32; 16]> = Aligned([
+pub static MLDSA_POINTWISE_ACC_CONSTS: Aligned32<[i32; 16]> = Aligned32([
     8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417,
     58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449,
 ]);
@@ -110,7 +110,7 @@ pub static MLDSA_POINTWISE_ACC_CONSTS: Aligned<[i32; 16]> = Aligned([
 /// Holds `mldsa_rej_uniform_table` of `x86/proofs/mldsa_rej_uniform_table.ml`.
 ///
 /// `mldsa_rej_uniform_variable_time_x86` takes it as `table`.
-pub static MLDSA_REJ_UNIFORM_TABLE: Aligned<[u64; 256]> = Aligned([
+pub static MLDSA_REJ_UNIFORM_TABLE: [u64; 256] = [
     0, 0, 1, 256, 2, 512, 513, 131328,
     3, 768, 769, 196864, 770, 197120, 197121, 50462976,
     4, 1024, 1025, 262400, 1026, 262656, 262657, 67240192,
@@ -143,13 +143,13 @@ pub static MLDSA_REJ_UNIFORM_TABLE: Aligned<[u64; 256]> = Aligned([
     117835011, 30165762816, 30165762817, 7722435281152, 30165762818, 7722435281408, 7722435281409, 1976943432040704,
     117835012, 30165763072, 30165763073, 7722435346688, 30165763074, 7722435346944, 7722435346945, 1976943448817920,
     30165763075, 7722435347200, 7722435347201, 1976943448883456, 7722435347202, 1976943448883712, 1976943448883713, 506097522914230528,
-]);
+];
 
 /// Holds `mldsa_rej_uniform_table_u8` of `x86/proofs/mldsa_rej_uniform_table.ml`.
 ///
 /// `mldsa_rej_uniform_eta2_variable_time_x86` takes it as `table`.
 /// `mldsa_rej_uniform_eta4_variable_time_x86` takes it as `table`.
-pub static MLDSA_REJ_UNIFORM_TABLE_U8: Aligned<[u8; 2048]> = Aligned([
+pub static MLDSA_REJ_UNIFORM_TABLE_U8: [u8; 2048] = [
     0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0,
     1, 0, 0, 0, 0, 0, 0, 0,
@@ -406,4 +406,4 @@ pub static MLDSA_REJ_UNIFORM_TABLE_U8: Aligned<[u8; 2048]> = Aligned([
     0, 2, 3, 4, 5, 6, 7, 0,
     1, 2, 3, 4, 5, 6, 7, 0,
     0, 1, 2, 3, 4, 5, 6, 7,
-]);
+];

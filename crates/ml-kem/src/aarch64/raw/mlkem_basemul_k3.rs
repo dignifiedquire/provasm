@@ -32,11 +32,41 @@
 // Standard ARM ABI: X0 = r, X1 = a, X2 = b, X3 = bt
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mlkem_basemul_k3`.
+/// Scalar product of 3-element polynomial vectors in NTT domain, with mulcache.
+///
+/// ```text
+/// Inputs a[768], b[768], bt[384] (signed 16-bit words); output r[256] (signed 16-bit words)
+///
+/// The inputs a and b are considered as 3-element vectors of linear
+/// polynomials in the NTT domain (in Montgomery form), and the bt
+/// argument an analogous 3-element vector of mulcaches for the bi:
+///
+///   a0 = a[0..255], a1 = a[256..511], a2 = a[512..767]
+///   b0 = b[0..255], b1 = b[256..511], b2 = b[512..767],
+///   bt0 = bt[0..127], bt1 = bt[128..255], bt2 = bt[256..383]
+///
+/// Scalar multiplication of those 3-element vectors is performed,
+/// with base multiplication in Fq[X]/(X^2-zeta^i'), with zeta^i'
+/// being a power of zeta = 17, with i bit-reversed as used for NTTs,
+/// making use of the mulcache for optimization.
+///
+/// All input elements are assumed <= 2^12 and the bts are
+/// assumed to be as computed by mlkem_mulcache_compute.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i16; 256]`.
+/// - `a` must be valid for reads of `[i16; 768]`.
+/// - `b` must be valid for reads of `[i16; 768]`.
+/// - `bt` must be valid for reads of `[i16; 384]`.
+/// - `r` and `a` must not overlap.
+/// - `r` and `b` must not overlap.
+/// - `r` and `bt` must not overlap.
+///
+/// The theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_basemul_k3(r: *mut i16, a: *const i16, b: *const i16, bt: *const i16) {
     core::arch::naked_asm!(

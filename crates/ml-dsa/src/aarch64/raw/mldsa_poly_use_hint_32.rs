@@ -28,11 +28,32 @@
 // Standard ARM ABI: X0 = b, X1 = a, X2 = h
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mldsa_poly_use_hint_32`.
+/// Inputs a\[256\], h\[256\] (signed 32-bit words); output b\[256\] (signed 32-bit words).
+///
+/// ```text
+/// Implements mld_use_hint for ML-DSA parameter sets 65/87:
+///   GAMMA2 = (Q-1)/32 = 261888
+///   2*GAMMA2 = 523776
+///   Output range: [0, 15]
+///
+/// Algorithm per coefficient:
+///   1. Decompose: a1 = round_down(a / 523776), a0 = a - a1*523776
+///      If a > 31*GAMMA2 = 8118528, wrap: a1=0, a0=a-Q
+///   2. delta = (a0 <= 0) ? -1 : 1
+///   3. b = (a1 + delta * h) & 15
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT`.
+/// - `b` must be valid for reads and writes of `[i32; 256]`.
+/// - `a` must be valid for reads of `[i32; 256]`.
+/// - `h` must be valid for reads of `[i32; 256]`.
+/// - `a` and `b` must not overlap.
+/// - `b` and `h` must not overlap.
+///
+/// The theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_poly_use_hint_32(b: *mut i32, a: *const i32, h: *const i32) {
     core::arch::naked_asm!(

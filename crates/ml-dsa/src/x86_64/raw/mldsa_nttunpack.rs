@@ -25,11 +25,30 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `mldsa_nttunpack`.
+/// NTT unpack for ML-DSA (rearrange coefficients from bitreversed to standard order).
+///
+/// ```text
+/// Input a[256] (signed 32-bit words); output a[256] (signed 32-bit words)
+///
+/// This function performs the unpacking transformation on NTT-domain polynomial
+/// coefficients, converting from a packed representation to a standard layout.
+/// The operation is performed in-place on a 256-element array of signed 32-bit
+/// integers. This is a supporting operation for ML-DSA signature operations.
+///
+/// This implementation is derived from the public domain AVX2 Dilithium
+/// implementation from CRYSTALS-Dilithium optimized AVX2 implementation by
+/// Bai, Ducas, Kiltz, Lepoint, Lyubashevsky, Schwabe, Seiler, Stehlé
+/// (https://github.com/pq-crystals/dilithium/tree/master/avx2)
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_NTTUNPACK_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[i32; 256]` and aligned to 32 bytes.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLDSA_NTTUNPACK_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_nttunpack(a: *mut i32) {
     core::arch::naked_asm!(

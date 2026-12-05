@@ -18,11 +18,23 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_mod_m25519_4`.
+/// Reduce modulo group order, z := x mod m\_25519.
+///
+/// ```text
+/// Input x[4]; output z[4]
+///
+/// Reduction is modulo the group order of curve25519/edwards25519.
+/// This is the full group order, 8 * the standard basepoint order.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MOD_M25519_4_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 4]`.
+/// - `x` must be valid for reads of `[u64; 4]`.
+///
+/// The theorem `BIGNUM_MOD_M25519_4_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_m25519_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(

@@ -25,11 +25,31 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_invsqrt_p25519_alt`.
+/// Inverse square root modulo p\_25519.
+///
+/// ```text
+/// Input x[4]; output function return (Legendre symbol) and z[4]
+///
+/// Given a 4-digit input x, returns a modular inverse square root mod p_25519,
+/// i.e. a z such that x * z^2 == 1 (mod p_25519), whenever one exists. The
+/// inverse square root z is chosen so that its LSB is even (note that p_25519-z
+/// is another possibility). The function return is the Legendre/Jacobi symbol
+/// (x//p_25519), which indicates whether indeed x has a modular inverse square
+/// root and hence whether the result is meaningful:
+///
+///   0: x is divisible by p_25519 so trivially there is no inverse square root
+///  +1: x is coprime to p_25519 and z is indeed an inverse square root
+///  -1: x is coprime to p_25519 but there is no (inverse or direct) square root
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_INVSQRT_P25519_ALT_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 4]`.
+/// - `x` must be valid for reads of `[u64; 4]`.
+///
+/// The theorem `BIGNUM_INVSQRT_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_invsqrt_p25519_alt(z: *mut u64, x: *const u64) -> i64 {

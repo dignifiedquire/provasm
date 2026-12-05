@@ -34,11 +34,35 @@
 // implementation (pq-crystals/dilithium) via the mldsa-native project.
 
 
-/// Runs the s2n-bignum routine `mldsa_rej_uniform_eta2_VARIABLE_TIME_x86`.
+/// Inputs buf\[136\], table\[2048\] (uint8\_t); output r\[256\] (signed 32-bit words).
+///
+/// ```text
+/// Extracts 4-bit nibbles from the input byte buffer, accepts those < 15, and
+/// maps an accepted nibble n to the coefficient 2 - (n mod 5) via a centered
+/// modulo-5 reduction, producing values in [-2, 2]. Fills the output array
+/// r[256] with the accepted coefficients in order of appearance, returning the
+/// total number written (max 256).
+///
+/// The input buffer buf is a fixed MLD_AVX2_REJ_UNIFORM_ETA2_BUFLEN = 136
+/// bytes; the table argument is a specific precomputed 256x8 = 2048-byte table
+/// (mldsa_rej_uniform_table), defined in the proof / test code.
+///
+/// Like mlkem_rej_uniform, this is *not* a constant-time function: the time
+/// taken depends on how many buffer elements pass the < 15 filter.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i32; 256]`.
+/// - `buf` must be valid for reads of `[u8; 136]`.
+/// - `table` must be valid for reads of `[u8; 2048]`, and hold the values of [`MLDSA_REJ_UNIFORM_TABLE_U8`](super::super::tables::MLDSA_REJ_UNIFORM_TABLE_U8).
+/// - `buf` and `r` must not overlap.
+/// - `r` and `table` must not overlap.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_rej_uniform_eta2_variable_time_x86(r: *mut i32, buf: *const u8, table: *const u8) -> u64 {

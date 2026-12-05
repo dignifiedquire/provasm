@@ -22,11 +22,27 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_madd_n25519_alt`.
+/// Multiply-add modulo the order of the curve25519/edwards25519 basepoint.
+///
+/// ```text
+/// Inputs x[4], y[4], c[4]; output z[4]
+///
+/// Performs z := (x * y + c) mod n_25519, where the modulus is
+/// n_25519 = 2^252 + 27742317777372353535851937790883648493, the
+/// order of the curve25519/edwards25519 basepoint. The result z
+/// and the inputs x, y and c are all 4 digits (256 bits).
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MADD_N25519_ALT_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 4]`.
+/// - `x` must be valid for reads of `[u64; 4]`.
+/// - `y` must be valid for reads of `[u64; 4]`.
+/// - `c` must be valid for reads of `[u64; 4]`.
+///
+/// The theorem `BIGNUM_MADD_N25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_madd_n25519_alt(z: *mut u64, x: *const u64, y: *const u64, c: *const u64) {
     core::arch::naked_asm!(

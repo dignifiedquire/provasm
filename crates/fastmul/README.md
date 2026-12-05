@@ -10,7 +10,7 @@ The status is experimental, and the interface will change.
 
 | Architecture | Routines | Safe function | Timing and bounds proof |
 |---|---|---|---|
-| `aarch64` | 17 | 16 | 5 |
+| `aarch64` | 18 | 16 | 5 |
 | `x86_64` | 17 | 16 | 0 |
 
 [`MANIFEST.md`](MANIFEST.md) lists every routine with its proof status.
@@ -28,9 +28,11 @@ The status is experimental, and the interface will change.
 ## What the proofs cover
 
 The upstream proofs are written in HOL Light and are about bytes of machine code. A checker
-in the repository confirms that the compiler emits those bytes for every routine. Every
-routine has a theorem stating its result; the table above counts those with a theorem
-stating constant time and memory safety as well.
+in the repository confirms that the compiler emits those bytes for every routine. Where a
+proof loads its bytes from an object file, the checker assembles the upstream source and
+compares with that; the manifest marks these routines. Every routine has a theorem stating
+its result; the table above counts those with a theorem stating constant time and memory
+safety as well.
 
 The safe functions, the tables and the CPU detection are ordinary Rust code. Tests cover
 them, proofs do not.

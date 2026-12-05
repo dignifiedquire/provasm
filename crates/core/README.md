@@ -5,7 +5,7 @@ is seldom a direct dependency.
 
 | Type | Purpose |
 |---|---|
-| `Aligned<T>` | A value at a 64-byte boundary, for routines whose theorems ask for an alignment. |
+| `Aligned32<T>` | A value at a 32-byte boundary, the alignment the AVX2 routines ask of their arguments. |
 | `Adx` | Shows that an `x86_64` CPU has ADX and BMI2. |
 | `Avx2` | Shows that an `x86_64` CPU has AVX2 and the older extensions the routines use with it. |
 | `Sha3` | Shows that an `aarch64` CPU has the SHA-3 instructions. |

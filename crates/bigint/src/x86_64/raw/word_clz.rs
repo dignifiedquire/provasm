@@ -15,11 +15,18 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `word_clz`.
+/// Count leading zero bits in a single word.
+///
+/// ```text
+/// Input a; output function return
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `WORD_CLZ_SUBROUTINE_CORRECT`.
+///
+/// The theorem `WORD_CLZ_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn word_clz(a: u64) -> u64 {

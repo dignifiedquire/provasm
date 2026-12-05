@@ -31,11 +31,39 @@
 // Standard ARM ABI: X0 = r, X1 = a, X2 = b
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mldsa_pointwise_acc_l4`.
+/// Pointwise multiplication with accumulation for ML-DSA L4.
+///
+/// ```text
+/// Inputs a[1024], b[1024] (signed 32-bit words); output r[256] (signed 32-bit words)
+///
+/// Performs pointwise multiply-accumulate of 4 polynomial pairs in NTT domain
+/// using Montgomery arithmetic:
+///   r[i] = montgomery_reduce(sum_{k=0}^{3} a[i + 256*k] * b[i + 256*k])
+/// for i = 0..255
+///
+/// The Montgomery reduction is performed with:
+///   Q = 8380417 (MLDSA prime modulus)
+///   QINV = 58728449 (negative inverse of Q mod 2^32)
+///   R = 2^32 (Montgomery parameter)
+///
+/// Input bounds (per coefficient, absolute value):
+///   |a[i]| < Q
+///   |b[i]| < 9*Q
+/// Output coefficients are bounded by Q in absolute value.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i32; 256]`.
+/// - `a` must be valid for reads of `[i32; 1024]`.
+/// - `b` must be valid for reads of `[i32; 1024]`.
+/// - `a` and `b` must not overlap.
+/// - `a` and `r` must not overlap.
+/// - `b` and `r` must not overlap.
+///
+/// The theorem `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_pointwise_acc_l4(r: *mut i32, a: *const i32, b: *const i32) {
     core::arch::naked_asm!(

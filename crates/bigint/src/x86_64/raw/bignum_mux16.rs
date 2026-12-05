@@ -19,11 +19,24 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_mux16`.
+/// Select element from 16-element table, z := xs\[k\*i\].
+///
+/// ```text
+/// Inputs xs[16*k], i; output z[k]
+///
+/// It is assumed that all numbers xs[16] and the target z have the same size k
+/// The pointer xs is to a contiguous array of size 16, elements size-k bignums
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MUX16_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `xs` must be valid for reads of `[u64; 16 * k]`.
+/// - `xs` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_MUX16_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_mux16(k: u64, z: *mut u64, xs: *const u64, i: u64) {
     core::arch::naked_asm!(

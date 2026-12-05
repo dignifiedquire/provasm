@@ -23,11 +23,26 @@
 // implementation (pq-crystals/dilithium) via the mldsa-native project.
 
 
-/// Runs the s2n-bignum routine `mldsa_chknorm`.
+/// Infinity-norm check of polynomial coefficients for ML-DSA.
+///
+/// ```text
+/// Returns 1 if any coefficient has absolute value >= bound, 0 otherwise
+/// Input a[256] (signed 32-bit words), bound (unsigned 32-bit); output function return
+///
+/// Checks the infinity norm of the polynomial against the given bound.
+/// Returns 0 if every |coefficient| is strictly smaller than the bound;
+/// otherwise returns 1 (i.e. returns 1 if any |coefficient| >= bound).
+/// The bound is assumed to be non-negative.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads of `[i32; 256]`.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_chknorm(a: *const i32, bound: u64) -> u64 {

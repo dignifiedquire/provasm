@@ -29,11 +29,33 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `edwards25519_encode`.
+/// Encode edwards25519 point into compressed form as 256-bit number.
+///
+/// ```text
+/// Input p[8]; output z[32] (bytes)
+///
+/// This assumes that the input buffer p points to a pair of 256-bit
+/// numbers x (at p) and y (at p+4) representing a point (x,y) on the
+/// edwards25519 curve. It is assumed that both x and y are < p_25519
+/// but there is no checking of this, nor of the fact that (x,y) is
+/// in fact on the curve.
+///
+/// The output in z is a little-endian array of bytes corresponding to
+/// the standard compressed encoding of a point as 2^255 * x_0 + y
+/// where x_0 is the least significant bit of x.
+/// See "https://datatracker.ietf.org/doc/html/rfc8032#section-5.1.2"
+/// In this implementation, y is simply truncated to 255 bits, but if
+/// it is reduced mod p_25519 as expected this does not affect values.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `EDWARDS25519_ENCODE_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u8; 32]`.
+/// - `p` must be valid for reads of `[u64; 8]`.
+///
+/// The theorem `EDWARDS25519_ENCODE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn edwards25519_encode(z: *mut u8, p: *const u64) {
     core::arch::naked_asm!(

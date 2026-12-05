@@ -20,11 +20,29 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_kmul_16_32`.
+/// Multiply z := x \* y.
+///
+/// ```text
+/// Inputs x[16], y[16]; output z[32]; temporary buffer t[>=32]
+///
+/// This is a Karatsuba-style function multiplying half-sized results
+/// internally and using temporary buffer t for intermediate results.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_KMUL_16_32_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 32]`.
+/// - `x` must be valid for reads of `[u64; 16]`.
+/// - `y` must be valid for reads of `[u64; 16]`.
+/// - `t` must be valid for reads and writes of `[u64; 32]`.
+/// - `t` and `x` must not overlap.
+/// - `t` and `y` must not overlap.
+/// - `x` and `z` must not overlap.
+/// - `y` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_KMUL_16_32_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_kmul_16_32(z: *mut u64, x: *const u64, y: *const u64, t: *mut u64) {
     core::arch::naked_asm!(

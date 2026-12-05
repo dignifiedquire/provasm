@@ -3,74 +3,252 @@
 use super::{raw, tables};
 use crate::Sha3;
 
-/// Runs [`raw::sha3_keccak2_f1600`] on arguments of the lengths and alignments it needs.
+/// Batched 2-way Keccak-f1600 permutation for SHA3.
 ///
-/// The result is the one `SHA3_KECCAK2_F1600_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// On AArch64, both sha3_keccak2_f1600 and sha3_keccak2_f1600_alt need FEAT_SHA3
+/// Inputs a[50], rc[24]; output a[50]
+///
+/// The input/output argument is in effect two 25-element Keccak arrays
+/// a[0...24] and a[25..49], which could be considered as type a[25][2].
+///
+/// Thinking of each such input/output array as a row-major flattening of a
+/// 5x5 matrix of 64-bit words, this performs the Keccak-f1600 permutation,
+/// all 24 rounds with the distinct round constants rc[i] for each one. For
+/// correct operation, the input pointer rc should point at the standard
+/// round constants as in the specification:
+///
+///   https://keccak.team/keccak_specs_summary.html#roundConstants
+///
+/// This operation is at the core of SHA3 and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// The argument types carry what [`raw::sha3_keccak2_f1600`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `SHA3_KECCAK2_F1600_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn sha3_keccak2_f1600(a: &mut [u64; 50], _cpu: Sha3) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::sha3_keccak2_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr()) }
+    unsafe { raw::sha3_keccak2_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
-/// Runs [`raw::sha3_keccak2_f1600_alt`] on arguments of the lengths and alignments it needs.
+/// Batched 2-way Keccak-f1600 permutation for SHA3.
 ///
-/// The result is the one `SHA3_KECCAK2_F1600_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// On AArch64, both sha3_keccak2_f1600 and sha3_keccak2_f1600_alt need FEAT_SHA3
+/// Inputs a[50], rc[24]; output a[50]
+///
+/// The input/output argument is in effect two 25-element Keccak arrays
+/// a[0...24] and a[25..49], which could be considered as type a[25][2].
+///
+/// Thinking of each such input/output array as a row-major flattening of a
+/// 5x5 matrix of 64-bit words, this performs the Keccak-f1600 permutation,
+/// all 24 rounds with the distinct round constants rc[i] for each one. For
+/// correct operation, the input pointer rc should point at the standard
+/// round constants as in the specification:
+///
+///   https://keccak.team/keccak_specs_summary.html#roundConstants
+///
+/// This operation is at the core of SHA3 and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// The argument types carry what [`raw::sha3_keccak2_f1600_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `SHA3_KECCAK2_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn sha3_keccak2_f1600_alt(a: &mut [u64; 50], _cpu: Sha3) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::sha3_keccak2_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr()) }
+    unsafe { raw::sha3_keccak2_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
-/// Runs [`raw::sha3_keccak4_f1600`] on arguments of the lengths and alignments it needs.
+/// Batched 4-way Keccak-f1600 permutation for SHA3.
 ///
-/// The result is the one `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// On AArch64, sha3_keccak4_f1600 and sha3_keccak4_f1600_alt2 need FEAT_SHA3
+/// Inputs a[100], rc[24]; output a[100]
+///
+/// The input/output argument is in effect four 25-element Keccak arrays
+/// a[0...24], a[25..49], a[50..74] and a[75..99], which could be considered
+/// as type a[25][4].
+///
+/// Thinking of each such input/output array as a row-major flattening of a
+/// 5x5 matrix of 64-bit words, this performs the Keccak-f1600 permutation,
+/// all 24 rounds with the distinct round constants rc[i] for each one. For
+/// correct operation, the input pointer rc should point at the standard
+/// round constants as in the specification:
+///
+///   https://keccak.team/keccak_specs_summary.html#roundConstants
+///
+/// This operation is at the core of SHA3 and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// The argument types carry what [`raw::sha3_keccak4_f1600`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn sha3_keccak4_f1600(a: &mut [u64; 100], _cpu: Sha3) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::sha3_keccak4_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr()) }
+    unsafe { raw::sha3_keccak4_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
-/// Runs [`raw::sha3_keccak4_f1600_alt`] on arguments of the lengths and alignments it needs.
+/// Batched 4-way Keccak-f1600 permutation for SHA3.
 ///
-/// The result is the one `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// On AArch64, sha3_keccak4_f1600 and sha3_keccak4_f1600_alt2 need FEAT_SHA3
+/// Inputs a[100], rc[24]; output a[100]
+///
+/// The input/output argument is in effect four 25-element Keccak arrays
+/// a[0...24], a[25..49], a[50..74] and a[75..99], which could be considered
+/// as type a[25][4].
+///
+/// Thinking of each such input/output array as a row-major flattening of a
+/// 5x5 matrix of 64-bit words, this performs the Keccak-f1600 permutation,
+/// all 24 rounds with the distinct round constants rc[i] for each one. For
+/// correct operation, the input pointer rc should point at the standard
+/// round constants as in the specification:
+///
+///   https://keccak.team/keccak_specs_summary.html#roundConstants
+///
+/// This operation is at the core of SHA3 and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// The argument types carry what [`raw::sha3_keccak4_f1600_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn sha3_keccak4_f1600_alt(a: &mut [u64; 100]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::sha3_keccak4_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr()) }
+    unsafe { raw::sha3_keccak4_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
-/// Runs [`raw::sha3_keccak4_f1600_alt2`] on arguments of the lengths and alignments it needs.
+/// Batched 4-way Keccak-f1600 permutation for SHA3.
 ///
-/// The result is the one `SHA3_KECCAK4_F1600_ALT2_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// On AArch64, sha3_keccak4_f1600 and sha3_keccak4_f1600_alt2 need FEAT_SHA3
+/// Inputs a[100], rc[24]; output a[100]
+///
+/// The input/output argument is in effect four 25-element Keccak arrays
+/// a[0...24], a[25..49], a[50..74] and a[75..99], which could be considered
+/// as type a[25][4].
+///
+/// Thinking of each such input/output array as a row-major flattening of a
+/// 5x5 matrix of 64-bit words, this performs the Keccak-f1600 permutation,
+/// all 24 rounds with the distinct round constants rc[i] for each one. For
+/// correct operation, the input pointer rc should point at the standard
+/// round constants as in the specification:
+///
+///   https://keccak.team/keccak_specs_summary.html#roundConstants
+///
+/// This operation is at the core of SHA3 and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// The argument types carry what [`raw::sha3_keccak4_f1600_alt2`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `SHA3_KECCAK4_F1600_ALT2_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn sha3_keccak4_f1600_alt2(a: &mut [u64; 100], _cpu: Sha3) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::sha3_keccak4_f1600_alt2(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr()) }
+    unsafe { raw::sha3_keccak4_f1600_alt2(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
-/// Runs [`raw::sha3_keccak_f1600`] on arguments of the lengths and alignments it needs.
+/// Keccak-f1600 permutation for SHA3.
 ///
-/// The result is the one `SHA3_KECCAK_F1600_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// On AArch64, sha3_keccak_f1600_alt needs FEAT_SHA3
+/// Inputs a[25], rc[24]; output a[25]
+///
+/// Thinking of the input/output array a as a row-major flattening of a
+/// 5x5 matrix of 64-bit words, this performs the Keccak-f1600 permutation,
+/// all 24 rounds with the distinct round constants rc[i] for each one. For
+/// correct operation, the input pointer rc should point at the standard
+/// round constants as in the specification:
+///
+///   https://keccak.team/keccak_specs_summary.html#roundConstants
+///
+/// This operation is at the core of SHA3 and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// The argument types carry what [`raw::sha3_keccak_f1600`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `SHA3_KECCAK_F1600_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn sha3_keccak_f1600(a: &mut [u64; 25]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::sha3_keccak_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr()) }
+    unsafe { raw::sha3_keccak_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
-/// Runs [`raw::sha3_keccak_f1600_alt`] on arguments of the lengths and alignments it needs.
+/// Keccak-f1600 permutation for SHA3.
 ///
-/// The result is the one `SHA3_KECCAK_F1600_ALT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// On AArch64, sha3_keccak_f1600_alt needs FEAT_SHA3
+/// Inputs a[25], rc[24]; output a[25]
+///
+/// Thinking of the input/output array a as a row-major flattening of a
+/// 5x5 matrix of 64-bit words, this performs the Keccak-f1600 permutation,
+/// all 24 rounds with the distinct round constants rc[i] for each one. For
+/// correct operation, the input pointer rc should point at the standard
+/// round constants as in the specification:
+///
+///   https://keccak.team/keccak_specs_summary.html#roundConstants
+///
+/// This operation is at the core of SHA3 and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// The argument types carry what [`raw::sha3_keccak_f1600_alt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `SHA3_KECCAK_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn sha3_keccak_f1600_alt(a: &mut [u64; 25], _cpu: Sha3) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::sha3_keccak_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr()) }
+    unsafe { raw::sha3_keccak_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
-/// Runs [`raw::sha3_keccak_f1600_alt2`] on arguments of the lengths and alignments it needs.
+/// Keccak-f1600 permutation for SHA3.
 ///
-/// The result is the one `SHA3_KECCAK_F1600_ALT2_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// On AArch64, sha3_keccak_f1600_alt needs FEAT_SHA3
+/// Inputs a[25], rc[24]; output a[25]
+///
+/// Thinking of the input/output array a as a row-major flattening of a
+/// 5x5 matrix of 64-bit words, this performs the Keccak-f1600 permutation,
+/// all 24 rounds with the distinct round constants rc[i] for each one. For
+/// correct operation, the input pointer rc should point at the standard
+/// round constants as in the specification:
+///
+///   https://keccak.team/keccak_specs_summary.html#roundConstants
+///
+/// This operation is at the core of SHA3 and is fully specified here:
+///
+///   https://keccak.team/files/Keccak-reference-3.0.pdf
+/// ```
+///
+/// The argument types carry what [`raw::sha3_keccak_f1600_alt2`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `SHA3_KECCAK_F1600_ALT2_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn sha3_keccak_f1600_alt2(a: &mut [u64; 25]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
-    unsafe { raw::sha3_keccak_f1600_alt2(a.as_mut_ptr(), tables::ROUND_CONSTANTS.0.as_ptr()) }
+    unsafe { raw::sha3_keccak_f1600_alt2(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }

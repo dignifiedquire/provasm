@@ -2,9 +2,20 @@
 
 use super::{raw};
 
-/// Runs [`raw::bignum_add`] on arguments of the lengths and alignments it needs.
+/// Add, z := x + y.
 ///
-/// The result is the one `BIGNUM_ADD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[m], y[n]; outputs function return (carry-out) and z[p]
+///
+/// Does the z := x + y operation, truncating modulo p words in general and
+/// returning a top carry (0 or 1) in the p'th place, only adding the input
+/// words below p (as well as m and n respectively) to get the sum and carry.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_add`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_ADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_add<const P: usize, const M: usize, const N: usize>(z: &mut [u64; P], x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -18,9 +29,19 @@ pub fn bignum_add<const P: usize, const M: usize, const N: usize>(z: &mut [u64; 
     unsafe { raw::bignum_add(p, z.as_mut_ptr(), m, x.as_ptr(), n, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_amontifier`] on arguments of the lengths and alignments it needs.
+/// Compute "amontification" constant z :== 2^{128k} (congruent mod m).
 ///
-/// The result is the one `BIGNUM_AMONTIFIER_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input m[k]; output z[k]; temporary buffer t[>=k]
+///
+/// This is called "amontifier" because any other value x can now be mapped into
+/// the almost-Montgomery domain with an almost-Montgomery multiplication by z.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_amontifier`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_AMONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_amontifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -29,9 +50,20 @@ pub fn bignum_amontifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut
     unsafe { raw::bignum_amontifier(k, z.as_mut_ptr(), m.as_ptr(), t.as_mut_ptr()) }
 }
 
-/// Runs [`raw::bignum_amontmul`] on arguments of the lengths and alignments it needs.
+/// Almost-Montgomery multiply, z :== (x \* y / 2^{64k}) (congruent mod m).
 ///
-/// The result is the one `BIGNUM_AMONTMUL_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], y[k], m[k]; output z[k]
+///
+/// Does z :== (x * y / 2^{64k}) mod m, meaning that the result, in the native
+/// size k, is congruent modulo m, but might not be fully reduced mod m. This
+/// is why it is called *almost* Montgomery multiplication.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_amontmul`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_AMONTMUL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_amontmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -40,9 +72,20 @@ pub fn bignum_amontmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64;
     unsafe { raw::bignum_amontmul(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_amontsqr`] on arguments of the lengths and alignments it needs.
+/// Almost-Montgomery square, z :== (x^2 / 2^{64k}) (congruent mod m).
 ///
-/// The result is the one `BIGNUM_AMONTSQR_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], m[k]; output z[k]
+///
+/// Does z :== (x^2 / 2^{64k}) mod m, meaning that the result, in the native
+/// size k, is congruent modulo m, but might not be fully reduced mod m. This
+/// is why it is called *almost* Montgomery squaring.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_amontsqr`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_AMONTSQR_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_amontsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -51,9 +94,22 @@ pub fn bignum_amontsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64;
     unsafe { raw::bignum_amontsqr(k, z.as_mut_ptr(), x.as_ptr(), m.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_bitfield`] on arguments of the lengths and alignments it needs.
+/// Select bitfield starting at bit n with length l \<= 64.
 ///
-/// The result is the one `BIGNUM_BITFIELD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], n, l; output function return
+///
+/// One-word bitfield from a k-digit (digit=64 bits) bignum, in constant-time
+/// style. Bitfield starts at bit n and has length l, indexing from 0 (=LSB).
+/// Digits above the top are treated uniformly as zero, as usual. Since the
+/// result is returned in a single word, effectively we use l' = min(64,l)
+/// for the length.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_bitfield`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_BITFIELD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_bitfield<const K: usize>(x: &[u64; K], n: u64, l: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -63,9 +119,21 @@ pub fn bignum_bitfield<const K: usize>(x: &[u64; K], n: u64, l: u64) -> u64 {
     unsafe { raw::bignum_bitfield(k, x.as_ptr(), n, l) }
 }
 
-/// Runs [`raw::bignum_bitsize`] on arguments of the lengths and alignments it needs.
+/// Return size of bignum in bits.
 ///
-/// The result is the one `BIGNUM_BITSIZE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output function return
+///
+/// In the case of a zero bignum as input the result is 0
+///
+/// In principle this has a precondition k < 2^58, but obviously that
+/// is always true in practice because of address space limitations.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_bitsize`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_BITSIZE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_bitsize<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -75,9 +143,20 @@ pub fn bignum_bitsize<const K: usize>(x: &[u64; K]) -> u64 {
     unsafe { raw::bignum_bitsize(k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_cdiv`] on arguments of the lengths and alignments it needs.
+/// Divide by a single (nonzero) word, z := x / m and return x mod m.
 ///
-/// The result is the one `BIGNUM_CDIV_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[n], m; outputs function return (remainder) and z[k]
+///
+/// Does the "z := x / m" operation where x is n digits, result z is k.
+/// Truncates the quotient in general, but always (for nonzero m) returns
+/// the true remainder x mod m.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_cdiv`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CDIV_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_cdiv<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], m: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -89,9 +168,21 @@ pub fn bignum_cdiv<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N
     unsafe { raw::bignum_cdiv(k, z.as_mut_ptr(), n, x.as_ptr(), m) }
 }
 
-/// Runs [`raw::bignum_cdiv_exact`] on arguments of the lengths and alignments it needs.
+/// Divide by a single word, z := x / m when known to be exact.
 ///
-/// The result is the one `BIGNUM_CDIV_EXACT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[n], m; output z[k]
+///
+/// Does the "z := x / m" operation where x is n digits and result z is k,
+/// *assuming* that m is nonzero and that the input x is in fact an
+/// exact multiple of m. (If this isn't known, use the general bignum_cdiv
+/// function instead.) In general the result is truncated to k digits.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_cdiv_exact`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CDIV_EXACT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_cdiv_exact<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], m: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -102,9 +193,18 @@ pub fn bignum_cdiv_exact<const K: usize, const N: usize>(z: &mut [u64; K], x: &[
     unsafe { raw::bignum_cdiv_exact(k, z.as_mut_ptr(), n, x.as_ptr(), m) }
 }
 
-/// Runs [`raw::bignum_cld`] on arguments of the lengths and alignments it needs.
+/// Count leading zero digits (64-bit words).
 ///
-/// The result is the one `BIGNUM_CLD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output function return
+///
+/// In the case of a zero bignum as input the result is k
+/// ```
+///
+/// The argument types carry what [`raw::bignum_cld`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CLD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_cld<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -114,9 +214,21 @@ pub fn bignum_cld<const K: usize>(x: &[u64; K]) -> u64 {
     unsafe { raw::bignum_cld(k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_clz`] on arguments of the lengths and alignments it needs.
+/// Count leading zero bits.
 ///
-/// The result is the one `BIGNUM_CLZ_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output function return
+///
+/// In the case of a zero bignum as input the result is 64 * k
+///
+/// In principle this has a precondition k < 2^58, but obviously that
+/// is always true in practice because of address space limitations
+/// ```
+///
+/// The argument types carry what [`raw::bignum_clz`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CLZ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_clz<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -126,9 +238,23 @@ pub fn bignum_clz<const K: usize>(x: &[u64; K]) -> u64 {
     unsafe { raw::bignum_clz(k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_cmadd`] on arguments of the lengths and alignments it needs.
+/// Multiply-add with single-word multiplier, z := z + c \* y.
 ///
-/// The result is the one `BIGNUM_CMADD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs c, y[n]; outputs function return (carry-out) and z[k]
+///
+/// Does the "z := z + c * y" operation where y is n digits, result z is p.
+/// Truncates the result in general.
+///
+/// The return value is a high/carry word that is meaningful when p = n + 1, or
+/// more generally when n <= p and the result fits in p + 1 digits. In these
+/// cases it gives the top digit of the (p + 1)-digit result.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_cmadd`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CMADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_cmadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -140,9 +266,22 @@ pub fn bignum_cmadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y:
     unsafe { raw::bignum_cmadd(k, z.as_mut_ptr(), c, n, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_cmnegadd`] on arguments of the lengths and alignments it needs.
+/// Negated multiply-add with single-word multiplier, z := z - c \* y.
 ///
-/// The result is the one `BIGNUM_CMNEGADD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs c, y[n]; outputs function return (negative carry-out) and z[k]
+///
+/// Does the "z := z - c * y" operation where y is n digits, result z is p.
+/// Truncates the result in general.
+///
+/// The return value is a high/carry word that is meaningful when n <= p.
+/// It is interpreted negatively as z' - 2^{64k} * return = z - c * y.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_cmnegadd`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CMNEGADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_cmnegadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -154,9 +293,18 @@ pub fn bignum_cmnegadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64,
     unsafe { raw::bignum_cmnegadd(k, z.as_mut_ptr(), c, n, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_cmod`] on arguments of the lengths and alignments it needs.
+/// Find modulus of bignum w.r.t. single nonzero word m, returning x mod m.
 ///
-/// The result is the one `BIGNUM_CMOD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k], m; output function return
+///
+/// Returns x mod m, assuming m is nonzero.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_cmod`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CMOD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_cmod<const K: usize>(x: &[u64; K], m: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -166,9 +314,25 @@ pub fn bignum_cmod<const K: usize>(x: &[u64; K], m: u64) -> u64 {
     unsafe { raw::bignum_cmod(k, x.as_ptr(), m) }
 }
 
-/// Runs [`raw::bignum_cmul`] on arguments of the lengths and alignments it needs.
+/// Multiply by a single word, z := c \* y.
 ///
-/// The result is the one `BIGNUM_CMUL_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs c, y[n]; outputs function return (carry-out) and z[k]
+///
+/// Does the "z := c * y" operation where y is n digits, result z is p.
+/// Truncates the result in general unless p >= n + 1.
+///
+/// The return value is a high/carry word that is meaningful when p >= n as
+/// giving the high part of the result. Since this is always zero if p > n,
+/// it is mainly of interest in the special case p = n, i.e. where the source
+/// and destination have the same nominal size, when it gives the extra word
+/// of the full result.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_cmul`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CMUL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_cmul<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -180,9 +344,18 @@ pub fn bignum_cmul<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: 
     unsafe { raw::bignum_cmul(k, z.as_mut_ptr(), c, n, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_ctd`] on arguments of the lengths and alignments it needs.
+/// Count trailing zero digits (64-bit words).
 ///
-/// The result is the one `BIGNUM_CTD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output function return
+///
+/// In the case of a zero bignum as input the result is k
+/// ```
+///
+/// The argument types carry what [`raw::bignum_ctd`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CTD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_ctd<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -192,9 +365,21 @@ pub fn bignum_ctd<const K: usize>(x: &[u64; K]) -> u64 {
     unsafe { raw::bignum_ctd(k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_ctz`] on arguments of the lengths and alignments it needs.
+/// Count trailing zero bits.
 ///
-/// The result is the one `BIGNUM_CTZ_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output function return
+///
+/// In the case of a zero bignum as input the result is 64 * k
+///
+/// In principle this has a precondition k < 2^58, but obviously that
+/// is always true in practice because of address space limitations
+/// ```
+///
+/// The argument types carry what [`raw::bignum_ctz`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_CTZ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_ctz<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -204,9 +389,20 @@ pub fn bignum_ctz<const K: usize>(x: &[u64; K]) -> u64 {
     unsafe { raw::bignum_ctz(k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_demont`] on arguments of the lengths and alignments it needs.
+/// Convert from (almost-)Montgomery form z := (x / 2^{64k}) mod m.
 ///
-/// The result is the one `BIGNUM_DEMONT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], m[k]; output z[k]
+///
+/// Does z := (x / 2^{64k}) mod m, hence mapping out of Montgomery domain.
+/// In other words, this is a k-fold Montgomery reduction with same-size input.
+/// This can handle almost-Montgomery inputs, i.e. any k-digit bignum.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_demont`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_DEMONT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_demont<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -215,9 +411,20 @@ pub fn bignum_demont<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K
     unsafe { raw::bignum_demont(k, z.as_mut_ptr(), x.as_ptr(), m.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_digit`] on arguments of the lengths and alignments it needs.
+/// Select digit x\[n\].
 ///
-/// The result is the one `BIGNUM_DIGIT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], n; output function return
+///
+/// n'th digit of a k-digit (digit=64 bits) bignum, in constant-time style.
+/// Indexing starts at 0, which is the least significant digit (little-endian).
+/// Returns zero if n >= k, i.e. we read a digit off the end of the bignum.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_digit`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_DIGIT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_digit<const K: usize>(x: &[u64; K], n: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -227,9 +434,18 @@ pub fn bignum_digit<const K: usize>(x: &[u64; K], n: u64) -> u64 {
     unsafe { raw::bignum_digit(k, x.as_ptr(), n) }
 }
 
-/// Runs [`raw::bignum_digitsize`] on arguments of the lengths and alignments it needs.
+/// Return size of bignum in digits (64-bit word).
 ///
-/// The result is the one `BIGNUM_DIGITSIZE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output function return
+///
+/// In the case of a zero bignum as input the result is 0
+/// ```
+///
+/// The argument types carry what [`raw::bignum_digitsize`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_DIGITSIZE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_digitsize<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -239,9 +455,16 @@ pub fn bignum_digitsize<const K: usize>(x: &[u64; K]) -> u64 {
     unsafe { raw::bignum_digitsize(k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_divmod10`] on arguments of the lengths and alignments it needs.
+/// Divide bignum by 10: z' := z div 10, returning remainder z mod 10.
 ///
-/// The result is the one `BIGNUM_DIVMOD10_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs z[k]; outputs function return (remainder) and z[k]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_divmod10`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_DIVMOD10_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_divmod10<const K: usize>(z: &mut [u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -251,9 +474,16 @@ pub fn bignum_divmod10<const K: usize>(z: &mut [u64; K]) -> u64 {
     unsafe { raw::bignum_divmod10(k, z.as_mut_ptr()) }
 }
 
-/// Runs [`raw::bignum_eq`] on arguments of the lengths and alignments it needs.
+/// Test bignums for equality, x = y.
 ///
-/// The result is the one `BIGNUM_EQ_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[m], y[n]; output function return
+/// ```
+///
+/// The argument types carry what [`raw::bignum_eq`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_EQ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_eq<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -265,9 +495,16 @@ pub fn bignum_eq<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
     unsafe { raw::bignum_eq(m, x.as_ptr(), n, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_even`] on arguments of the lengths and alignments it needs.
+/// Test bignum for even-ness.
 ///
-/// The result is the one `BIGNUM_EVEN_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output function return
+/// ```
+///
+/// The argument types carry what [`raw::bignum_even`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_EVEN_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_even<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -277,9 +514,16 @@ pub fn bignum_even<const K: usize>(x: &[u64; K]) -> u64 {
     unsafe { raw::bignum_even(k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_ge`] on arguments of the lengths and alignments it needs.
+/// Compare bignums, x \>= y.
 ///
-/// The result is the one `BIGNUM_GE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[m], y[n]; output function return
+/// ```
+///
+/// The argument types carry what [`raw::bignum_ge`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_GE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_ge<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -291,9 +535,16 @@ pub fn bignum_ge<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
     unsafe { raw::bignum_ge(m, x.as_ptr(), n, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_gt`] on arguments of the lengths and alignments it needs.
+/// Compare bignums, x \> y.
 ///
-/// The result is the one `BIGNUM_GT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[m], y[n]; output function return
+/// ```
+///
+/// The argument types carry what [`raw::bignum_gt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_GT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_gt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -305,9 +556,16 @@ pub fn bignum_gt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
     unsafe { raw::bignum_gt(m, x.as_ptr(), n, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_iszero`] on arguments of the lengths and alignments it needs.
+/// Test bignum for zero-ness, x = 0.
 ///
-/// The result is the one `BIGNUM_ISZERO_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output function return
+/// ```
+///
+/// The argument types carry what [`raw::bignum_iszero`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_ISZERO_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_iszero<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -317,9 +575,16 @@ pub fn bignum_iszero<const K: usize>(x: &[u64; K]) -> u64 {
     unsafe { raw::bignum_iszero(k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_le`] on arguments of the lengths and alignments it needs.
+/// Compare bignums, x \<= y.
 ///
-/// The result is the one `BIGNUM_LE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[m], y[n]; output function return
+/// ```
+///
+/// The argument types carry what [`raw::bignum_le`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_LE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_le<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -331,9 +596,16 @@ pub fn bignum_le<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
     unsafe { raw::bignum_le(m, x.as_ptr(), n, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_lt`] on arguments of the lengths and alignments it needs.
+/// Compare bignums, x \< y.
 ///
-/// The result is the one `BIGNUM_LT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[m], y[n]; output function return
+/// ```
+///
+/// The argument types carry what [`raw::bignum_lt`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_LT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_lt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -345,9 +617,20 @@ pub fn bignum_lt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
     unsafe { raw::bignum_lt(m, x.as_ptr(), n, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_madd`] on arguments of the lengths and alignments it needs.
+/// Multiply-add, z := z + x \* y.
 ///
-/// The result is the one `BIGNUM_MADD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[m], y[n]; outputs function return (carry-out) and z[k]
+///
+/// Does the "z := x * y + z" operation, while also returning a "next" or
+/// "carry" word. In the case where m + n <= p (i.e. the pure product would
+/// fit in the destination) this is the remainder for the exact result.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_madd`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_madd<const K: usize, const M: usize, const N: usize>(z: &mut [u64; K], x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -361,9 +644,16 @@ pub fn bignum_madd<const K: usize, const M: usize, const N: usize>(z: &mut [u64;
     unsafe { raw::bignum_madd(k, z.as_mut_ptr(), m, x.as_ptr(), n, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_modadd`] on arguments of the lengths and alignments it needs.
+/// Add modulo m, z := (x + y) mod m, assuming x and y reduced.
 ///
-/// The result is the one `BIGNUM_MODADD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], y[k], m[k]; output z[k]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_modadd`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MODADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_modadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -372,9 +662,16 @@ pub fn bignum_modadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K
     unsafe { raw::bignum_modadd(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_moddouble`] on arguments of the lengths and alignments it needs.
+/// Double modulo m, z := (2 \* x) mod m, assuming x reduced.
 ///
-/// The result is the one `BIGNUM_MODDOUBLE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], m[k]; output z[k]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_moddouble`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MODDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_moddouble<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -383,9 +680,18 @@ pub fn bignum_moddouble<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64
     unsafe { raw::bignum_moddouble(k, z.as_mut_ptr(), x.as_ptr(), m.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_modexp`] on arguments of the lengths and alignments it needs.
+/// Modular exponentiation for arbitrary odd modulus, z := (a^p) mod m.
 ///
-/// The result is the one `BIGNUM_MODEXP_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a[k], p[k], m[k]; output z[k]; temporary buffer t[>=3*k]
+///
+/// Does z := (a^p) mod m where all numbers are k-digit and m is odd
+/// ```
+///
+/// The argument types carry what [`raw::bignum_modexp`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MODEXP_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 ///
 /// A build fails unless `K < 288230376151711744`.
 pub fn bignum_modexp<const K: usize>(z: &mut [u64; K], a: &[u64; K], p: &[u64; K], m: &[u64; K], t: &mut [[u64; K]; 3]) {
@@ -397,9 +703,22 @@ pub fn bignum_modexp<const K: usize>(z: &mut [u64; K], a: &[u64; K], p: &[u64; K
     unsafe { raw::bignum_modexp(k, z.as_mut_ptr(), a.as_ptr(), p.as_ptr(), m.as_ptr(), t.as_flattened_mut().as_mut_ptr()) }
 }
 
-/// Runs [`raw::bignum_modifier`] on arguments of the lengths and alignments it needs.
+/// Compute "modification" constant z := 2^{64k} mod m.
 ///
-/// The result is the one `BIGNUM_MODIFIER_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input m[k]; output z[k]; temporary buffer t[>=k]
+///
+/// The last argument points to a temporary buffer t that should have size >= k.
+/// This is called "mod-ifier" because given any other k-digit number x we can
+/// get x MOD m simply and reasonably efficiently just by Montgomery
+/// multiplication of x and z. But one can also consider it the identity for
+/// Montgomery multiplication, assuming you have a reduced multiplier already.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_modifier`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MODIFIER_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_modifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -408,9 +727,20 @@ pub fn bignum_modifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [
     unsafe { raw::bignum_modifier(k, z.as_mut_ptr(), m.as_ptr(), t.as_mut_ptr()) }
 }
 
-/// Runs [`raw::bignum_modinv`] on arguments of the lengths and alignments it needs.
+/// Invert modulo m, z = (1/a) mod b, assuming b is an odd number \> 1, a coprime to b.
 ///
-/// The result is the one `BIGNUM_MODINV_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a[k], b[k]; output z[k]; temporary buffer t[>=3*k]
+///
+/// k-digit (digit=64 bits) "z := a^-1 mod b" (modular inverse of a modulo b)
+/// using t as a temporary buffer (t at least 3*k words = 24*k bytes), and
+/// assuming that a and b are coprime *and* that b is an odd number > 1.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_modinv`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MODINV_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 ///
 /// A build fails unless `K < 144115188075855872`.
 pub fn bignum_modinv<const K: usize>(z: &mut [u64; K], a: &[u64; K], b: &[u64; K], t: &mut [[u64; K]; 3]) {
@@ -422,9 +752,16 @@ pub fn bignum_modinv<const K: usize>(z: &mut [u64; K], a: &[u64; K], b: &[u64; K
     unsafe { raw::bignum_modinv(k, z.as_mut_ptr(), a.as_ptr(), b.as_ptr(), t.as_flattened_mut().as_mut_ptr()) }
 }
 
-/// Runs [`raw::bignum_modoptneg`] on arguments of the lengths and alignments it needs.
+/// Optionally negate modulo m, z := (-x) mod m (if p nonzero) or z := x (if p zero), assuming x reduced.
 ///
-/// The result is the one `BIGNUM_MODOPTNEG_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p, x[k], m[k]; output z[k]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_modoptneg`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MODOPTNEG_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_modoptneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -433,9 +770,16 @@ pub fn bignum_modoptneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K], 
     unsafe { raw::bignum_modoptneg(k, z.as_mut_ptr(), p, x.as_ptr(), m.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_modsub`] on arguments of the lengths and alignments it needs.
+/// Subtract modulo m, z := (x - y) mod m, assuming x and y reduced.
 ///
-/// The result is the one `BIGNUM_MODSUB_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], y[k], m[k]; output z[k]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_modsub`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MODSUB_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_modsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -444,9 +788,21 @@ pub fn bignum_modsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K
     unsafe { raw::bignum_modsub(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_montifier`] on arguments of the lengths and alignments it needs.
+/// Compute "montification" constant z := 2^{128k} mod m.
 ///
-/// The result is the one `BIGNUM_MONTIFIER_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input m[k]; output z[k]; temporary buffer t[>=k]
+///
+/// The last argument points to a temporary buffer t that should have size >= k.
+/// This is called "montifier" because given any other k-digit number x,
+/// whether or not it's reduced modulo m, it can be mapped to its Montgomery
+/// representation (2^{64k} * x) mod m just by Montgomery multiplication by z.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_montifier`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_montifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -455,9 +811,19 @@ pub fn bignum_montifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut 
     unsafe { raw::bignum_montifier(k, z.as_mut_ptr(), m.as_ptr(), t.as_mut_ptr()) }
 }
 
-/// Runs [`raw::bignum_montmul`] on arguments of the lengths and alignments it needs.
+/// Montgomery multiply, z := (x \* y / 2^{64k}) mod m.
 ///
-/// The result is the one `BIGNUM_MONTMUL_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], y[k], m[k]; output z[k]
+///
+/// Does z := (x * y / 2^{64k}) mod m, assuming x * y <= 2^{64k} * m, which is
+/// guaranteed in particular if x < m, y < m initially (the "intended" case).
+/// ```
+///
+/// The argument types carry what [`raw::bignum_montmul`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MONTMUL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_montmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -466,9 +832,19 @@ pub fn bignum_montmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; 
     unsafe { raw::bignum_montmul(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_montsqr`] on arguments of the lengths and alignments it needs.
+/// Montgomery square, z := (x^2 / 2^{64k}) mod m.
 ///
-/// The result is the one `BIGNUM_MONTSQR_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], m[k]; output z[k]
+///
+/// Does z := (x^2 / 2^{64k}) mod m, assuming x^2 <= 2^{64k} * m, which is
+/// guaranteed in particular if x < m initially (the "intended" case).
+/// ```
+///
+/// The argument types carry what [`raw::bignum_montsqr`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MONTSQR_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_montsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -477,9 +853,19 @@ pub fn bignum_montsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; 
     unsafe { raw::bignum_montsqr(k, z.as_mut_ptr(), x.as_ptr(), m.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_mul`] on arguments of the lengths and alignments it needs.
+/// Multiply z := x \* y.
 ///
-/// The result is the one `BIGNUM_MUL_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[m], y[n]; output z[k]
+///
+/// Does the "z := x * y" operation where x is m digits, y is n, result z is k.
+/// Truncates the result in general unless k >= m + n
+/// ```
+///
+/// The argument types carry what [`raw::bignum_mul`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MUL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_mul<const K: usize, const M: usize, const N: usize>(z: &mut [u64; K], x: &[u64; M], y: &[u64; N]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -492,9 +878,18 @@ pub fn bignum_mul<const K: usize, const M: usize, const N: usize>(z: &mut [u64; 
     unsafe { raw::bignum_mul(k, z.as_mut_ptr(), m, x.as_ptr(), n, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_muladd10`] on arguments of the lengths and alignments it needs.
+/// Multiply bignum by 10 and add word: z := 10 \* z + d.
 ///
-/// The result is the one `BIGNUM_MULADD10_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs z[k], d; outputs function return (carry) and z[k]
+///
+/// Although typically the input d < 10, this is not actually required.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_muladd10`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MULADD10_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_muladd10<const K: usize>(z: &mut [u64; K], d: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -504,9 +899,18 @@ pub fn bignum_muladd10<const K: usize>(z: &mut [u64; K], d: u64) -> u64 {
     unsafe { raw::bignum_muladd10(k, z.as_mut_ptr(), d) }
 }
 
-/// Runs [`raw::bignum_mux`] on arguments of the lengths and alignments it needs.
+/// Multiplex/select z := x (if p nonzero) or z := y (if p zero).
 ///
-/// The result is the one `BIGNUM_MUX_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p, x[k], y[k]; output z[k]
+///
+/// It is assumed that all numbers x, y and z have the same size k digits.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_mux`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MUX_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_mux<const K: usize>(p: u64, z: &mut [u64; K], x: &[u64; K], y: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -515,9 +919,19 @@ pub fn bignum_mux<const K: usize>(p: u64, z: &mut [u64; K], x: &[u64; K], y: &[u
     unsafe { raw::bignum_mux(p, k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_mux16`] on arguments of the lengths and alignments it needs.
+/// Select element from 16-element table, z := xs\[k\*i\].
 ///
-/// The result is the one `BIGNUM_MUX16_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs xs[16*k], i; output z[k]
+///
+/// It is assumed that all numbers xs[16] and the target z have the same size k
+/// The pointer xs is to a contiguous array of size 16, elements size-k bignums
+/// ```
+///
+/// The argument types carry what [`raw::bignum_mux16`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_MUX16_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_mux16<const K: usize>(z: &mut [u64; K], xs: &[[u64; K]; 16], i: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -526,9 +940,22 @@ pub fn bignum_mux16<const K: usize>(z: &mut [u64; K], xs: &[[u64; K]; 16], i: u6
     unsafe { raw::bignum_mux16(k, z.as_mut_ptr(), xs.as_flattened().as_ptr(), i) }
 }
 
-/// Runs [`raw::bignum_negmodinv`] on arguments of the lengths and alignments it needs.
+/// Negated modular inverse, z := (-1/x) mod 2^{64k}.
 ///
-/// The result is the one `BIGNUM_NEGMODINV_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output z[k]
+///
+/// Assuming x is odd (otherwise nothing makes sense) the result satisfies
+///
+///       x * z + 1 == 0 (mod 2^{64 * k})
+///
+/// but is not necessarily reduced mod x.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_negmodinv`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_negmodinv<const K: usize>(z: &mut [u64; K], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -537,9 +964,16 @@ pub fn bignum_negmodinv<const K: usize>(z: &mut [u64; K], x: &[u64; K]) {
     unsafe { raw::bignum_negmodinv(k, z.as_mut_ptr(), x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_nonzero`] on arguments of the lengths and alignments it needs.
+/// Test bignum for nonzero-ness x =/= 0.
 ///
-/// The result is the one `BIGNUM_NONZERO_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output function return
+/// ```
+///
+/// The argument types carry what [`raw::bignum_nonzero`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_NONZERO_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_nonzero<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -549,9 +983,21 @@ pub fn bignum_nonzero<const K: usize>(x: &[u64; K]) -> u64 {
     unsafe { raw::bignum_nonzero(k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_normalize`] on arguments of the lengths and alignments it needs.
+/// Normalize bignum in-place by shifting left till top bit is 1.
 ///
-/// The result is the one `BIGNUM_NORMALIZE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input z[k]; outputs function return (bits shifted left) and z[k]
+///
+/// Given a k-digit bignum z, this function shifts it left by its number of
+/// leading zero bits, to give result with top bit 1, unless the input number
+/// was 0. The return is the same as the output of bignum_clz, i.e. the number
+/// of bits shifted (nominally 64 * k in the case of zero input).
+/// ```
+///
+/// The argument types carry what [`raw::bignum_normalize`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_NORMALIZE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_normalize<const K: usize>(z: &mut [u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -561,9 +1007,16 @@ pub fn bignum_normalize<const K: usize>(z: &mut [u64; K]) -> u64 {
     unsafe { raw::bignum_normalize(k, z.as_mut_ptr()) }
 }
 
-/// Runs [`raw::bignum_odd`] on arguments of the lengths and alignments it needs.
+/// Test bignum for odd-ness.
 ///
-/// The result is the one `BIGNUM_ODD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[k]; output function return
+/// ```
+///
+/// The argument types carry what [`raw::bignum_odd`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_ODD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_odd<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -573,9 +1026,19 @@ pub fn bignum_odd<const K: usize>(x: &[u64; K]) -> u64 {
     unsafe { raw::bignum_odd(k, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_of_word`] on arguments of the lengths and alignments it needs.
+/// Convert single digit to bignum, z := n.
 ///
-/// The result is the one `BIGNUM_OF_WORD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input n; output z[k]
+///
+/// Create a k-digit (digit=64 bits) bignum at z with value n (mod 2^k)
+/// where n is a word. The "mod 2^k" only matters in the degenerate k = 0 case.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_of_word`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_OF_WORD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_of_word<const K: usize>(z: &mut [u64; K], n: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -584,9 +1047,19 @@ pub fn bignum_of_word<const K: usize>(z: &mut [u64; K], n: u64) {
     unsafe { raw::bignum_of_word(k, z.as_mut_ptr(), n) }
 }
 
-/// Runs [`raw::bignum_optadd`] on arguments of the lengths and alignments it needs.
+/// Optionally add, z := x + y (if p nonzero) or z := x (if p zero).
 ///
-/// The result is the one `BIGNUM_OPTADD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], p, y[k]; outputs function return (carry-out) and z[k]
+///
+/// It is assumed that all numbers x, y and z have the same size k digits.
+/// Returns carry-out as per usual addition, always 0 if p was zero.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_optadd`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_OPTADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_optadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -596,9 +1069,19 @@ pub fn bignum_optadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: 
     unsafe { raw::bignum_optadd(k, z.as_mut_ptr(), x.as_ptr(), p, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_optneg`] on arguments of the lengths and alignments it needs.
+/// Optionally negate, z := -x (if p nonzero) or z := x (if p zero).
 ///
-/// The result is the one `BIGNUM_OPTNEG_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs p, x[k]; outputs function return (nonzero input) and z[k]
+///
+/// It is assumed that both numbers x and z have the same size k digits.
+/// Returns a carry, which is equivalent to "x is nonzero".
+/// ```
+///
+/// The argument types carry what [`raw::bignum_optneg`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_OPTNEG_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_optneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -608,9 +1091,19 @@ pub fn bignum_optneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K]) -> 
     unsafe { raw::bignum_optneg(k, z.as_mut_ptr(), p, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_optsub`] on arguments of the lengths and alignments it needs.
+/// Optionally subtract, z := x - y (if p nonzero) or z := x (if p zero).
 ///
-/// The result is the one `BIGNUM_OPTSUB_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], p, y[k]; outputs function return (carry-out) and z[k]
+///
+/// It is assumed that all numbers x, y and z have the same size k digits.
+/// Returns carry-out as per usual subtraction, always 0 if p was zero.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_optsub`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_OPTSUB_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_optsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -620,9 +1113,26 @@ pub fn bignum_optsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: 
     unsafe { raw::bignum_optsub(k, z.as_mut_ptr(), x.as_ptr(), p, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_optsubadd`] on arguments of the lengths and alignments it needs.
+/// Optionally subtract or add, z := x + sgn(p) \* y interpreting p as signed.
 ///
-/// The result is the one `BIGNUM_OPTSUBADD_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[k], p, y[k]; outputs function return (carry-out) and z[k]
+///
+/// If p has top bit set (i.e. is negative as a signed int) return z := x - y
+/// Else if p is nonzero (i.e. is positive as a signed int) return z := x + y
+/// Otherwise (i.e. p is zero) return z := x
+///
+/// Return in X0 = the top carry, which will be 0 or 1, and appropriate for
+/// addition or subtraction respectively (and always zero for p = 0)
+///
+/// 2^{64*k} * -carryout + z = x - y [for subtraction]
+/// 2^{64*k} * carryout + z = x + y [for addition]
+/// ```
+///
+/// The argument types carry what [`raw::bignum_optsubadd`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_OPTSUBADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_optsubadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -632,9 +1142,18 @@ pub fn bignum_optsubadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, 
     unsafe { raw::bignum_optsubadd(k, z.as_mut_ptr(), x.as_ptr(), p, y.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_pow2`] on arguments of the lengths and alignments it needs.
+/// Return bignum of power of 2, z := 2^n.
 ///
-/// The result is the one `BIGNUM_POW2_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input n; output z[k]
+///
+/// The result is as usual mod 2^{64*k}, so will be zero if n >= 64*k.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_pow2`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_POW2_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_pow2<const K: usize>(z: &mut [u64; K], n: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -643,9 +1162,20 @@ pub fn bignum_pow2<const K: usize>(z: &mut [u64; K], n: u64) {
     unsafe { raw::bignum_pow2(k, z.as_mut_ptr(), n) }
 }
 
-/// Runs [`raw::bignum_shl_small`] on arguments of the lengths and alignments it needs.
+/// Shift bignum left by c \< 64 bits z := x \* 2^c.
 ///
-/// The result is the one `BIGNUM_SHL_SMALL_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[n], c; outputs function return (carry-out) and z[k]
+///
+/// Does the "z := x << c" operation where x is n digits, result z is p.
+/// The shift count c is masked to 6 bits so it actually uses c' = c mod 64.
+/// The return value is the "next word" of a p+1 bit result, if n <= p.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_shl_small`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_SHL_SMALL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_shl_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], c: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -657,9 +1187,20 @@ pub fn bignum_shl_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u
     unsafe { raw::bignum_shl_small(k, z.as_mut_ptr(), n, x.as_ptr(), c) }
 }
 
-/// Runs [`raw::bignum_shr_small`] on arguments of the lengths and alignments it needs.
+/// Shift bignum right by c \< 64 bits z := floor(x / 2^c).
 ///
-/// The result is the one `BIGNUM_SHR_SMALL_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[n], c; outputs function return (bits shifted out) and z[k]
+///
+/// Does the "z := x >> c" operation where x is n digits, result z is p.
+/// The shift count c is masked to 6 bits so it actually uses c' = c mod 64.
+/// The return value is the inout mod 2^c'.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_shr_small`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_SHR_SMALL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_shr_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], c: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -671,9 +1212,19 @@ pub fn bignum_shr_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u
     unsafe { raw::bignum_shr_small(k, z.as_mut_ptr(), n, x.as_ptr(), c) }
 }
 
-/// Runs [`raw::bignum_sqr`] on arguments of the lengths and alignments it needs.
+/// Square, z := x^2.
 ///
-/// The result is the one `BIGNUM_SQR_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input x[n]; output z[k]
+///
+/// Does the "z := x^2" operation where x is n digits and result z is k.
+/// Truncates the result in general unless k >= 2 * n
+/// ```
+///
+/// The argument types carry what [`raw::bignum_sqr`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_SQR_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 pub fn bignum_sqr<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -684,9 +1235,20 @@ pub fn bignum_sqr<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N]
     unsafe { raw::bignum_sqr(k, z.as_mut_ptr(), n, x.as_ptr()) }
 }
 
-/// Runs [`raw::bignum_sub`] on arguments of the lengths and alignments it needs.
+/// Subtract, z := x - y.
 ///
-/// The result is the one `BIGNUM_SUB_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs x[m], y[n]; outputs function return (carry-out) and z[p]
+///
+/// Does the z := x - y operation, truncating modulo p words in general and
+/// returning a top borrow (0 or 1) in the p'th place, only subtracting input
+/// words below p (as well as m and n respectively) to get the diff and borrow.
+/// ```
+///
+/// The argument types carry what [`raw::bignum_sub`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `BIGNUM_SUB_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn bignum_sub<const P: usize, const M: usize, const N: usize>(z: &mut [u64; P], x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -700,9 +1262,16 @@ pub fn bignum_sub<const P: usize, const M: usize, const N: usize>(z: &mut [u64; 
     unsafe { raw::bignum_sub(p, z.as_mut_ptr(), m, x.as_ptr(), n, y.as_ptr()) }
 }
 
-/// Runs [`raw::word_bytereverse`] on arguments of the lengths and alignments it needs.
+/// Reverse the bytes in a single word.
 ///
-/// The result is the one `WORD_BYTEREVERSE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a; output function return
+/// ```
+///
+/// The argument types carry what [`raw::word_bytereverse`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `WORD_BYTEREVERSE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn word_bytereverse(a: u64) -> u64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -710,9 +1279,16 @@ pub fn word_bytereverse(a: u64) -> u64 {
     unsafe { raw::word_bytereverse(a) }
 }
 
-/// Runs [`raw::word_clz`] on arguments of the lengths and alignments it needs.
+/// Count leading zero bits in a single word.
 ///
-/// The result is the one `WORD_CLZ_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a; output function return
+/// ```
+///
+/// The argument types carry what [`raw::word_clz`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `WORD_CLZ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn word_clz(a: u64) -> u64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -720,9 +1296,16 @@ pub fn word_clz(a: u64) -> u64 {
     unsafe { raw::word_clz(a) }
 }
 
-/// Runs [`raw::word_ctz`] on arguments of the lengths and alignments it needs.
+/// Count trailing zero bits in a single word.
 ///
-/// The result is the one `WORD_CTZ_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a; output function return
+/// ```
+///
+/// The argument types carry what [`raw::word_ctz`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `WORD_CTZ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn word_ctz(a: u64) -> u64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -730,9 +1313,16 @@ pub fn word_ctz(a: u64) -> u64 {
     unsafe { raw::word_ctz(a) }
 }
 
-/// Runs [`raw::word_max`] on arguments of the lengths and alignments it needs.
+/// Return maximum of two unsigned 64-bit words.
 ///
-/// The result is the one `WORD_MAX_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a, b; output function return
+/// ```
+///
+/// The argument types carry what [`raw::word_max`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `WORD_MAX_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn word_max(a: u64, b: u64) -> u64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -740,9 +1330,16 @@ pub fn word_max(a: u64, b: u64) -> u64 {
     unsafe { raw::word_max(a, b) }
 }
 
-/// Runs [`raw::word_min`] on arguments of the lengths and alignments it needs.
+/// Return minimum of two unsigned 64-bit words.
 ///
-/// The result is the one `WORD_MIN_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Inputs a, b; output function return
+/// ```
+///
+/// The argument types carry what [`raw::word_min`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `WORD_MIN_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn word_min(a: u64, b: u64) -> u64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -750,9 +1347,21 @@ pub fn word_min(a: u64, b: u64) -> u64 {
     unsafe { raw::word_min(a, b) }
 }
 
-/// Runs [`raw::word_negmodinv`] on arguments of the lengths and alignments it needs.
+/// Single-word negated modular inverse (-1/a) mod 2^64.
 ///
-/// The result is the one `WORD_NEGMODINV_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a; output function return
+///
+/// A 64-bit function that returns a negated multiplicative inverse mod 2^64
+/// of its input, assuming that input is odd. Given odd input a, the result z
+/// will satisfy a * z + 1 == 0 (mod 2^64), i.e. a 64-bit word multiplication
+/// a * z will give -1.
+/// ```
+///
+/// The argument types carry what [`raw::word_negmodinv`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `WORD_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn word_negmodinv(a: u64) -> u64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -760,9 +1369,16 @@ pub fn word_negmodinv(a: u64) -> u64 {
     unsafe { raw::word_negmodinv(a) }
 }
 
-/// Runs [`raw::word_popcount`] on arguments of the lengths and alignments it needs.
+/// Count number of set bits in a single 64-bit word (population count).
 ///
-/// The result is the one `WORD_POPCOUNT_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a; output function return
+/// ```
+///
+/// The argument types carry what [`raw::word_popcount`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `WORD_POPCOUNT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn word_popcount(a: u64) -> u64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
@@ -770,9 +1386,21 @@ pub fn word_popcount(a: u64) -> u64 {
     unsafe { raw::word_popcount(a) }
 }
 
-/// Runs [`raw::word_recip`] on arguments of the lengths and alignments it needs.
+/// Single-word reciprocal, 2^64 + ret = ceil(2^128/a) - 1 if MSB of "a" is set.
 ///
-/// The result is the one `WORD_RECIP_SUBROUTINE_CORRECT` states if its conditions on values hold.
+/// ```text
+/// Input a; output function return
+///
+/// Given an input word "a" with its top bit set (i.e. 2^63 <= a < 2^64), the
+/// result "x" is implicitly augmented with a leading 1 giving x' = 2^64 + x.
+/// The result is x' = ceil(2^128 / a) - 1, which except for the single
+/// special case a = 2^63 is the same thing as x' = floor(2^128 / a).
+/// ```
+///
+/// The argument types carry what [`raw::word_recip`] needs for memory safety. Conditions on
+/// values stated above are not checked, and outside them the result is unspecified.
+///
+/// The theorem `WORD_RECIP_SUBROUTINE_CORRECT` of s2n-bignum states the result.
 #[must_use]
 pub fn word_recip(a: u64) -> u64 {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,

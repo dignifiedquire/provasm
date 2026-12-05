@@ -24,11 +24,29 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `curve25519_x25519_alt`.
+/// x25519 function for curve25519.
+///
+/// ```text
+/// Inputs scalar[4], point[4]; output res[4]
+///
+/// Given a scalar n and the X coordinate of an input point P = (X,Y) on
+/// curve25519 (Y can live in any extension field of characteristic 2^255-19),
+/// this returns the X coordinate of n * P = (X, Y), or 0 when n * P is the
+/// point at infinity. Both n and X inputs are first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748);
+/// in particular the lower three bits of n are set to zero. Does not implement
+/// the zero-check specified in Section 6.1.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `CURVE25519_X25519_ALT_SUBROUTINE_CORRECT`.
+/// - `res` must be valid for reads and writes of `[u64; 4]`.
+/// - `scalar` must be valid for reads of `[u64; 4]`.
+/// - `point` must be valid for reads of `[u64; 4]`.
+///
+/// The theorem `CURVE25519_X25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(

@@ -26,11 +26,28 @@
 // Microsoft x64 ABI:   RCX = res, RDX = scalar
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `curve25519_x25519base_alt`.
+/// x25519 function for curve25519 on base element 9.
+///
+/// ```text
+/// Input scalar[4]; output res[4]
+///
+/// The function has a second prototype considering the arguments as arrays
+/// of bytes rather than 64-bit words. The underlying code is the same, since
+/// the x86 platform is little-endian.
+///
+/// Given a scalar n, returns the X coordinate of n * G where G = (9,...) is
+/// the standard generator. The scalar is first slightly modified/mangled
+/// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `CURVE25519_X25519BASE_ALT_SUBROUTINE_CORRECT`.
+/// - `res` must be valid for reads and writes of `[u64; 4]`.
+/// - `scalar` must be valid for reads of `[u64; 4]`.
+///
+/// The theorem `CURVE25519_X25519BASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn curve25519_x25519base_alt(res: *mut u64, scalar: *const u64) {
     core::arch::naked_asm!(

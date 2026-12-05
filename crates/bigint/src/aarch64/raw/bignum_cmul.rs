@@ -24,11 +24,30 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_cmul`.
+/// Multiply by a single word, z := c \* y.
+///
+/// ```text
+/// Inputs c, y[n]; outputs function return (carry-out) and z[k]
+///
+/// Does the "z := c * y" operation where y is n digits, result z is p.
+/// Truncates the result in general unless p >= n + 1.
+///
+/// The return value is a high/carry word that is meaningful when p >= n as
+/// giving the high part of the result. Since this is always zero if p > n,
+/// it is mainly of interest in the special case p = n, i.e. where the source
+/// and destination have the same nominal size, when it gives the extra word
+/// of the full result.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_CMUL_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `y` must be valid for reads of `[u64; n]`.
+/// - `y` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_CMUL_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmul(k: u64, z: *mut u64, c: u64, n: u64, y: *const u64) -> u64 {

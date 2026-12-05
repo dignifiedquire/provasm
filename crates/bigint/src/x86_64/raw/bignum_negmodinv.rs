@@ -21,11 +21,27 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_negmodinv`.
+/// Negated modular inverse, z := (-1/x) mod 2^{64k}.
+///
+/// ```text
+/// Input x[k]; output z[k]
+///
+/// Assuming x is odd (otherwise nothing makes sense) the result satisfies
+///
+///       x * z + 1 == 0 (mod 2^{64 * k})
+///
+/// but is not necessarily reduced mod x.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_NEGMODINV_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `x` must be valid for reads of `[u64; k]`.
+/// - `x` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_negmodinv(k: u64, z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(

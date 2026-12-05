@@ -19,11 +19,24 @@
 // Standard ARM ABI: X0 = a
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mlkem_reduce`.
+/// Canonical modular reduction of polynomial coefficients for ML-KEM.
+///
+/// ```text
+/// Input a[256] (signed 16-bit words); output a[256] (signed 16-bit words)
+///
+/// This reduces each element of the 256-element array of 16-bit signed
+/// integers modulo 3329 with the result being 0 <= r < 3329, in-place.
+/// This is intended for use when that array represents polynomial
+/// coefficients for ML-KEM, but that is not relevant to its operation.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[i16; 256]`.
+///
+/// The theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_reduce(a: *mut i16) {
     core::arch::naked_asm!(

@@ -15,11 +15,22 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_sqr_6_12`.
+/// Square, z := x^2.
+///
+/// ```text
+/// Input x[6]; output z[12]
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_SQR_6_12_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 12]`.
+/// - `x` must be valid for reads of `[u64; 6]`.
+/// - `x` and `z` must not overlap.
+/// - The CPU must have ADX and BMI2.
+///
+/// The theorem `BIGNUM_SQR_6_12_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_sqr_6_12(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(

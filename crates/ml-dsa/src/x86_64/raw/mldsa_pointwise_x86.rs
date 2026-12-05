@@ -35,11 +35,44 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `mldsa_pointwise_x86`.
+/// Pointwise multiplication of polynomials in NTT domain (Montgomery form) for ML-DSA, x86 version.
+///
+/// ```text
+/// Inputs a[256], b[256], qdata[16] (signed 32-bit words); output c[256] (signed 32-bit words)
+///
+/// Performs pointwise multiplication of two polynomials in NTT domain with
+/// Montgomery reduction. Given two polynomials a and b in NTT representation
+/// (256 coefficients each), computes c = a * b (coefficient-wise) in NTT domain.
+/// Each coefficient multiplication is followed by Montgomery reduction modulo
+/// Q = 8380417.
+///
+/// The input polynomials a and b are assumed to have coefficients bounded by
+/// 9*Q in absolute value. The output polynomial c will have coefficients bounded
+/// by Q in absolute value after Montgomery reduction.
+///
+/// The qdata parameter points to precomputed constants required for Montgomery
+/// arithmetic:
+///   - 8xQINV: Eight copies of Q^(-1) mod 2^32 for Montgomery multiplication
+///   - 8xQ: Eight copies of Q for the reduction step
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT`.
+/// - `c` must be valid for reads and writes of `[i32; 256]` and aligned to 32 bytes.
+/// - `a` must be valid for reads of `[i32; 256]` and aligned to 32 bytes.
+/// - `b` must be valid for reads of `[i32; 256]` and aligned to 32 bytes.
+/// - `qdata` must be valid for reads of `[i32; 16]` and aligned to 32 bytes, and hold the values of [`MLDSA_POINTWISE_CONSTS`](super::super::tables::MLDSA_POINTWISE_CONSTS).
+/// - `a` and `b` must not overlap.
+/// - `a` and `qdata` must not overlap.
+/// - `a` and `c` must not overlap.
+/// - `b` and `qdata` must not overlap.
+/// - `b` and `c` must not overlap.
+/// - `qdata` and `c` must not overlap.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_pointwise_x86(c: *mut i32, a: *const i32, b: *const i32, qdata: *const i32) {
     core::arch::naked_asm!(

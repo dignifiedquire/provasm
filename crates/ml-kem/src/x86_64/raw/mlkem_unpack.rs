@@ -18,11 +18,22 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `mlkem_unpack`.
+/// Reorders ML-KEM polynomial coefficients for x86 implementation.
+///
+/// ```text
+/// Input a[256] (signed 16-bit words); output a[256] (signed 16-bit words)
+///
+/// This accepts an array of 256 16-bit numbers and reorders them.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLKEM_UNPACK_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[i16; 256]` and aligned to 32 bytes.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLKEM_UNPACK_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mlkem_unpack(a: *mut i16) {
     core::arch::naked_asm!(

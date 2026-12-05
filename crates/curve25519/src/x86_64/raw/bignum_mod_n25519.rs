@@ -19,11 +19,23 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_mod_n25519`.
+/// Reduce modulo basepoint order, z := x mod n\_25519.
+///
+/// ```text
+/// Input x[k]; output z[4]
+///
+/// Reduction is modulo the order of the curve25519/edwards25519 basepoint,
+/// which is n_25519 = 2^252 + 27742317777372353535851937790883648493
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MOD_N25519_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 4]`.
+/// - `x` must be valid for reads of `[u64; k]`.
+///
+/// The theorem `BIGNUM_MOD_N25519_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_mod_n25519(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(

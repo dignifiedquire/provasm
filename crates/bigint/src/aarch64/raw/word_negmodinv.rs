@@ -19,11 +19,23 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `word_negmodinv`.
+/// Single-word negated modular inverse (-1/a) mod 2^64.
+///
+/// ```text
+/// Input a; output function return
+///
+/// A 64-bit function that returns a negated multiplicative inverse mod 2^64
+/// of its input, assuming that input is odd. Given odd input a, the result z
+/// will satisfy a * z + 1 == 0 (mod 2^64), i.e. a 64-bit word multiplication
+/// a * z will give -1.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `WORD_NEGMODINV_SUBROUTINE_CORRECT`.
+///
+/// The theorem `WORD_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn word_negmodinv(a: u64) -> u64 {

@@ -28,11 +28,35 @@
 // Microsoft x64 ABI:   RCX = x, RDX = a, R8 = qdata
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mlkem_mulcache_compute_x86`.
+/// Precompute the mulcache data for a polynomial in the NTT domain.
+///
+/// ```text
+/// Inputs a[256], qdata[624] (signed 16-bit words); output x[128] (signed 16-bit words)
+///
+/// The input array a is assumed to represent 128 linear polynomials
+/// in the NTT domain, p_i = a[f(i)] + a[g(i)] * X where each p_i is in
+/// Fq[X]/(X^2-zeta^i'), with zeta^i' being a power of zeta = 17, with i
+/// bit-reversed as used for NTTs, and f(i) and g(i) are ordering functions
+/// that map the coefficients per the specific order used in the AVX2
+/// implementation. For each such polynomial, the mulcache value is
+/// a[g(i)] * zeta^i' (modulo 3329 as usual), a value useful to
+/// perform base multiplication of polynomials efficiently. The The second
+/// parameter is expected to point to a table of constants whose definitions
+/// can be found in the mlkem-native repo or our "tests/test.c".
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT`.
+/// - `x` must be valid for reads and writes of `[i16; 128]` and aligned to 32 bytes.
+/// - `a` must be valid for reads of `[i16; 256]` and aligned to 32 bytes.
+/// - `qdata` must be valid for reads of `[i16; 624]` and aligned to 32 bytes, and hold the values of [`QDATA_FULL`](super::super::tables::QDATA_FULL).
+/// - `a` and `x` must not overlap.
+/// - `x` and `qdata` must not overlap.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mlkem_mulcache_compute_x86(x: *mut i16, a: *const i16, qdata: *const i16) {
     core::arch::naked_asm!(

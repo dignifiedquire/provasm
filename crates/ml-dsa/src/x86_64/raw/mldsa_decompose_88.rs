@@ -27,11 +27,31 @@
 // implementation (pq-crystals/dilithium) via the mldsa-native project.
 
 
-/// Runs the s2n-bignum routine `mldsa_decompose_88`.
+/// Coefficient decomposition for ML-DSA (GAMMA2 = (Q-1)/88, parameter set 44).
+///
+/// ```text
+/// Input a0[256] (signed 32-bit words); outputs a1[256] (high parts) and a0[256] (low parts)
+///
+/// For each coefficient c of the input polynomial (assumed to be a standard
+/// unsigned canonical representative, i.e. 0 <= c < Q), compute high and low
+/// bits c1, c0 such that c = c1*ALPHA + c0 with -ALPHA/2 < c0 <= ALPHA/2,
+/// except if c1 = (Q-1)/ALPHA where we set c1 = 0 and -ALPHA/2 <= c0 = c-Q < 0.
+/// Here ALPHA = 2*GAMMA2 = 190464.
+///
+/// The high-bits array a1 receives the 256 high parts; the array a0 is both
+/// the input polynomial and the output low-part array (read/write).
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT`.
+/// - `a1` must be valid for reads and writes of `[i32; 256]` and aligned to 32 bytes.
+/// - `a0` must be valid for reads and writes of `[i32; 256]` and aligned to 32 bytes.
+/// - `a0` and `a1` must not overlap.
+/// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+///
+/// The theorem `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_decompose_88(a1: *mut i32, a0: *mut i32) {
     core::arch::naked_asm!(

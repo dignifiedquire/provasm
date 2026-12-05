@@ -24,11 +24,29 @@
 // Standard ARM ABI: X0 = a, X1 = z_01234, X2 = z_56
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mlkem_intt`.
+/// Inverse number-theoretic transform from ML-KEM.
+///
+/// ```text
+/// Input a[256] (signed 16-bit words), z_01234[80] (signed 16-bit words), z_56[384] (signed 16-bit words); output a[256] (signed 16-bit words)
+///
+/// The transform is in-place with input and output a[256], with the input in
+/// bitreversed order and the output mapped into the Montgomery domain via
+/// x |-> (2^16 * x) mod 3329. The two other parameters are expected to point to
+/// tables of constants whose definitions can be found in the mlkem-native
+/// repo (mlkem/native/aarch64/src/aarch64_zetas.c) or our "tests/test.c".
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLKEM_INTT_SUBROUTINE_CORRECT`.
+/// - `a` must be valid for reads and writes of `[i16; 256]`.
+/// - `z_01234` must be valid for reads of `[i16; 80]`, and hold the values of [`INTT_ZETAS_LAYER01234`](super::super::tables::INTT_ZETAS_LAYER01234).
+/// - `z_56` must be valid for reads of `[i16; 384]`, and hold the values of [`INTT_ZETAS_LAYER56`](super::super::tables::INTT_ZETAS_LAYER56).
+/// - `a` and `z_01234` must not overlap.
+/// - `a` and `z_56` must not overlap.
+///
+/// The theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_intt(a: *mut i16, z_01234: *const i16, z_56: *const i16) {
     core::arch::naked_asm!(

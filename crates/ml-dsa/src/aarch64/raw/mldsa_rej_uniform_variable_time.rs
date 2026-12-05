@@ -30,11 +30,33 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `mldsa_rej_uniform_VARIABLE_TIME`.
+/// Uniform rejection sampling for ML-DSA.
+///
+/// ```text
+/// Inputs *buf (unsigned bytes), buflen, table (unsigned bytes); output r[256] (signed 32-bit words), return
+///
+/// Interprets the input buffer as packed 24-bit numbers with a length of
+/// buflen bytes, assumed to be a multiple of 24. Masks each to 23 bits and
+/// fills the output array with those numbers that are < q = 8380417, in the
+/// order of appearance, returning the total number of entries written, with a
+/// maximum of 256. The table argument is a specific precomputed table of
+/// constants that is defined alongside the proof (see also our test code).
+///
+/// Like its ML-KEM counterpart, this is *not* a constant-time function. The
+/// time taken depends not only on the buffer size "buflen", but also how many
+/// elements of the buffer are needed to provide the 256 entries for the output.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i32; 256]`.
+/// - `buf` must be valid for reads of `[u8; buflen]`.
+/// - `table` must be valid for reads of `[u8; 256]`, and hold the values of [`MLDSA_REJ_UNIFORM_TABLE`](super::super::tables::MLDSA_REJ_UNIFORM_TABLE).
+/// - `buflen` must be a multiple of 24.
+///
+/// The theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_rej_uniform_variable_time(r: *mut i32, buf: *const u8, buflen: u64, table: *const u8) -> u64 {

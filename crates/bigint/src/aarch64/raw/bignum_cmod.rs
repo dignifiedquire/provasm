@@ -16,11 +16,21 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_cmod`.
+/// Find modulus of bignum w.r.t. single nonzero word m, returning x mod m.
+///
+/// ```text
+/// Input x[k], m; output function return
+///
+/// Returns x mod m, assuming m is nonzero.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_CMOD_SUBROUTINE_CORRECT`.
+/// - `x` must be valid for reads of `[u64; k]`.
+///
+/// The theorem `BIGNUM_CMOD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmod(k: u64, x: *const u64, m: u64) -> u64 {

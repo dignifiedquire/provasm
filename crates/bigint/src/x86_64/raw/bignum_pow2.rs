@@ -17,11 +17,21 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_pow2`.
+/// Return bignum of power of 2, z := 2^n.
+///
+/// ```text
+/// Input n; output z[k]
+///
+/// The result is as usual mod 2^{64*k}, so will be zero if n >= 64*k.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_POW2_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+///
+/// The theorem `BIGNUM_POW2_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_pow2(k: u64, z: *mut u64, n: u64) {
     core::arch::naked_asm!(

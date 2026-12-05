@@ -19,11 +19,30 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_modexp`.
+/// Modular exponentiation for arbitrary odd modulus, z := (a^p) mod m.
+///
+/// ```text
+/// Inputs a[k], p[k], m[k]; output z[k]; temporary buffer t[>=3*k]
+///
+/// Does z := (a^p) mod m where all numbers are k-digit and m is odd
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_MODEXP_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `a` must be valid for reads of `[u64; k]`.
+/// - `p` must be valid for reads of `[u64; k]`.
+/// - `m` must be valid for reads of `[u64; k]`.
+/// - `t` must be valid for reads and writes of `[u64; 3 * k]`.
+/// - `a` and `t` must not overlap.
+/// - `m` and `t` must not overlap.
+/// - `p` and `t` must not overlap.
+/// - `t` and `z` must not overlap.
+/// - `k` must be less than 288230376151711744.
+///
+/// The theorem `BIGNUM_MODEXP_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, p: *const u64, m: *const u64, t: *mut u64) {
     core::arch::naked_asm!(

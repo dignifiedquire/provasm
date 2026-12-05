@@ -18,11 +18,24 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_inv_p25519`.
+/// Modular inverse modulo p\_25519 = 2^255 - 19.
+///
+/// ```text
+/// Input x[4]; output z[4]
+///
+/// Assuming the 4-digit input x is coprime to p_25519, i.e. is not divisible
+/// by it, returns z < p_25519 such that x * z == 1 (mod p_25519). Note that
+/// x does not need to be reduced modulo p_25519, but the output always is.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_INV_P25519_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 4]`.
+/// - `x` must be valid for reads of `[u64; 4]`.
+///
+/// The theorem `BIGNUM_INV_P25519_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(

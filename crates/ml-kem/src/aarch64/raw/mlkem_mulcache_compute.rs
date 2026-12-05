@@ -27,11 +27,36 @@
 // Standard ARM ABI: X0 = x, X1 = a, X2 = z, X3 = t
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `mlkem_mulcache_compute`.
+/// Precompute the mulcache data for a polynomial in the NTT domain.
+///
+/// ```text
+/// Inputs a[256], z[128] and t[128] (signed 16-bit words); output x[128] (signed 16-bit words)
+///
+/// The input array a is assumed to represent 128 linear polynomials
+/// in the NTT domain, p_i = a[2i] + a[2i+1] * X where each p_i is in
+/// Fq[X]/(X^2-zeta^i'), with zeta^i' being a power of zeta = 17, with i
+/// bit-reversed as used for NTTs. For each such polynomial, the mulcache
+/// value is a[2i+1] * zeta^i' (modulo 3329 as usual), a value useful to
+/// perform base multiplication of polynomials efficiently. The two other
+/// table arguments z = zetas and t = twisted zetas are expected to point
+/// to tables of zeta-related constants whose definitions can be found in
+/// the mlkem-native repo (mlkem/native/aarch64/src/aarch64_zetas.c) or
+/// our "tests/test.c", as "mulcache_zetas" and "mulcache_zetas_twisted"
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT`.
+/// - `x` must be valid for reads and writes of `[i16; 128]`.
+/// - `a` must be valid for reads of `[i16; 256]`.
+/// - `z` must be valid for reads of `[i16; 128]`, and hold the values of [`MULCACHE_ZETAS`](super::super::tables::MULCACHE_ZETAS).
+/// - `t` must be valid for reads of `[i16; 128]`, and hold the values of [`MULCACHE_ZETAS_TWISTED`](super::super::tables::MULCACHE_ZETAS_TWISTED).
+/// - `x` and `a` must not overlap.
+/// - `x` and `z` must not overlap.
+/// - `x` and `t` must not overlap.
+///
+/// The theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_mulcache_compute(x: *mut i16, a: *const i16, z: *const i16, t: *const i16) {
     core::arch::naked_asm!(

@@ -32,11 +32,36 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `mlkem_rej_uniform_VARIABLE_TIME`.
+/// Uniform rejection sampling for ML-KEM.
+///
+/// ```text
+/// Inputs *buf (unsigned bytes), buflen, table (unsigned bytes); output r[256] (signed 16-bit words), return
+///
+/// Interprets the input buffer as packed 12-bit numbers with a length of
+/// buflen bytes, assumed to be a multiple of 24. Fills the output array
+/// with those numbers from the packed buffer that are < 3329, in the order
+/// of appearance, returning the total number of entries written, with a
+/// maximum of 256. The table argument is a specific precomputed table of
+/// constants that is defined in this file (see also our test code):
+///
+///   https://github.com/pq-code-package/mlkem-native/blob/main/mlkem/native/aarch64/src/rej_uniform_table.c
+///
+/// Unique (at the moment) among s2n-bignum functions this is *not* a
+/// constant-time function. The time taken depends not only on the
+/// buffer size "buflen", but also how many elements of the buffer are
+/// needed to provide the 256 entries for the output.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT`.
+/// - `r` must be valid for reads and writes of `[i16; 256]`.
+/// - `buf` must be valid for reads of the region the theorem states.
+/// - `table` must be valid for reads of `[u8; 4096]`, and hold the values of [`MLKEM_REJ_UNIFORM_TABLE`](super::super::tables::MLKEM_REJ_UNIFORM_TABLE).
+/// - `buflen` must be a multiple of 24.
+///
+/// The theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_rej_uniform_variable_time(r: *mut i16, buf: *const u8, buflen: u64, table: *const u8) -> u64 {

@@ -20,11 +20,25 @@
 // Microsoft x64 ABI:   RCX = p3, RDX = p1, R8 = p2
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `edwards25519_epadd_alt`.
+/// Extended projective addition for edwards25519.
+///
+/// ```text
+/// Inputs p1[16], p2[16]; output p3[16]
+///
+/// The output p3 and both inputs p1 and p2 are points (x,y) on
+/// edwards25519 represented in extended projective quadruples (X,Y,Z,T)
+/// where x = X / Z, y = Y / Z and x * y = T / Z.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `EDWARDS25519_EPADD_ALT_SUBROUTINE_CORRECT`.
+/// - `p3` must be valid for reads and writes of `[u64; 16]`.
+/// - `p1` must be valid for reads of `[u64; 16]`.
+/// - `p2` must be valid for reads of `[u64; 16]`.
+///
+/// The theorem `EDWARDS25519_EPADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn edwards25519_epadd_alt(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(

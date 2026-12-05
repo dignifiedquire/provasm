@@ -10,8 +10,17 @@ use crate::{
     proof::{self, Code, Proof},
 };
 
-pub(crate) const FAMILIES: [&str; 6] =
-    ["curve25519", "fastmul", "generic", "mldsa", "mlkem", "sha3"];
+pub(crate) const FAMILIES: [&str; 9] = [
+    "curve25519",
+    "fastmul",
+    "generic",
+    "mldsa",
+    "mlkem",
+    "p256",
+    "p384",
+    "p521",
+    "sha3",
+];
 
 /// Returns the directory and the subject of the crate holding `family`.
 pub(crate) fn package(family: &str) -> Result<(&'static str, &'static str)> {
@@ -27,6 +36,9 @@ pub(crate) fn package(family: &str) -> Result<(&'static str, &'static str)> {
         "generic" => ("bigint", "integer arithmetic of any length"),
         "mldsa" => ("ml-dsa", "ML-DSA polynomial arithmetic"),
         "mlkem" => ("ml-kem", "ML-KEM polynomial arithmetic"),
+        "p256" => ("p256", "NIST P-256 field, scalar and point arithmetic"),
+        "p384" => ("p384", "NIST P-384 field, scalar and point arithmetic"),
+        "p521" => ("p521", "NIST P-521 field, scalar and point arithmetic"),
         "sha3" => ("keccak", "the 1600-bit Keccak permutation"),
         _ => return Err(Error::unsupported(family, "no crate holds this family")),
     };
@@ -34,13 +46,14 @@ pub(crate) fn package(family: &str) -> Result<(&'static str, &'static str)> {
 }
 
 /// The instructions every `x86_64` CPU has.
-const BASELINE: [&str; 70] = [
-    "adc", "add", "and", "bsf", "bsr", "bswap", "bt", "btc", "btr", "bts", "call", "cmova",
-    "cmovae", "cmovb", "cmovc", "cmove", "cmovnc", "cmovne", "cmovns", "cmovnz", "cmovs", "cmovz",
-    "cmp", "dec", "endbr64", "imul", "inc", "ja", "jae", "jb", "jbe", "jc", "je", "jmp", "jnbe",
-    "jnc", "jne", "jnz", "jz", "lea", "mov", "movabs", "movd", "movdqa", "movdqu", "movq", "movzx",
-    "mul", "neg", "not", "or", "pand", "pcmpgtw", "pmovmskb", "pop", "psrlw", "push", "rcr",
-    "repz", "ret", "sar", "sbb", "setne", "shl", "shld", "shr", "shrd", "sub", "test", "xor",
+const BASELINE: [&str; 73] = [
+    "adc", "add", "and", "bsf", "bsr", "bswap", "bt", "btc", "btr", "bts", "call", "cmc", "cmova",
+    "cmovae", "cmovb", "cmovc", "cmove", "cmovnbe", "cmovnc", "cmovne", "cmovns", "cmovnz",
+    "cmovs", "cmovz", "cmp", "dec", "endbr64", "imul", "inc", "ja", "jae", "jb", "jbe", "jc", "je",
+    "jmp", "jnbe", "jnc", "jne", "jnz", "jz", "lea", "mov", "movabs", "movd", "movdqa", "movdqu",
+    "movq", "movzx", "mul", "neg", "not", "or", "pand", "pcmpgtw", "pmovmskb", "pop", "psrlw",
+    "push", "rcr", "repz", "ret", "sar", "sbb", "setne", "shl", "shld", "shr", "shrd", "stc",
+    "sub", "test", "xor",
 ];
 /// The BMI2, POPCNT, SSSE3 and SSE4.1 instructions the `Avx2` token covers.
 const COVERED: [&str; 6] = ["pblendw", "pext", "pinsrd", "pinsrq", "popcnt", "pshufb"];
@@ -138,6 +151,15 @@ pub(crate) enum Feature {
 
 impl Feature {
     /// Returns the name of the token type in the library.
+    /// Returns the CPU extensions the token stands for, as prose.
+    pub(crate) fn extensions(self) -> &'static str {
+        match self {
+            Self::Adx => "ADX and BMI2",
+            Self::Avx2 => "AVX2, BMI2, POPCNT, SSE4.1 and SSSE3",
+            Self::Sha3 => "the SHA-3 extension",
+        }
+    }
+
     pub(crate) fn token(self) -> &'static str {
         match self {
             Self::Adx => "Adx",
@@ -237,6 +259,8 @@ pub(crate) struct Routine {
     pub(crate) symbol: String,
     pub(crate) license: License,
     pub(crate) banner: Vec<String>,
+    /// The comment above the declaration in the header.
+    pub(crate) summary: Vec<String>,
     pub(crate) statements: Vec<String>,
     pub(crate) prototype: Prototype,
     pub(crate) proof: Proof,
@@ -292,6 +316,7 @@ fn alias(routine: &Routine, symbol: String, prototype: Prototype) -> Result<Rout
         symbol,
         license: routine.license,
         banner: routine.banner.clone(),
+        summary: Vec::new(),
         statements: Vec::new(),
         prototype,
         proof,
@@ -327,6 +352,7 @@ pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
             .preprocessor(root)
             .run(&root.join("include/s2n-bignum.h"))?;
         let prototypes = header::prototypes(&header);
+        let summaries = header::summaries(&read(&root.join("include/s2n-bignum.h"))?);
         for family in FAMILIES {
             let dir = root.join(arch.dir()).join(family);
             let entries = std::fs::read_dir(&dir).map_err(|source| Error::Io {
@@ -371,8 +397,8 @@ pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
                     }
                 };
                 let proof = proof::load(root, arch, family, &stem)?;
-                if matches!(proof.code, Code::FromObject | Code::Missing) {
-                    let reason = "the proof lists no bytes to compare the built code with";
+                if proof.code == Code::Missing {
+                    let reason = "the proof names no machine code to compare the built code with";
                     let source = source.clone();
                     skipped.push(Exclusion { source, reason });
                     continue;
@@ -391,6 +417,7 @@ pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
                     symbol: reduced.symbol,
                     license,
                     banner,
+                    summary: Vec::new(),
                     statements,
                 };
                 let mut entries = vec![];
@@ -401,6 +428,8 @@ pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
                 for mut routine in entries {
                     let count = routine.prototype.arguments.len();
                     routine.alignments = alignments(&routine.proof, count, &source)?;
+                    let summary = summaries.get(&routine.symbol);
+                    routine.summary = summary.cloned().unwrap_or_default();
                     routines.push(routine);
                 }
             }

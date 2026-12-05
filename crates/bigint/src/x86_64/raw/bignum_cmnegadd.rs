@@ -22,11 +22,27 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_cmnegadd`.
+/// Negated multiply-add with single-word multiplier, z := z - c \* y.
+///
+/// ```text
+/// Inputs c, y[n]; outputs function return (negative carry-out) and z[k]
+///
+/// Does the "z := z - c * y" operation where y is n digits, result z is p.
+/// Truncates the result in general.
+///
+/// The return value is a high/carry word that is meaningful when n <= p.
+/// It is interpreted negatively as z' - 2^{64k} * return = z - c * y.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_CMNEGADD_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; k]`.
+/// - `y` must be valid for reads of `[u64; n]`.
+/// - `y` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_CMNEGADD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_cmnegadd(k: u64, z: *mut u64, c: u64, n: u64, y: *const u64) -> u64 {

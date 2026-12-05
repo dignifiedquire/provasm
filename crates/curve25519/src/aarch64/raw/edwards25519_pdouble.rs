@@ -19,11 +19,24 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `edwards25519_pdouble`.
+/// Projective doubling for edwards25519.
+///
+/// ```text
+/// Inputs p1[12]; output p3[12]
+///
+/// If p1 is a point on edwards25519, returns its double p3 = 2 * p1.
+/// Input and output are in pure projective coordinates, representing
+/// an affine (x,y) by a triple (X,Y,Z) where x = X / Z, y = Y / Z.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `EDWARDS25519_PDOUBLE_SUBROUTINE_CORRECT`.
+/// - `p3` must be valid for reads and writes of `[u64; 12]`.
+/// - `p1` must be valid for reads of `[u64; 12]`.
+///
+/// The theorem `EDWARDS25519_PDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn edwards25519_pdouble(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(

@@ -19,11 +19,26 @@
 // ----------------------------------------------------------------------------
 
 
-/// Runs the s2n-bignum routine `bignum_ksqr_16_32`.
+/// Square, z := x^2.
+///
+/// ```text
+/// Input x[16]; output z[32]; temporary buffer t[>=24]
+///
+/// This is a Karatsuba-style function squaring half-sized results
+/// and using temporary buffer t for intermediate results.
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `BIGNUM_KSQR_16_32_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 32]`.
+/// - `x` must be valid for reads of `[u64; 16]`.
+/// - `t` must be valid for reads and writes of `[u64; 24]`.
+/// - `t` and `x` must not overlap.
+/// - `x` and `z` must not overlap.
+///
+/// The theorem `BIGNUM_KSQR_16_32_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_ksqr_16_32(z: *mut u64, x: *const u64, t: *mut u64) {
     core::arch::naked_asm!(

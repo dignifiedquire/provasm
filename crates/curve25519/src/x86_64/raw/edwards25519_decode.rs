@@ -30,11 +30,37 @@
 // Microsoft x64 ABI:   RCX = z, RDX = c
 // ----------------------------------------------------------------------------
 
-/// Runs the s2n-bignum routine `edwards25519_decode`.
+/// Decode compressed 256-bit form of edwards25519 point.
+///
+/// ```text
+/// Input c[32] (bytes); output function return and z[8]
+///
+/// This interprets the input byte string as a little-endian number
+/// representing a point (x,y) on the edwards25519 curve, encoded as
+/// 2^255 * x_0 + y where x_0 is the least significant bit of x. It
+/// returns the full pair of coordinates x (at z) and y (at z+4). The
+/// return code is 0 for success and 1 for failure, which means that
+/// the input does not correspond to the encoding of any edwards25519
+/// point. This can happen for three reasons, where y = the lowest
+/// 255 bits of the input:
+///
+///  * y >= p_25519
+///    Input y coordinate is not reduced
+///  * (y^2 - 1) * (1 + d_25519 * y^2) has no modular square root
+///    There is no x such that (x,y) is on the curve
+///  * y^2 = 1 and top bit of input is set
+///    Cannot be the canonical encoding of (0,1) or (0,-1)
+/// ```
+///
+/// Outside the conditions on values stated above, the result is unspecified.
 ///
 /// # Safety
 ///
-/// The arguments must meet the preconditions of the theorem `EDWARDS25519_DECODE_SUBROUTINE_CORRECT`.
+/// - `z` must be valid for reads and writes of `[u64; 8]`.
+/// - `c` must be valid for reads of `[u8; 32]`.
+/// - The CPU must have ADX and BMI2.
+///
+/// The theorem `EDWARDS25519_DECODE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> u64 {
