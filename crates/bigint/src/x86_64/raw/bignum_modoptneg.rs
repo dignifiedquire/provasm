@@ -30,8 +30,8 @@
 /// - `z` must be valid for reads and writes of `[u64; k]`.
 /// - `x` must be valid for reads of `[u64; k]`.
 /// - `m` must be valid for reads of `[u64; k]`.
-/// - `m` and `z` must not overlap.
-/// - `x` and `z` must not overlap.
+/// - `m` and `z` must be equal or must not overlap.
+/// - `x` and `z` must be equal or must not overlap.
 ///
 /// Proof: theorem `BIGNUM_MODOPTNEG_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

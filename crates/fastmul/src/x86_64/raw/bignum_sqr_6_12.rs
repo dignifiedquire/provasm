@@ -27,7 +27,7 @@
 ///
 /// - `z` must be valid for reads and writes of `[u64; 12]`.
 /// - `x` must be valid for reads of `[u64; 6]`.
-/// - `x` and `z` must not overlap.
+/// - `x` and `z` must be equal or must not overlap.
 /// - The CPU must have ADX and BMI2.
 ///
 /// Proof: theorem `BIGNUM_SQR_6_12_SUBROUTINE_CORRECT` of s2n-bignum.

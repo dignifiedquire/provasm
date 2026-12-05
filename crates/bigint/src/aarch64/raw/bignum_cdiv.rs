@@ -35,7 +35,7 @@
 ///
 /// - `z` must be valid for reads and writes of `[u64; k]`.
 /// - `x` must be valid for reads of `[u64; n]`.
-/// - `x` and `z` must not overlap.
+/// - `x` and `z` must be equal or must not overlap.
 ///
 /// Proof: theorem `BIGNUM_CDIV_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

@@ -27,7 +27,7 @@
 ///
 /// - `z` must be valid for reads and writes of `[u64; 9]`.
 /// - `x` must be valid for reads of `[u64; 9]`.
-/// - `x` and `z` must not overlap.
+/// - `x` and `z` must be equal or must not overlap.
 ///
 /// Proof: theorem `BIGNUM_HALF_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

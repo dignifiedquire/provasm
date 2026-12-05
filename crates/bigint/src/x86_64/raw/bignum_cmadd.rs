@@ -42,7 +42,7 @@
 ///
 /// - `z` must be valid for reads and writes of `[u64; k]`.
 /// - `y` must be valid for reads of `[u64; n]`.
-/// - `y` and `z` must not overlap.
+/// - `y` and `z` must be equal or must not overlap.
 ///
 /// Proof: theorem `BIGNUM_CMADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

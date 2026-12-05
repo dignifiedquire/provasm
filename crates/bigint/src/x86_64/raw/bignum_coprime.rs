@@ -44,14 +44,13 @@
 ///
 /// - `x` must be valid for reads of `[u64; m]`.
 /// - `y` must be valid for reads of `[u64; n]`.
-/// - `t` must be valid for reads and writes of the region the theorem states.
+/// - `t` must be valid for reads and writes of the bytes the theorem gives as `8 * 2 * MAX (val m) (val n)` and `8 * (2 * MAX (val m) (val n))`.
 /// - `t` and `x` must not overlap.
 /// - `t` and `y` must not overlap.
 /// - `m` must be less than 144115188075855872.
 /// - `n` must be less than 144115188075855872.
 /// - `m` must be less than 144115188075855872.
 /// - `n` must be less than 144115188075855872.
-/// - This list is incomplete: `BIGNUM_COPRIME_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `BIGNUM_COPRIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

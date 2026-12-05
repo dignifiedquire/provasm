@@ -37,7 +37,7 @@
 /// - `x` must be valid for reads of `[u64; n]`.
 /// - `m` must be valid for reads of `[u64; k]`.
 /// - `m` and `z` must not overlap.
-/// - `x` and `z` must not overlap.
+/// - `x` and `z` must be equal or must not overlap.
 /// - `p` must be less than 2305843009213693952.
 /// - `n` must be less than 2305843009213693952.
 ///

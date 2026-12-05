@@ -224,7 +224,7 @@ fn extent(routine: &Routine, position: usize) -> Option<String> {
     let regions = &routine.proof.regions;
     let mut sizes = regions.sizes.iter().filter(|(stated, _)| stated == name);
     let (_, size) = sizes.next()?;
-    if sizes.any(|(_, other)| other != size) || regions.unread.contains(name) {
+    if sizes.any(|(_, other)| other != size) || regions.is_unread(name) {
         return None;
     }
     let width = match *element {
@@ -268,8 +268,19 @@ fn requirements(routine: &Routine, tables: &[&Table]) -> Vec<String> {
         } else {
             "reads"
         };
+        let stated = routine.proof.arguments.first();
+        let stated = stated.and_then(|names| names.get(position));
+        let unread = routine.proof.regions.unread.iter();
+        let unread: Vec<String> = unread
+            .filter(|(name, _)| Some(name) == stated)
+            .map(|(_, bytes)| format!("`{bytes}`"))
+            .collect();
         let mut line = match extent(routine, position) {
             Some(extent) => format!("`{param}` must be valid for {access} of `{extent}`"),
+            None if !unread.is_empty() => format!(
+                "`{param}` must be valid for {access} of the bytes the theorem gives as {}",
+                unread.join(" and ")
+            ),
             None => {
                 format!("`{param}` must be valid for {access} of the region the theorem states")
             }
@@ -297,6 +308,13 @@ fn requirements(routine: &Routine, tables: &[&Table]) -> Vec<String> {
                 lines.push(format!("`{a}` and `{b}` must not overlap."));
             }
         }
+        for (a, b) in &regions.same_or_disjoint {
+            if let Some((a, b)) = header(a).zip(header(b)) {
+                lines.push(format!(
+                    "`{a}` and `{b}` must be equal or must not overlap."
+                ));
+            }
+        }
         for bound in &regions.bounds {
             let Some(length) = header(&bound.length) else {
                 continue;
@@ -313,11 +331,8 @@ fn requirements(routine: &Routine, tables: &[&Table]) -> Vec<String> {
     if let Some(feature) = routine.feature {
         lines.push(format!("The CPU must have {}.", feature.extensions()));
     }
-    if regions.has_other_condition || !regions.unread.is_empty() {
-        let theorem = &routine.theorem;
-        lines.push(format!(
-            "This list is incomplete: `{theorem}` has conditions on the regions the generator did not read. Read the theorem before calling."
-        ));
+    for condition in &regions.other {
+        lines.push(format!("The theorem also assumes `{condition}`."));
     }
     lines
 }
@@ -565,7 +580,7 @@ fn shape(proof: &Proof, prototype: &Prototype) -> Option<Shape> {
         let name = names.get(at)?;
         let mut sizes = regions.sizes.iter().filter(|(stated, _)| stated == name);
         let (_, size) = sizes.next()?;
-        if sizes.any(|(_, other)| other != size) || regions.unread.contains(name) {
+        if sizes.any(|(_, other)| other != size) || regions.is_unread(name) {
             return None;
         }
         let width = match *element {
@@ -611,7 +626,7 @@ fn shape(proof: &Proof, prototype: &Prototype) -> Option<Shape> {
             }
         }
     }
-    if shape.arrays.is_empty() || regions.has_other_condition {
+    if shape.arrays.is_empty() || !regions.other.is_empty() {
         return None;
     }
     for bound in &regions.bounds {
@@ -654,7 +669,8 @@ fn apart(proof: &Proof, prototype: &Prototype, supplied: &[usize]) -> Vec<(Strin
         );
         (is_shared && !supplied.contains(&at)).then(|| argument.name.clone())
     };
-    let pairs = proof.regions.disjoint.iter();
+    let regions = &proof.regions;
+    let pairs = regions.disjoint.iter().chain(&regions.same_or_disjoint);
     pairs
         .filter_map(|(a, b)| shared(a).zip(shared(b)))
         .collect()
@@ -662,6 +678,11 @@ fn apart(proof: &Proof, prototype: &Prototype, supplied: &[usize]) -> Vec<(Strin
 
 /// Returns the safe function for `routine`, or `None` if its types cannot carry the contract.
 fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
+    // The AES routines trust the round count and the layout inside the key schedule. A
+    // reference to bytes cannot carry that, so these routines stay raw.
+    if routine.family.starts_with("aes") {
+        return None;
+    }
     let name = routine.name();
     let mut params = Vec::new();
     let mut arguments = Vec::new();

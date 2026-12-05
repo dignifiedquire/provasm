@@ -31,6 +31,7 @@
 /// - `y` must be valid for reads of `[u64; 6]`.
 /// - `x` and `z` must not overlap.
 /// - `y` and `z` must not overlap.
+/// - `x` and `z` must be equal or must not overlap.
 ///
 /// Proof: theorem `BIGNUM_MUL_6_12_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

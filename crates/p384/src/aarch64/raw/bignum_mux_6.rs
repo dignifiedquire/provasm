@@ -33,8 +33,8 @@
 /// - `z` must be valid for reads and writes of `[u64; 6]`.
 /// - `x` must be valid for reads of `[u64; 6]`.
 /// - `y` must be valid for reads of `[u64; 6]`.
-/// - `x` and `z` must not overlap.
-/// - `y` and `z` must not overlap.
+/// - `x` and `z` must be equal or must not overlap.
+/// - `y` and `z` must be equal or must not overlap.
 ///
 /// Proof: theorem `BIGNUM_MUX_6_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

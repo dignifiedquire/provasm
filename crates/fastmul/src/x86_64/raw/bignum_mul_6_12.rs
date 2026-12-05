@@ -30,7 +30,7 @@
 /// - `x` must be valid for reads of `[u64; 6]`.
 /// - `y` must be valid for reads of `[u64; 6]`.
 /// - `x` and `z` must not overlap.
-/// - `y` and `z` must not overlap.
+/// - `y` and `z` must be equal or must not overlap.
 /// - The CPU must have ADX and BMI2.
 ///
 /// Proof: theorem `BIGNUM_MUL_6_12_SUBROUTINE_CORRECT` of s2n-bignum.

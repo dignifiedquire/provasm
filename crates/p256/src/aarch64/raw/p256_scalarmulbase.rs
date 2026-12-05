@@ -53,10 +53,9 @@
 ///
 /// - `res` must be valid for reads and writes of `[u64; 8]`.
 /// - `scalar` must be valid for reads of `[u64; 4]`.
-/// - `table` must be valid for reads of the region the theorem states.
+/// - `table` must be valid for reads of the bytes the theorem gives as `len`.
 /// - `blocksize` must be at least 2.
 /// - `blocksize` must be at most 31.
-/// - This list is incomplete: `P256_SCALARMULBASE_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `P256_SCALARMULBASE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

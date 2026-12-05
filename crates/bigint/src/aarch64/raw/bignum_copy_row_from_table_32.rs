@@ -35,7 +35,7 @@
 /// - `z` must be valid for reads and writes of the region the theorem states.
 /// - `table` must be valid for reads of `[u64; 32 * height]`.
 /// - `table` and `z` must not overlap.
-/// - This list is incomplete: `BIGNUM_COPY_ROW_FROM_TABLE_32_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
+/// - The theorem also assumes `val idx < val height`.
 ///
 /// Proof: theorem `BIGNUM_COPY_ROW_FROM_TABLE_32_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

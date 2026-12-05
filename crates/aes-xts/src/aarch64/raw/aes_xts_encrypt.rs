@@ -33,9 +33,20 @@
 /// - `key1` must be valid for reads of `[u8; 244]`.
 /// - `key2` must be valid for reads of `[u8; 244]`.
 /// - `iv` must be valid for reads of `[u8; 16]`.
+/// - `out` and `iv` must not overlap.
+/// - `out` and `key1` must not overlap.
+/// - `out` and `key2` must not overlap.
+/// - `out` and `r#in` must not overlap.
+/// - `iv` and `key1` must not overlap.
+/// - `iv` and `key2` must not overlap.
+/// - `iv` and `r#in` must not overlap.
+/// - `key1` and `key2` must not overlap.
+/// - `key1` and `r#in` must not overlap.
+/// - `key2` and `r#in` must not overlap.
+/// - `length` must be at least 16.
 /// - `length` must be at most 16777216.
 /// - The CPU must have AES and PMULL.
-/// - This list is incomplete: `AES_XTS_ENCRYPT_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
+/// - The theorem also assumes `LENGTH pt_in = val len`.
 ///
 /// Proof: theorem `AES_XTS_ENCRYPT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

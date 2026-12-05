@@ -130,8 +130,8 @@
 ///
 /// # Safety
 ///
-/// - `r#in` must be valid for reads of the region the theorem states.
-/// - `out` must be valid for reads and writes of the region the theorem states.
+/// - `r#in` must be valid for reads of the bytes the theorem gives as `16 * val len_bits DIV 128`.
+/// - `out` must be valid for reads and writes of the bytes the theorem gives as `16 * val len_bits DIV 128`.
 /// - `tag` must be valid for reads and writes of `[u64; 2]`.
 /// - `ivec` must be valid for reads and writes of `[u8; 16]`.
 /// - `key` must be valid for reads of the region the theorem states.
@@ -140,13 +140,15 @@
 /// - `htable` and `out` must not overlap.
 /// - `htable` and `tag` must not overlap.
 /// - `r#in` and `ivec` must not overlap.
-/// - `r#in` and `out` must not overlap.
 /// - `r#in` and `tag` must not overlap.
 /// - `ivec` and `key` must not overlap.
+/// - `ivec` and `out` must not overlap.
+/// - `ivec` and `tag` must not overlap.
 /// - `key` and `out` must not overlap.
 /// - `key` and `tag` must not overlap.
+/// - `out` and `tag` must not overlap.
+/// - `r#in` and `out` must be equal or must not overlap.
 /// - The CPU must have AES and PMULL.
-/// - This list is incomplete: `AES128_GCM_DEC_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `AES128_GCM_DEC_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

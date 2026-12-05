@@ -58,7 +58,6 @@
 ///
 /// - `z` must be valid for reads and writes of `[u64; 8]`.
 /// - `c` must be valid for reads of `[u8; 32]`.
-/// - This list is incomplete: `EDWARDS25519_DECODE_ALT_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `EDWARDS25519_DECODE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

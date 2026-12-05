@@ -38,7 +38,6 @@
 ///
 /// - `z` must be valid for reads and writes of `[u64; 4]`.
 /// - `x` must be valid for reads of `[u64; 4]`.
-/// - This list is incomplete: `BIGNUM_INV_SM2_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `BIGNUM_INV_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
