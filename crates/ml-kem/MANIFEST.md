@@ -45,9 +45,9 @@ Columns:
 | x86_64 | `mlkem_basemul_k3` | s2n-bignum | yes | no | no | 3857 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_basemul_k4` | s2n-bignum | yes | no | no | 5207 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_frombytes` | s2n-bignum | yes | no | no | 823 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_FROMBYTES_SUBROUTINE_CORRECT` |
-| x86_64 | `mlkem_intt_x86` | s2n-bignum | no | no | no | 3346 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_INTT_SUBROUTINE_CORRECT` |
+| x86_64 | `mlkem_intt_x86` | s2n-bignum | yes | no | no | 3346 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_INTT_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_mulcache_compute_x86` | s2n-bignum | yes | no | no | 328 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` |
-| x86_64 | `mlkem_ntt_x86` | s2n-bignum | no | no | no | 3074 listed | yes | raw | Avx2 | HOL Light theorem `MLKEM_NTT_SUBROUTINE_CORRECT` |
+| x86_64 | `mlkem_ntt_x86` | s2n-bignum | yes | no | no | 3074 listed | yes | raw | Avx2 | HOL Light theorem `MLKEM_NTT_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_reduce` | s2n-bignum | yes | yes | no | 859 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_rej_uniform_variable_time` | s2n-bignum | yes | yes | yes | 260 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_tobytes` | s2n-bignum | yes | no | no | 769 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` |

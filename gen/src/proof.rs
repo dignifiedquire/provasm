@@ -134,12 +134,14 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
             regions.read(statement, names);
         }
     }
+    let theorems = theorems(&text);
+    let has = |suffix: &str| theorems.iter().any(|name| name.ends_with(suffix));
     Proof {
         regions,
         code,
-        is_correct: text.contains("_SUBROUTINE_CORRECT ="),
-        is_safe: text.contains("_SUBROUTINE_SAFE ="),
-        theorems: theorems(&text),
+        is_correct: has("_SUBROUTINE_CORRECT"),
+        is_safe: has("_SUBROUTINE_SAFE"),
+        theorems,
         arguments,
         alignments,
         lengths: lengths(&text),
@@ -364,6 +366,14 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
         let proof = parse(ARM, "\"arm/p256/f.o\"", Arch::Aarch64);
         assert!(proof.is_correct);
         assert!(!proof.is_safe);
+    }
+
+    #[test]
+    fn theorem_is_found_whatever_the_spacing_before_its_definition() {
+        let text = "\nlet F_SUBROUTINE_CORRECT  = prove\n (`C_ARGUMENTS [z] s`, TAC);;\nlet F_SUBROUTINE_SAFE\n= prove\n (`C_ARGUMENTS [z] s`, TAC);;";
+        let proof = parse(text, "\"x86/f.o\"", Arch::X86_64);
+        assert!(proof.is_correct);
+        assert!(proof.is_safe);
     }
 
     #[test]
