@@ -60,6 +60,7 @@
 /// - `buf` must be valid for reads of the region the theorem states.
 /// - `table` must be valid for reads of `[u8; 4096]`, and hold the values of [`MLKEM_REJ_UNIFORM_TABLE`](super::super::tables::MLKEM_REJ_UNIFORM_TABLE).
 /// - `buflen` must be a multiple of 24.
+/// - This list is incomplete: `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

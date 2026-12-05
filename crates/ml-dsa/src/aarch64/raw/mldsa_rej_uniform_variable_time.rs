@@ -55,6 +55,7 @@
 /// - `buf` must be valid for reads of `[u8; buflen]`.
 /// - `table` must be valid for reads of `[u8; 256]`, and hold the values of [`MLDSA_REJ_UNIFORM_TABLE`](super::super::tables::MLDSA_REJ_UNIFORM_TABLE).
 /// - `buflen` must be a multiple of 24.
+/// - This list is incomplete: `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

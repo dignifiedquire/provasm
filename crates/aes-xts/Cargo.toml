@@ -1,0 +1,18 @@
+[package]
+name = "provasm-aes-xts"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Formally verified assembly for AES-XTS encryption and decryption, as Rust functions"
+readme = "README.md"
+
+[dev-dependencies]
+aes = "0.9"
+hex-literal = "1.1"
+proptest = "1.11"
+provasm-core = { version = "0.0.0", path = "../core" }
+xts-mode = "0.6"
+
+[lints]
+workspace = true

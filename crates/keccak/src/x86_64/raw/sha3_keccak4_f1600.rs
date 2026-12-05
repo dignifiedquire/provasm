@@ -47,6 +47,7 @@
 /// - `a` must be valid for reads and writes of `[u64; 100]`.
 /// - `rc` must be valid for reads of `[u64; 24]`, and hold the values of [`ROUND_CONSTANTS`](super::super::tables::ROUND_CONSTANTS).
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+/// - This list is incomplete: `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

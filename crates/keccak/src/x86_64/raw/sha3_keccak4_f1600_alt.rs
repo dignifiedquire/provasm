@@ -49,6 +49,7 @@
 /// - `rho8` must be valid for reads of `[u64; 4]`, and hold the values of [`RHO8_CONSTANT`](super::super::tables::RHO8_CONSTANT).
 /// - `rho56` must be valid for reads of `[u64; 4]`, and hold the values of [`RHO56_CONSTANT`](super::super::tables::RHO56_CONSTANT).
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+/// - This list is incomplete: `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

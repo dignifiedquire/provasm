@@ -62,6 +62,7 @@
 /// - `table` must be valid for reads of `[u8; 4096]`, and hold the values of [`MLKEM_REJ_UNIFORM_TABLE`](super::super::tables::MLKEM_REJ_UNIFORM_TABLE).
 /// - `buflen` must be a multiple of 12.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+/// - This list is incomplete: `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

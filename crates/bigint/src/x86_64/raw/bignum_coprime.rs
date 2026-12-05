@@ -51,6 +51,7 @@
 /// - `n` must be less than 144115188075855872.
 /// - `m` must be less than 144115188075855872.
 /// - `n` must be less than 144115188075855872.
+/// - This list is incomplete: `BIGNUM_COPRIME_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `BIGNUM_COPRIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

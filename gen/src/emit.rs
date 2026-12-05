@@ -313,6 +313,12 @@ fn requirements(routine: &Routine, tables: &[&Table]) -> Vec<String> {
     if let Some(feature) = routine.feature {
         lines.push(format!("The CPU must have {}.", feature.extensions()));
     }
+    if regions.has_other_condition || !regions.unread.is_empty() {
+        let theorem = &routine.theorem;
+        lines.push(format!(
+            "This list is incomplete: `{theorem}` has conditions on the regions the generator did not read. Read the theorem before calling."
+        ));
+    }
     lines
 }
 
@@ -454,13 +460,15 @@ fn raw_file(routines: &[&Routine]) -> String {
     text
 }
 
-fn arch_file(arch: Arch, has_tables: bool) -> String {
+fn arch_file(arch: Arch, has_tables: bool, has_wrappers: bool) -> String {
     let module = arch.module();
     let mut text = format!("{NOTE}\n\n//! Routines for `{module}`.\n\npub mod raw;\n");
     if has_tables {
         text.push_str("#[rustfmt::skip]\npub mod tables;\n");
     }
-    text.push_str("#[rustfmt::skip]\nmod wrappers;\n\npub use wrappers::*;\n");
+    if has_wrappers {
+        text.push_str("#[rustfmt::skip]\nmod wrappers;\n\npub use wrappers::*;\n");
+    }
     text
 }
 
@@ -869,8 +877,12 @@ fn wrappers_file(routines: &[&Routine], tables: &[&Table]) -> String {
     if body.contains("tables::") {
         imports.push("tables");
     }
-    let mut text = format!("{NOTE}\n\nuse super::{{{}}};\n", imports.join(", "));
-    for token in ["Aligned32", "Adx", "Avx2", "Sha3"] {
+    let imports = match imports.as_slice() {
+        [single] => (*single).to_owned(),
+        several => format!("{{{}}}", several.join(", ")),
+    };
+    let mut text = format!("{NOTE}\n\nuse super::{imports};\n");
+    for token in ["Aligned32", "Adx", "Aes", "Avx2", "Sha3"] {
         let is_used = body.contains(&format!("{token}<")) || body.contains(&format!(": {token})"));
         if is_used || body.contains(&format!(": {token},")) {
             let _ = writeln!(text, "use crate::{token};");
@@ -881,8 +893,9 @@ fn wrappers_file(routines: &[&Routine], tables: &[&Table]) -> String {
 }
 
 /// The shared types a family crate can re-export, with the architecture each exists on.
-const SHARED: [(&str, Option<Arch>); 4] = [
+const SHARED: [(&str, Option<Arch>); 5] = [
     ("Adx", Some(Arch::X86_64)),
+    ("Aes", Some(Arch::Aarch64)),
     ("Aligned32", None),
     ("Avx2", Some(Arch::X86_64)),
     ("Sha3", Some(Arch::Aarch64)),
@@ -1076,6 +1089,9 @@ fn readme(
             .iter()
             .filter(|table| table.arch == arch && table.family == family)
             .collect();
+        if beside.is_empty() {
+            continue;
+        }
         let safe = beside.iter().filter(|r| wrapper(r, &family).is_some());
         let proved = beside.iter().filter(|r| r.proof.is_safe);
         let _ = writeln!(
@@ -1138,9 +1154,12 @@ pub(crate) fn generate(
             }
             write(&dir.join("raw.rs"), &raw_file(&beside))?;
             let wrappers = wrappers_file(&beside, &tables);
-            write(&dir.join("wrappers.rs"), &wrappers)?;
-            shared.push_str(&wrappers);
-            let text = arch_file(arch, !tables.is_empty());
+            let has_wrappers = wrappers.contains("pub fn ");
+            if has_wrappers {
+                write(&dir.join("wrappers.rs"), &wrappers)?;
+                shared.push_str(&wrappers);
+            }
+            let text = arch_file(arch, !tables.is_empty(), has_wrappers);
             write(&src.join(format!("{module}.rs")), &text)?;
         }
         write(&src.join("lib.rs"), &lib_file(subject, &arches, &shared))?;

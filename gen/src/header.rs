@@ -77,7 +77,10 @@ fn scalar(name: &str) -> Option<&'static str> {
         "uint8_t" => "u8",
         "uint16_t" => "u16",
         "uint32_t" | "unsigned" => "u32",
-        "uint64_t" => "u64",
+        // Both supported architectures have 64-bit sizes.
+        "uint64_t" | "size_t" => "u64",
+        // The key schedule is an opaque structure, and the routines read it as bytes.
+        "s2n_bignum_AES_KEY" => "u8",
         "int8_t" => "i8",
         "int16_t" => "i16",
         "int32_t" | "int" => "i32",

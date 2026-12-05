@@ -8,7 +8,7 @@ other uses, and its interface changes without notice.
 |---|---|
 | `number`, `pack`, `unpack` | Convert between arrays of 64-bit words and `num_bigint::BigUint`. |
 | `words`, `below` | `proptest` strategies for word arrays and for numbers below a modulus. |
-| `Curve`, `Point` | NIST P-256, P-384 and P-521 with the group law in affine coordinates. |
+| `Curve`, `Point` | NIST P-256, P-384, P-521, secp256k1 and SM2 with the group law in affine coordinates. |
 
 ## Minimum supported Rust version
 

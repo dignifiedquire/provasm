@@ -35,6 +35,7 @@
 /// - `z` must be valid for reads and writes of `[u64; width]`.
 /// - `table` must be valid for reads of `[u64; height * width]`.
 /// - `table` and `z` must not overlap.
+/// - This list is incomplete: `BIGNUM_COPY_ROW_FROM_TABLE_8N_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `BIGNUM_COPY_ROW_FROM_TABLE_8N_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

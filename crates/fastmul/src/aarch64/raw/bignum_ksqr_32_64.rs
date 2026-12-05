@@ -37,6 +37,7 @@
 /// - `t` must be valid for reads and writes of `[u64; 72]`.
 /// - `t` and `x` must not overlap.
 /// - `x` and `z` must not overlap.
+/// - This list is incomplete: `BIGNUM_KSQR_32_64_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `BIGNUM_KSQR_32_64_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

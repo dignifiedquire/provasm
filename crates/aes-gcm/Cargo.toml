@@ -1,0 +1,20 @@
+[package]
+name = "provasm-aes-gcm"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Formally verified assembly for AES-GCM encryption and decryption, as Rust functions"
+readme = "README.md"
+
+[dev-dependencies]
+aes = "0.9"
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
+ctr = "0.10"
+ghash = "0.6"
+hex-literal = "1.1"
+proptest = "1.11"
+provasm-core = { version = "0.0.0", path = "../core" }
+
+[lints]
+workspace = true

@@ -38,6 +38,7 @@
 /// - `k` must be a multiple of 8.
 /// - `k` must be less than 4294967296.
 /// - `k` must be at least 16.
+/// - This list is incomplete: `BIGNUM_EMONTREDC_8N_CDIFF_SUBROUTINE_CORRECT` has conditions on the regions the generator did not read. Read the theorem before calling.
 ///
 /// Proof: theorem `BIGNUM_EMONTREDC_8N_CDIFF_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

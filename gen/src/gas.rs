@@ -343,7 +343,7 @@ pub(crate) fn routine(statements: &[String], context: &str) -> Result<Routine> {
                 _ => return Err(unsupported(format!("in the data: {statement}"))),
             },
             ".arch" | ".arch_extension" | ".cpu" => body.push(statement.clone()),
-            ".text" | ".balign" | ".p2align" if symbol.is_none() => {}
+            ".text" | ".align" | ".balign" | ".p2align" if symbol.is_none() => {}
             ".section" | ".text" | ".data" | ".bss" => {
                 return Err(unsupported(format!("section change {statement}")));
             }

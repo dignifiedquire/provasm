@@ -5,6 +5,8 @@ cpufeatures::new!(adx, "adx", "bmi2");
 #[cfg(target_arch = "x86_64")]
 cpufeatures::new!(avx2, "avx2", "bmi2", "popcnt", "sse4.1", "ssse3");
 #[cfg(target_arch = "aarch64")]
+cpufeatures::new!(aes, "aes");
+#[cfg(target_arch = "aarch64")]
 cpufeatures::new!(sha3, "sha3");
 
 /// Shows that the CPU has ADX and BMI2.
@@ -73,6 +75,30 @@ impl Sha3 {
     /// # Safety
     ///
     /// The CPU must have the SHA3 extension.
+    #[must_use]
+    pub const unsafe fn new_unchecked() -> Self {
+        Self(())
+    }
+}
+
+/// Shows that the CPU has the AES and PMULL instructions.
+#[cfg(target_arch = "aarch64")]
+#[derive(Clone, Copy, Debug)]
+pub struct Aes(());
+
+#[cfg(target_arch = "aarch64")]
+impl Aes {
+    /// Returns the token if the CPU has the AES and PMULL instructions.
+    #[must_use]
+    pub fn detect() -> Option<Self> {
+        aes::get().then_some(Self(()))
+    }
+
+    /// Returns the token without looking at the CPU.
+    ///
+    /// # Safety
+    ///
+    /// The CPU must have the AES and PMULL instructions.
     #[must_use]
     pub const unsafe fn new_unchecked() -> Self {
         Self(())

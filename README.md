@@ -12,19 +12,23 @@ The status is experimental. Nothing is published, and the interface will change.
 
 | Name | Content | s2n-bignum family | MSRV |
 |---|---|---|---|
+| [`provasm-aes-gcm`](crates/aes-gcm) | AES-GCM encryption and decryption, aarch64 only | `aes_gcm` | 1.88 |
+| [`provasm-aes-xts`](crates/aes-xts) | AES-XTS encryption and decryption, aarch64 only | `aes-xts` | 1.88 |
 | [`provasm-bigint`](crates/bigint) | Integer arithmetic of any length | `generic` | 1.88 |
 | [`provasm-curve25519`](crates/curve25519) | Curve25519 field, scalar and point arithmetic | `curve25519` | 1.88 |
 | [`provasm-fastmul`](crates/fastmul) | Multiplication, squaring and Montgomery reduction of fixed sizes | `fastmul` | 1.88 |
+| [`provasm-k256`](crates/k256) | secp256k1 field, scalar and point arithmetic | `secp256k1` | 1.88 |
 | [`provasm-keccak`](crates/keccak) | The 1600-bit Keccak permutation | `sha3` | 1.88 |
 | [`provasm-p256`](crates/p256) | NIST P-256 field, scalar and point arithmetic | `p256` | 1.88 |
 | [`provasm-p384`](crates/p384) | NIST P-384 field, scalar and point arithmetic | `p384` | 1.88 |
 | [`provasm-p521`](crates/p521) | NIST P-521 field, scalar and point arithmetic | `p521` | 1.88 |
 | [`provasm-ml-dsa`](crates/ml-dsa) | ML-DSA polynomial arithmetic | `mldsa` | 1.88 |
 | [`provasm-ml-kem`](crates/ml-kem) | ML-KEM polynomial arithmetic | `mlkem` | 1.88 |
+| [`provasm-sm2`](crates/sm2) | SM2 field, scalar and point arithmetic | `sm2` | 1.88 |
 | [`provasm-core`](crates/core) | Types shared by the crates above | none | 1.88 |
 | [`provasm-test-support`](crates/test-support) | Reference arithmetic for the tests | none | 1.88 |
 
-The other families of s2n-bignum are not generated yet.
+These are all families of s2n-bignum.
 
 ## What it provides
 
@@ -33,7 +37,7 @@ The other families of s2n-bignum are not generated yet.
   are about.
 - **Raw functions.** `raw::<routine>` has the interface of the assembly: pointers and
   lengths. It is `unsafe`, and its documentation lists the conditions of the upstream
-  theorem.
+  theorem. Where the generator did not read every condition, the list is marked incomplete.
 - **Safe functions.** Most routines also have a function taking references to arrays of the
   proved lengths and alignments. The crate supplies the constant tables the routines read.
 - **CPU tokens.** A routine needing a CPU extension takes a token. Only run-time detection
@@ -43,15 +47,19 @@ The other families of s2n-bignum are not generated yet.
 
 | Crate | aarch64 | x86_64 |
 |---|---|---|
+| `provasm-aes-gcm` | 4 routines | none |
+| `provasm-aes-xts` | 2 routines | none |
 | `provasm-bigint` | 74 routines | 71 routines |
 | `provasm-curve25519` | 50 routines | 50 routines |
 | `provasm-fastmul` | 18 routines | 17 routines |
+| `provasm-k256` | 32 routines | 32 routines |
 | `provasm-keccak` | 8 routines | 2 routines |
 | `provasm-ml-dsa` | 17 routines | 19 routines |
 | `provasm-ml-kem` | 10 routines | 12 routines |
 | `provasm-p256` | 48 routines | 48 routines |
 | `provasm-p384` | 44 routines | 44 routines |
 | `provasm-p521` | 35 routines | 35 routines |
+| `provasm-sm2` | 32 routines | 32 routines |
 
 The `MANIFEST.md` of each crate lists its routines with their proof status.
 

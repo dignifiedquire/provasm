@@ -10,7 +10,9 @@ use crate::{
     proof::{self, Code, Proof},
 };
 
-pub(crate) const FAMILIES: [&str; 9] = [
+pub(crate) const FAMILIES: [&str; 13] = [
+    "aes-xts",
+    "aes_gcm",
     "curve25519",
     "fastmul",
     "generic",
@@ -19,12 +21,18 @@ pub(crate) const FAMILIES: [&str; 9] = [
     "p256",
     "p384",
     "p521",
+    "secp256k1",
     "sha3",
+    "sm2",
 ];
 
 /// Returns the directory and the subject of the crate holding `family`.
 pub(crate) fn package(family: &str) -> Result<(&'static str, &'static str)> {
     let package = match family {
+        "aes-xts" => ("aes-xts", "AES-XTS encryption and decryption"),
+        "aes_gcm" => ("aes-gcm", "AES-GCM encryption and decryption"),
+        "secp256k1" => ("k256", "secp256k1 field, scalar and point arithmetic"),
+        "sm2" => ("sm2", "SM2 field, scalar and point arithmetic"),
         "curve25519" => (
             "curve25519",
             "Curve25519 field, scalar and point arithmetic",
@@ -147,6 +155,7 @@ pub(crate) enum Feature {
     Adx,
     Avx2,
     Sha3,
+    Aes,
 }
 
 impl Feature {
@@ -157,6 +166,7 @@ impl Feature {
             Self::Adx => "ADX and BMI2",
             Self::Avx2 => "AVX2, BMI2, POPCNT, SSE4.1 and SSSE3",
             Self::Sha3 => "the SHA-3 extension",
+            Self::Aes => "AES and PMULL",
         }
     }
 
@@ -165,14 +175,24 @@ impl Feature {
             Self::Adx => "Adx",
             Self::Avx2 => "Avx2",
             Self::Sha3 => "Sha3",
+            Self::Aes => "Aes",
         }
     }
 
     fn of(arch: Arch, statements: &[String], source: &str) -> Result<Option<Self>> {
         match arch {
             Arch::Aarch64 => {
-                let mut directives = statements.iter().filter(|s| s.starts_with(".arch"));
-                Ok(directives.any(|s| s.contains("sha3")).then_some(Self::Sha3))
+                let directives = statements.iter().filter(|s| s.starts_with(".arch"));
+                let has = |extension: &str| directives.clone().any(|s| s.contains(extension));
+                match (has("sha3"), has("crypto")) {
+                    (true, true) => {
+                        let message = "no token covers both kinds of extension";
+                        Err(Error::unsupported(source, message))
+                    }
+                    (true, false) => Ok(Some(Self::Sha3)),
+                    (false, true) => Ok(Some(Self::Aes)),
+                    (false, false) => Ok(None),
+                }
             }
             Arch::X86_64 => {
                 let mut needed = None;
@@ -343,6 +363,49 @@ fn banner(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Replaces each alignment directive in aarch64 `statements` by the padding it yields.
+///
+/// The proved bytes hold the padding for a routine at an aligned address. The entry of a
+/// Rust function has no such address, so the padding is written out.
+fn pad(statements: &[String], source: &str) -> Result<Vec<String>> {
+    let mut padded = Vec::new();
+    let mut offset = 0u64;
+    let mut is_known = true;
+    for statement in statements {
+        let mut words = statement.split_whitespace();
+        let directive = words.next().unwrap_or_default();
+        let operand = words.next().and_then(|operand| operand.parse::<u32>().ok());
+        let boundary = match (directive, operand) {
+            (".align" | ".p2align", Some(power)) => 1u64.checked_shl(power),
+            (".balign", Some(bytes)) => Some(u64::from(bytes)),
+            _ => None,
+        };
+        match boundary {
+            Some(boundary) if is_known && boundary.is_power_of_two() && boundary >= 4 => {
+                while !offset.is_multiple_of(boundary) {
+                    padded.push("nop".to_owned());
+                    offset += 4;
+                }
+            }
+            _ if directive.contains("align") => {
+                let message = format!("cannot place the padding of {statement}");
+                return Err(Error::unsupported(source, message));
+            }
+            _ => {
+                let is_label = statement.ends_with(':');
+                let is_sizeless = [".arch", ".arch_extension", ".cpu"].contains(&directive);
+                if statement.starts_with('.') && !is_sizeless {
+                    is_known = false;
+                } else if !is_label && !is_sizeless {
+                    offset += 4;
+                }
+                padded.push(statement.clone());
+            }
+        }
+    }
+    Ok(padded)
+}
+
 /// Returns every routine of the supported families, and the files left out.
 pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
     let mut routines = Vec::new();
@@ -355,6 +418,10 @@ pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
         let summaries = header::summaries(&read(&root.join("include/s2n-bignum.h"))?);
         for family in FAMILIES {
             let dir = root.join(arch.dir()).join(family);
+            // A family may exist for one architecture only.
+            if !dir.is_dir() {
+                continue;
+            }
             let entries = std::fs::read_dir(&dir).map_err(|source| Error::Io {
                 path: dir.clone(),
                 source,
@@ -382,7 +449,7 @@ pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
                 let expanded = gas::expand_macros(&gas::statements(&lines), &source)?;
                 let reduced = gas::routine(&expanded, &source)?;
                 let statements = match arch {
-                    Arch::Aarch64 => reduced.statements,
+                    Arch::Aarch64 => pad(&reduced.statements, &source)?,
                     Arch::X86_64 => reduced
                         .statements
                         .iter()
@@ -441,6 +508,34 @@ pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn alignment_directive_becomes_the_padding_from_the_entry() {
+        let lines =
+            |text: &[&str]| -> Vec<String> { text.iter().map(|s| (*s).to_owned()).collect() };
+        let body = lines(&[
+            ".arch armv8-a",
+            "ret",
+            ".align 4",
+            "1:",
+            "ret",
+            ".balign 4",
+            "ret",
+        ]);
+        let expected = lines(&[
+            ".arch armv8-a",
+            "ret",
+            "nop",
+            "nop",
+            "nop",
+            "1:",
+            "ret",
+            "ret",
+        ]);
+        assert_eq!(pad(&body, "f.S").ok(), Some(expected));
+        assert!(pad(&lines(&[".quad 1", ".align 4"]), "f.S").is_err());
+        assert!(pad(&lines(&["ret", ".align x"]), "f.S").is_err());
+    }
 
     fn license(header: &str) -> License {
         License::of(&[header.to_owned()])

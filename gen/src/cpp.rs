@@ -294,18 +294,24 @@ impl Preprocessor {
                     }
                     let mut bound = HashMap::new();
                     for (param, argument) in params.iter().zip(arguments) {
-                        bound.insert(param, self.expand(&argument, hidden, position)?);
+                        let expanded = self.expand(&argument, hidden, position)?;
+                        bound.insert(param, (argument, expanded));
                     }
                     let mut body = Vec::new();
-                    for token in &definition.body {
+                    for (at, token) in definition.body.iter().enumerate() {
                         match token {
                             Token::Ident(ident) if bound.contains_key(ident) => {
-                                body.extend(bound.get(ident).into_iter().flatten().cloned());
+                                // An operand of `##` is pasted as written, before expansion.
+                                let is_pasted = is_paste_operand(&definition.body, at);
+                                let values = bound
+                                    .get(ident)
+                                    .map(|(raw, expanded)| if is_pasted { raw } else { expanded });
+                                body.extend(values.into_iter().flatten().cloned());
                             }
                             _ => body.push(token.clone()),
                         }
                     }
-                    body
+                    paste(body)
                 }
             };
             if body
@@ -320,6 +326,46 @@ impl Preprocessor {
         }
         Ok(expanded)
     }
+}
+
+/// Returns the offset of the `##` next to the token at `at`, looking `back` or ahead.
+fn paste_operator(tokens: &[Token], at: usize, back: bool) -> Option<usize> {
+    let mut at = at;
+    loop {
+        at = if back { at.checked_sub(1)? } else { at + 1 };
+        let token = tokens.get(at)?;
+        if !token.is_space() {
+            let other = if back { at.checked_sub(1)? } else { at + 1 };
+            let is_operator = token.is("#") && tokens.get(other)?.is("#");
+            return is_operator.then_some(at.min(other));
+        }
+    }
+}
+
+fn is_paste_operand(tokens: &[Token], at: usize) -> bool {
+    paste_operator(tokens, at, true).is_some() || paste_operator(tokens, at, false).is_some()
+}
+
+/// Joins the tokens on both sides of each `##` in `tokens`.
+fn paste(mut tokens: Vec<Token>) -> Vec<Token> {
+    let operator = |tokens: &[Token]| {
+        let mut pairs = tokens.windows(2);
+        pairs.position(|pair| pair.iter().all(|token| token.is("#")))
+    };
+    while let Some(at) = operator(&tokens) {
+        let before = tokens.get(..at).unwrap_or_default();
+        let after = tokens.get(at + 2..).unwrap_or_default();
+        let left = before.iter().rposition(|token| !token.is_space());
+        let right = after.iter().position(|token| !token.is_space());
+        let (Some(left), Some(right)) = (left, right) else {
+            break;
+        };
+        let right = at + 2 + right;
+        let joined = [left, right].map(|side| tokens.get(side).map_or("", Token::text));
+        let joined = tokenize(&joined.concat());
+        tokens.splice(left..=right, joined);
+    }
+    tokens
 }
 
 /// Splits a parenthesized argument list off the front of `tokens`.
@@ -628,8 +674,17 @@ mod tests {
     }
 
     #[test]
-    fn token_pasting_is_refused() {
-        let source = "#define SYM(n) _##n\nSYM(f):\n";
+    fn pasted_arguments_join_as_written_and_the_result_is_expanded() {
+        let source =
+            "#define rk0q v18\n#define i 7\n#define load(i) ldr rk##i##q, [key, i]\nload(0)\n";
+        assert_eq!(preprocess(source, &[]).unwrap(), ["ldr v18, [key, 0]"]);
+        let source = "#define ZERO 0\n#define reg(n) x ## n\nreg(ZERO)\n";
+        assert_eq!(preprocess(source, &[]).unwrap(), ["xZERO"]);
+    }
+
+    #[test]
+    fn token_pasting_outside_a_macro_with_arguments_is_refused() {
+        let source = "#define SYM _##f\nSYM:\n";
         assert!(preprocess(source, &[]).is_err());
     }
 
