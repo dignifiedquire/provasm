@@ -25,7 +25,7 @@ The files in this directory are byte-for-byte copies from
 ## Use
 
 - `aesgcm-x86_64-linux.S` is the output of the Vale tool for AES-GCM on `x86_64`. The generator
-  turns ten of its eleven exported routines into Rust functions. It leaves out `gctr128_bytes` and
+  turns nine of its eleven exported routines into Rust functions. It leaves out `gctr128_bytes` and
   `gctr256_bytes`, because `Vale.h` declares neither.
 - `Vale.h` gives the C declarations the Rust signatures are derived from.
 

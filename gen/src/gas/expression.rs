@@ -30,6 +30,29 @@ pub(super) fn resolve(statement: &str, symbols: &HashMap<String, i64>) -> String
 }
 
 /// Returns the value of `expression`, with -1 for a true comparison as in the GNU assembler.
+/// Returns `statement` with each whole word of `registers` replaced by its register.
+pub(super) fn rename(statement: &str, registers: &HashMap<String, String>) -> String {
+    if registers.is_empty() {
+        return statement.to_owned();
+    }
+    let mut renamed = String::new();
+    let mut word = String::new();
+    for c in statement.chars().chain([' ']) {
+        if is_name_char(c) {
+            word.push(c);
+            continue;
+        }
+        match registers.get(&word) {
+            Some(register) => renamed.push_str(register),
+            None => renamed.push_str(&word),
+        }
+        word.clear();
+        renamed.push(c);
+    }
+    renamed.pop();
+    renamed
+}
+
 pub(super) fn value(expression: &str, symbols: &HashMap<String, i64>) -> Option<i64> {
     let mut tokens = Vec::new();
     let mut chars = expression.chars().peekable();
@@ -119,6 +142,7 @@ impl Parser<'_> {
                 self.next_if(&[")"]).map(|_| value)
             }
             "-" => self.atom()?.checked_neg(),
+            "!" => Some(i64::from(self.atom()? == 0)),
             token => match token.strip_prefix("0x") {
                 Some(hex) => i64::from_str_radix(hex, 16).ok(),
                 None => token

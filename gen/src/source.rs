@@ -156,6 +156,11 @@ pub(crate) enum Feature {
     Avx2,
     Sha3,
     Aes,
+    AesNi,
+    AesNiAvx,
+    AesNiAvxMovbe,
+    VaesAvx2,
+    VaesAvx512,
 }
 
 impl Feature {
@@ -167,6 +172,13 @@ impl Feature {
             Self::Avx2 => "AVX2, BMI2, POPCNT, SSE4.1 and SSSE3",
             Self::Sha3 => "the SHA-3 extension",
             Self::Aes => "AES and PMULL",
+            Self::AesNi => "AES-NI, PCLMULQDQ, SSSE3 and SSE4.1",
+            Self::AesNiAvx => "AES-NI, PCLMULQDQ, AVX, SSSE3 and SSE4.1",
+            Self::AesNiAvxMovbe => "AES-NI, PCLMULQDQ, AVX, MOVBE, SSSE3 and SSE4.1",
+            Self::VaesAvx2 => "VAES, VPCLMULQDQ, AVX2, AES-NI and PCLMULQDQ",
+            Self::VaesAvx512 => {
+                "VAES, VPCLMULQDQ, AVX512BW, AVX512VL, BMI2, AVX2, AES-NI and PCLMULQDQ"
+            }
         }
     }
 
@@ -176,6 +188,11 @@ impl Feature {
             Self::Avx2 => "Avx2",
             Self::Sha3 => "Sha3",
             Self::Aes => "Aes",
+            Self::AesNi => "AesNi",
+            Self::AesNiAvx => "AesNiAvx",
+            Self::AesNiAvxMovbe => "AesNiAvxMovbe",
+            Self::VaesAvx2 => "VaesAvx2",
+            Self::VaesAvx512 => "VaesAvx512",
         }
     }
 

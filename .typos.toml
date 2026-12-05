@@ -3,6 +3,7 @@ extend-exclude = [
     ".git/",
     "thirdparty/",
     "crates/*/src/*/raw/",
+    "crates/*/src/*/unproved/",
     "crates/*/src/*/wrappers.rs",
     "crates/*/tests/vectors/",
 ]

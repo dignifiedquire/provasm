@@ -204,10 +204,13 @@ impl Preprocessor {
                 self.macros.remove(argument);
             }
             "include" => {
-                let Some(file) = argument
+                let quoted = argument
                     .strip_prefix('"')
-                    .and_then(|rest| rest.strip_suffix('"'))
-                else {
+                    .and_then(|rest| rest.strip_suffix('"'));
+                let bracketed = argument
+                    .strip_prefix('<')
+                    .and_then(|rest| rest.strip_suffix('>'));
+                let Some(file) = quoted.or(bracketed) else {
                     return Err(position.error(format!("unsupported include {argument}")));
                 };
                 let path = self.include_dir.join(file);

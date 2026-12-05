@@ -74,11 +74,12 @@ pub(crate) fn summaries(text: &str) -> HashMap<String, Vec<String>> {
 
 fn scalar(name: &str) -> Option<&'static str> {
     Some(match name {
-        "uint8_t" => "u8",
+        "uint8_t" | "u8" => "u8",
         "uint16_t" => "u16",
-        "uint32_t" | "unsigned" => "u32",
+        "uint32_t" | "unsigned" | "u32" => "u32",
         // Both supported architectures have 64-bit sizes.
-        "uint64_t" | "size_t" => "u64",
+        "uint64_t" | "size_t" | "u64" => "u64",
+        "bool" => "bool",
         // The key schedule is an opaque structure, and the routines read it as bytes.
         "s2n_bignum_AES_KEY" => "u8",
         "int8_t" => "i8",

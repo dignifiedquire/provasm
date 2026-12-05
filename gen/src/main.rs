@@ -12,6 +12,7 @@ mod proof;
 mod regions;
 mod source;
 mod tables;
+mod vendored;
 
 use std::{
     path::{Path, PathBuf},
@@ -49,11 +50,14 @@ fn run(command: &str, workspace: &Path, targets: &[String]) -> Result<bool> {
     match command {
         "generate" => {
             let library = workspace.join("crates");
-            let tables = tables::load(&checkout, &routines)?;
-            emit::generate(&library, &routines, &tables, &skipped, &commit(&checkout)?)?;
+            let mut tables = tables::load(&checkout, &routines)?;
+            let (vendored, constants) = vendored::load(workspace)?;
+            tables.extend(constants);
+            let commit = commit(&checkout)?;
+            emit::generate(&library, &routines, &vendored, &tables, &skipped, &commit)?;
             println!(
                 "generated {} routines and {} tables, left out {}",
-                routines.len(),
+                routines.len() + vendored.len(),
                 tables.len(),
                 skipped.len()
             );
@@ -61,12 +65,13 @@ fn run(command: &str, workspace: &Path, targets: &[String]) -> Result<bool> {
         }
         "check" => {
             let tables = tables::load(&checkout, &routines)?;
+            let (vendored, _) = vendored::load(workspace)?;
             let mut is_clean = true;
             let selected = check::TARGETS
                 .into_iter()
                 .filter(|(target, _)| targets.is_empty() || targets.iter().any(|t| t == target));
             for (target, arch) in selected {
-                let report = check::check(workspace, &routines, &tables, target, arch)?;
+                let report = check::check(workspace, &routines, &vendored, &tables, target, arch)?;
                 println!(
                     "{target}: {} identical ({} of them to an object assembled here), {} different, {} without listed bytes",
                     report.identical,

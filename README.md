@@ -6,13 +6,16 @@ or an assembler.
 The code and its proofs come from [s2n-bignum](https://github.com/awslabs/s2n-bignum). The
 crates here are maintained independently of it.
 
+One crate also holds code from other sources, with less assurance: the `x86_64` part of
+`provasm-aes-gcm`. See [Code without a proof of its machine code](#code-without-a-proof-of-its-machine-code).
+
 The status is experimental. Nothing is published, and the interface will change.
 
 ## Crates
 
 | Name | Content | s2n-bignum family | MSRV |
 |---|---|---|---|
-| [`provasm-aes-gcm`](crates/aes-gcm) | AES-GCM encryption and decryption, aarch64 only | `aes_gcm` | 1.88 |
+| [`provasm-aes-gcm`](crates/aes-gcm) | AES-GCM encryption and decryption. The `x86_64` code is not from s2n-bignum, and a part of it has no proof | `aes_gcm` | 1.88 |
 | [`provasm-aes-xts`](crates/aes-xts) | AES-XTS encryption and decryption, aarch64 only | `aes-xts` | 1.88 |
 | [`provasm-bigint`](crates/bigint) | Integer arithmetic of any length | `generic` | 1.88 |
 | [`provasm-curve25519`](crates/curve25519) | Curve25519 field, scalar and point arithmetic | `curve25519` | 1.88 |
@@ -29,6 +32,23 @@ The status is experimental. Nothing is published, and the interface will change.
 | [`provasm-test-support`](crates/test-support) | Reference arithmetic for the tests | none | 1.88 |
 
 These are all families of s2n-bignum.
+
+## Code without a proof of its machine code
+
+s2n-bignum has no AES-GCM for `x86_64`. `provasm-aes-gcm` takes it from two other sources,
+and no theorem is about the machine code of either. Every function is `unsafe`.
+
+| Module | Functions | Source | Assurance |
+|---|---|---|---|
+| `provasm_aes_gcm::x86_64::raw` | 9 | Vale, the tool of HACL\*, from [hacl-packages](https://github.com/cryspen/hacl-packages) | A proof in F\* about a model of the instructions: correctness, memory safety and secret independence. The printer of the assembly text and the assembler are trusted. |
+| `provasm_aes_gcm::x86_64::unproved` | 24 | [Linux](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git) `arch/x86/crypto/aes-gcm-*.S` | No proof. Tested here against the Wycheproof and NIST CAVP vectors, and deployed in Linux. |
+
+The 24 functions without any proof are `aes_gcm_precompute_*`, `aes_gcm_aad_update_*`,
+`aes_gcm_enc_update_*`, `aes_gcm_dec_update_*`, `aes_gcm_enc_final_*` and `aes_gcm_dec_final_*`,
+each with the endings `aesni`, `aesni_avx`, `vaes_avx2` and `vaes_avx512`. The
+[README of the crate](crates/aes-gcm/README.md) and its manifest state the assurance of each
+routine. The checker compares the built code of these functions with objects assembled from
+the vendored sources.
 
 ## What it provides
 
@@ -47,7 +67,7 @@ These are all families of s2n-bignum.
 
 | Crate | aarch64 | x86_64 |
 |---|---|---|
-| `provasm-aes-gcm` | 4 routines | none |
+| `provasm-aes-gcm` | 4 routines | 33 routines, none from s2n-bignum |
 | `provasm-aes-xts` | 2 routines | none |
 | `provasm-bigint` | 74 routines | 71 routines |
 | `provasm-curve25519` | 50 routines | 50 routines |
@@ -117,6 +137,8 @@ if let Some(cpu) = provasm_ml_dsa::Avx2::detect() {
 | `crates/core/` | `provasm-core`, written by hand. |
 | `gen/` | The generator and the checker. |
 | `thirdparty/s2n-bignum` | The upstream sources and proofs, as a pinned submodule. |
+| `thirdparty/hacl-packages`, `thirdparty/linux` | The `x86_64` AES-GCM sources of Vale and Linux, as copies of single files with their checksums. |
+| `gen/include` | The three macros the Linux files take from a kernel header. |
 
 ## Working on it
 
@@ -132,7 +154,8 @@ The tasks need [cargo-make](https://crates.io/crates/cargo-make) and
 | Test | `cargo make test` |
 
 The checker builds every generated crate for two aarch64 and two x86_64 targets. Install
-them with `rustup target add`. The checker also needs clang.
+them with `rustup target add`. The checker also needs clang. With `REFERENCE_CC` set to a
+compiler using the GNU assembler, it assembles its reference objects with that one.
 
 ## Licence
 
@@ -143,3 +166,8 @@ The assembly comes from s2n-bignum. It offers each file under several licences. 
 generated file keeps the upstream header with its copyright notice and licence
 identifier. Upstream files offered under Apache-2.0 only are left out, and the manifest
 lists them.
+
+The `x86_64` AES-GCM assembly comes from hacl-packages, under MIT or Apache-2.0, and from
+Linux, under Apache-2.0 or BSD-2-Clause. [`thirdparty/hacl-packages`](thirdparty/hacl-packages)
+and [`thirdparty/linux`](thirdparty/linux) hold the files, their checksums and their licence
+texts, and every generated file states the notice of its source.

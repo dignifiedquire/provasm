@@ -651,6 +651,7 @@ dependencies = [
  "ctr",
  "ghash",
  "hex",
+ "libc",
  "proptest",
  "provasm-core",
  "serde_json",

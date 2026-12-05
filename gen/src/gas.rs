@@ -8,7 +8,7 @@ mod expression;
 
 const MAX_MACRO_DEPTH: usize = 32;
 
-const UNSUPPORTED: [&str; 6] = [".endr", ".irp", ".irpc", ".equ", ".altmacro", ".purgem"];
+const UNSUPPORTED: [&str; 5] = [".endr", ".irpc", ".equ", ".altmacro", ".purgem"];
 
 /// A single routine reduced to the statements a naked function needs.
 #[derive(Debug, PartialEq)]
@@ -29,6 +29,10 @@ pub(crate) struct Data {
 
 struct Macro {
     params: Vec<(String, Option<String>)>,
+    /// Whether the last parameter takes every remaining argument.
+    is_variadic: bool,
+    /// The variables of the `.irp` loops in the body.
+    loops: Vec<String>,
     body: Vec<String>,
 }
 
@@ -66,9 +70,11 @@ pub(crate) fn expand_macros(statements: &[String], context: &str) -> Result<Vec<
             continue;
         };
         let (name, params) = header.trim().split_once(' ').unwrap_or((header.trim(), ""));
+        let is_variadic = params.trim_end().ends_with(":vararg");
         let params = params
             .split([',', ' '])
             .filter(|param| !param.is_empty())
+            .map(|param| param.strip_suffix(":vararg").unwrap_or(param))
             .map(|param| match param.split_once('=') {
                 Some((name, default)) => (name.to_owned(), Some(default.to_owned())),
                 None => (param.to_owned(), None),
@@ -89,10 +95,18 @@ pub(crate) fn expand_macros(statements: &[String], context: &str) -> Result<Vec<
                 format!("nested macro in {name}"),
             ));
         }
+        let loops = definition
+            .iter()
+            .filter_map(|statement| statement.strip_prefix(".irp "))
+            .filter_map(|operands| operands.split(',').next())
+            .map(|variable| variable.trim().to_owned())
+            .collect();
         macros.insert(
             name.to_owned(),
             Macro {
                 params,
+                is_variadic,
+                loops,
                 body: definition,
             },
         );
@@ -100,6 +114,8 @@ pub(crate) fn expand_macros(statements: &[String], context: &str) -> Result<Vec<
     let mut expansion = Expansion {
         macros: &macros,
         symbols: HashMap::new(),
+        registers: HashMap::new(),
+        expansions: 0,
         context,
         statements: Vec::new(),
     };
@@ -119,6 +135,10 @@ struct Expansion<'a> {
     macros: &'a HashMap<String, Macro>,
     /// The values given by `.set`.
     symbols: HashMap<String, i64>,
+    /// The registers given a second name by `.set`.
+    registers: HashMap<String, String>,
+    /// The number of macros expanded so far, the value of `\@`.
+    expansions: usize,
     context: &'a str,
     statements: Vec<String>,
 }
@@ -168,12 +188,12 @@ impl Expansion<'_> {
                         return Err(self.unsupported(".endif without .if".to_owned()));
                     }
                 }
-                ".rep" | ".rept" => {
+                ".rep" | ".rept" | ".irp" => {
                     let mut nesting = 1usize;
                     let mut block = Vec::new();
                     for inner in rest.by_ref() {
                         let word = inner.split(' ').next().unwrap_or_default();
-                        nesting += usize::from(matches!(word, ".rep" | ".rept"));
+                        nesting += usize::from(matches!(word, ".rep" | ".rept" | ".irp"));
                         nesting -= usize::from(word == ".endr");
                         if nesting == 0 {
                             break;
@@ -185,7 +205,17 @@ impl Expansion<'_> {
                     if nesting != 0 {
                         return Err(self.unsupported("a .rep is not closed".to_owned()));
                     }
-                    if is_active {
+                    if is_active && word == ".irp" {
+                        let (variable, values) = operands.split_once(',').unwrap_or((operands, ""));
+                        let variable = format!("\\{}", variable.trim());
+                        for value in operand_list(values) {
+                            let block: Vec<String> = block
+                                .iter()
+                                .map(|statement| replace_argument(statement, &variable, &value))
+                                .collect();
+                            self.run(&block, depth + 1)?;
+                        }
+                    } else if is_active {
                         for _ in 0..self.value(operands)? {
                             self.run(&block, depth + 1)?;
                         }
@@ -197,19 +227,32 @@ impl Expansion<'_> {
                     let Some((name, expression)) = operands.split_once(',') else {
                         return Err(self.unsupported(format!("directive {statement}")));
                     };
-                    let value = self.value(expression)?;
-                    self.symbols.insert(name.trim().to_owned(), value);
+                    let name = name.trim().to_owned();
+                    // The GNU assembler for x86_64 reads the rest of a line after ` # ` as a comment.
+                    let expression = expression.split(" # ").next().unwrap_or(expression);
+                    let register = expression::rename(expression.trim(), &self.registers);
+                    if is_register(&register) {
+                        self.symbols.remove(&name);
+                        self.registers.insert(name, register);
+                    } else {
+                        let value = self.value(expression)?;
+                        self.registers.remove(&name);
+                        self.symbols.insert(name, value);
+                    }
                 }
                 _ if UNSUPPORTED.contains(&word) => {
                     return Err(self.unsupported(format!("directive {word}")));
                 }
                 _ => match self.macros.get(word) {
                     Some(definition) => {
-                        let body = substitute(word, definition, operands, self.context)?;
+                        let count = self.expansions;
+                        self.expansions += 1;
+                        let body = substitute(word, definition, operands, count, self.context)?;
                         self.run(&body, depth + 1)?;
                     }
                     None => {
                         let statement = expression::resolve(statement, &self.symbols);
+                        let statement = expression::rename(&statement, &self.registers);
                         self.statements.push(statement);
                     }
                 },
@@ -223,22 +266,61 @@ impl Expansion<'_> {
     }
 }
 
+/// Returns whether `text` is an `x86_64` register in AT&T syntax.
+fn is_register(text: &str) -> bool {
+    let name = text.strip_prefix('%').unwrap_or_default();
+    !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+/// Replaces the loop variable `variable`, with its backslash, by `value` in `statement`.
+fn replace_argument(statement: &str, variable: &str, value: &str) -> String {
+    let mut replaced = String::new();
+    let mut rest = statement;
+    while let Some(at) = rest.find(variable) {
+        let (before, after) = rest.split_at(at);
+        let after = after.get(variable.len()..).unwrap_or_default();
+        replaced.push_str(before);
+        if after.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_') {
+            replaced.push_str(variable);
+        } else {
+            replaced.push_str(value);
+        }
+        rest = after;
+    }
+    replaced.push_str(rest);
+    replaced
+}
+
 fn substitute(
     name: &str,
     definition: &Macro,
     operands: &str,
+    count: usize,
     context: &str,
 ) -> Result<Vec<String>> {
-    let arguments = operand_list(operands);
+    let mut arguments = operand_list(operands);
+    if definition.is_variadic && arguments.len() > definition.params.len() {
+        let rest = arguments.split_off(definition.params.len().saturating_sub(1));
+        arguments.push(rest.join(","));
+    }
     if arguments.len() > definition.params.len() {
         return Err(Error::unsupported(
             context,
             format!("too many arguments for {name}"),
         ));
     }
+    // An argument may name its parameter, as in `tmp=%xmm0`.
+    let keyword = |argument: &String| {
+        let (param, value) = argument.split_once('=')?;
+        let is_param = definition.params.iter().any(|(name, _)| name == param);
+        is_param.then(|| (param.to_owned(), value.to_owned()))
+    };
+    let named: HashMap<String, String> = arguments.iter().filter_map(keyword).collect();
+    arguments.retain(|argument| keyword(argument).is_none());
     let mut bound = HashMap::new();
     for (index, (param, default)) in definition.params.iter().enumerate() {
         let argument = arguments.get(index).filter(|argument| !argument.is_empty());
+        let argument = named.get(param).or(argument);
         let Some(value) = argument.or(default.as_ref()) else {
             return Err(Error::unsupported(
                 context,
@@ -258,12 +340,21 @@ fn substitute(
                     .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
                     .unwrap_or(piece.len());
                 let (param, tail) = piece.split_at(split);
-                let Some(value) = bound.get(param) else {
+                if let Some(tail) = tail.strip_prefix('@').filter(|_| param.is_empty()) {
+                    substituted.push_str(&count.to_string());
+                    substituted.push_str(tail);
+                } else if let Some(tail) = tail.strip_prefix("()").filter(|_| param.is_empty()) {
+                    substituted.push_str(tail);
+                } else if let Some(value) = bound.get(param) {
+                    substituted.push_str(value);
+                    substituted.push_str(tail);
+                } else if definition.loops.iter().any(|variable| variable == param) {
+                    substituted.push('\\');
+                    substituted.push_str(piece);
+                } else {
                     let message = format!("unknown macro argument \\{param} in {name}");
                     return Err(Error::unsupported(context, message));
-                };
-                substituted.push_str(value);
-                substituted.push_str(tail);
+                }
             }
             Ok(substituted)
         })
@@ -298,7 +389,7 @@ fn is_label_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '$')
 }
 
-fn label(statement: &str) -> Option<(&str, &str)> {
+pub(crate) fn label(statement: &str) -> Option<(&str, &str)> {
     let (name, rest) = statement.split_once(':')?;
     let is_name = !name.is_empty()
         && name.chars().all(is_label_char)
@@ -417,7 +508,7 @@ fn label_numbers() -> impl Iterator<Item = usize> {
     (2..).filter(|number| number.to_string().chars().any(|digit| digit > '1'))
 }
 
-fn numeric_labels(body: &[String], context: &str) -> Result<Vec<String>> {
+pub(crate) fn numeric_labels(body: &[String], context: &str) -> Result<Vec<String>> {
     let mut definitions = HashMap::new();
     let mut numbers = label_numbers();
     for (index, statement) in body.iter().enumerate() {
@@ -582,6 +673,53 @@ mod tests {
     fn repeat_count_may_come_from_a_macro_argument() {
         let source = ".macro m n\n.rep \\n\nnop\n.endr\n.endm\nm 2\nm 0\n";
         assert_eq!(expand(source).unwrap(), ["nop", "nop"]);
+    }
+
+    #[test]
+    fn loop_over_a_list_substitutes_each_value() {
+        let source = ".macro m r\n.irp i, 0,1\nmov \\i*8(\\r), %xmm\\i\n.endr\n.endm\nm %rdi\n";
+        assert_eq!(
+            expand(source).unwrap(),
+            ["mov 0*8(%rdi), %xmm0", "mov 1*8(%rdi), %xmm1"]
+        );
+        assert!(expand(".macro m\nmov \\j, %rax\n.irp i, 0\n.endr\n.endm\nm\n").is_err());
+    }
+
+    #[test]
+    fn variadic_parameter_takes_the_remaining_arguments() {
+        let source = ".macro m key, vecs:vararg\n.irp i, \\vecs\naesenc \\key, %xmm\\i\n.endr\n.endm\nm %xmm9, 0,1\n";
+        assert_eq!(
+            expand(source).unwrap(),
+            ["aesenc %xmm9, %xmm0", "aesenc %xmm9, %xmm1"]
+        );
+    }
+
+    #[test]
+    fn expansion_counter_makes_the_labels_of_each_expansion_distinct() {
+        let source = ".macro m\njmp .Ldone\\@\n.Ldone\\@:\n.endm\nm\nm\n";
+        assert_eq!(
+            expand(source).unwrap(),
+            ["jmp .Ldone0", ".Ldone0:", "jmp .Ldone1", ".Ldone1:"]
+        );
+    }
+
+    #[test]
+    fn argument_naming_its_parameter_is_bound_to_it() {
+        let source = ".macro m mem, reg, tmp\nmovdqu \\mem, \\tmp\npxor \\tmp, \\reg\n.endm\nm (%rdi), %xmm1, tmp=%xmm0\n";
+        assert_eq!(
+            expand(source).unwrap(),
+            ["movdqu (%rdi), %xmm0", "pxor %xmm0, %xmm1"]
+        );
+    }
+
+    #[test]
+    fn symbol_set_to_a_register_stands_for_it_until_it_is_set_again() {
+        let source = ".set KEY, %rdi\n.set TMP, KEY # alias\nmov 16(KEY), TMP\n.set KEY, %rsi\n.set N, 2\nmov N(KEY), TMP\n.if !N\nnop\n.endif\n";
+        assert_eq!(
+            expand(source).unwrap(),
+            ["mov 16(%rdi), %rdi", "mov 2(%rsi), %rdi"]
+        );
+        assert!(expand(".set KEY, 8(%rdi)\n").is_err());
     }
 
     #[test]

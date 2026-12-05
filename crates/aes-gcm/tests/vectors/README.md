@@ -58,6 +58,23 @@ plaintext with a partial last block (104, 408 bits). The archive also holds the 
 192-bit keys and the encrypt files `gcmEncryptExtIV*.rsp`, which are not vendored: the four files
 for 128-bit and 256-bit keys exceed the 10 MB limit of a crates.io package.
 
+## Vectors the `x86_64` tests run
+
+The routines of Linux take a 96-bit IV and any message length, for keys of 128, 192 and 256 bits.
+The routines of Vale take any IV that is not empty, for keys of 128 and 256 bits.
+
+| Routines | Wycheproof, valid and invalid | NIST, 128-bit keys | NIST, 256-bit keys |
+| --- | --- | --- | --- |
+| Linux, each of the four sets | 40 and 27 for 128-bit keys, 37 and 27 for 192-bit keys, 39 and 27 for 256-bit keys | 1262 accepted, 1363 rejected | 1308 accepted, 1317 rejected |
+| Vale | 79 and 27 for 128-bit keys, 76 and 27 for 256-bit keys | 3864 accepted, 590 rejected, 3421 skipped | 3956 accepted, 566 rejected, 3353 skipped |
+
+- The Linux tests skip the vectors with an IV of another length. They pass each tag length of the
+  NIST files, 32 to 128 bits, to the routine comparing the tag.
+- The Vale tests skip the six Wycheproof vectors with an empty IV. The routine comparing the tag
+  takes 128 bits, so the tests skip the NIST vectors marked `FAIL` with a shorter tag. For an
+  accepted vector with a shorter tag they compare the leading bytes of the computed tag.
+- The NIST file for 192-bit keys is not vendored, see above, so no NIST vector covers AES-192.
+
 ## Standard vectors
 
 The file does not contain the test cases of the GCM specification of McGrew and Viega. Test cases
