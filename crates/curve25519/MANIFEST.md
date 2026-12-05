@@ -109,13 +109,13 @@ Columns:
 | x86_64 | `curve25519_pxscalarmul` | s2n-bignum | yes | no | no | 5664 listed | no | safe | Adx | HOL Light theorem `CURVE25519_PXSCALARMUL_SUBROUTINE_CORRECT` |
 | x86_64 | `curve25519_pxscalarmul_alt` | s2n-bignum | yes | no | no | 5842 listed | no | safe |  | HOL Light theorem `CURVE25519_PXSCALARMUL_ALT_SUBROUTINE_CORRECT` |
 | x86_64 | `curve25519_x25519` | s2n-bignum | yes | yes | no | 20950 listed | no | safe | Adx | HOL Light theorem `CURVE25519_X25519_SUBROUTINE_CORRECT` |
-| x86_64 | `curve25519_x25519_byte` | s2n-bignum | yes | no | no | of `curve25519_x25519` | no | safe | Adx | HOL Light theorem `CURVE25519_X25519_BYTE_SUBROUTINE_CORRECT` |
+| x86_64 | `curve25519_x25519_byte` | s2n-bignum | yes | for `curve25519_x25519`, the same code | no | of `curve25519_x25519` | no | safe | Adx | HOL Light theorem `CURVE25519_X25519_BYTE_SUBROUTINE_CORRECT` |
 | x86_64 | `curve25519_x25519_alt` | s2n-bignum | yes | yes | no | 21815 listed | no | safe |  | HOL Light theorem `CURVE25519_X25519_ALT_SUBROUTINE_CORRECT` |
-| x86_64 | `curve25519_x25519_byte_alt` | s2n-bignum | yes | no | no | of `curve25519_x25519_alt` | no | safe |  | HOL Light theorem `CURVE25519_X25519_BYTE_ALT_SUBROUTINE_CORRECT` |
+| x86_64 | `curve25519_x25519_byte_alt` | s2n-bignum | yes | for `curve25519_x25519_alt`, the same code | no | of `curve25519_x25519_alt` | no | safe |  | HOL Light theorem `CURVE25519_X25519_BYTE_ALT_SUBROUTINE_CORRECT` |
 | x86_64 | `curve25519_x25519base` | s2n-bignum | yes | yes | no | 11896 listed, relocated | no | safe | Adx | HOL Light theorem `CURVE25519_X25519BASE_SUBROUTINE_CORRECT` |
-| x86_64 | `curve25519_x25519base_byte` | s2n-bignum | yes | no | no | of `curve25519_x25519base` | no | safe | Adx | HOL Light theorem `CURVE25519_X25519BASE_BYTE_SUBROUTINE_CORRECT` |
+| x86_64 | `curve25519_x25519base_byte` | s2n-bignum | yes | for `curve25519_x25519base`, the same code | no | of `curve25519_x25519base` | no | safe | Adx | HOL Light theorem `CURVE25519_X25519BASE_BYTE_SUBROUTINE_CORRECT` |
 | x86_64 | `curve25519_x25519base_alt` | s2n-bignum | yes | yes | no | 12109 listed, relocated | no | safe |  | HOL Light theorem `CURVE25519_X25519BASE_ALT_SUBROUTINE_CORRECT` |
-| x86_64 | `curve25519_x25519base_byte_alt` | s2n-bignum | yes | no | no | of `curve25519_x25519base_alt` | no | safe |  | HOL Light theorem `CURVE25519_X25519BASE_BYTE_ALT_SUBROUTINE_CORRECT` |
+| x86_64 | `curve25519_x25519base_byte_alt` | s2n-bignum | yes | for `curve25519_x25519base_alt`, the same code | no | of `curve25519_x25519base_alt` | no | safe |  | HOL Light theorem `CURVE25519_X25519BASE_BYTE_ALT_SUBROUTINE_CORRECT` |
 | x86_64 | `edwards25519_decode` | s2n-bignum | yes | yes | no | 2434 listed | no | safe | Adx | HOL Light theorem `EDWARDS25519_DECODE_SUBROUTINE_CORRECT` |
 | x86_64 | `edwards25519_decode_alt` | s2n-bignum | yes | yes | no | 2482 listed | no | safe |  | HOL Light theorem `EDWARDS25519_DECODE_ALT_SUBROUTINE_CORRECT` |
 | x86_64 | `edwards25519_encode` | s2n-bignum | yes | yes | no | 51 listed | no | safe |  | HOL Light theorem `EDWARDS25519_ENCODE_SUBROUTINE_CORRECT` |

@@ -275,7 +275,7 @@ pub fn mldsa_pointwise_acc_l7(r: &mut [i32; 256], a: &[i32; 1792], b: &[i32; 179
 ///
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417) /\ (forall i. i < 256 ==> val(y i:int32) <= 1)`
 ///
-/// Proof: theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLDSA_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_poly_use_hint_32(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mldsa_poly_use_hint_32(b.as_mut_ptr(), a.as_ptr(), h.as_ptr()) }
@@ -303,7 +303,7 @@ pub fn mldsa_poly_use_hint_32(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]
 ///
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417) /\ (forall i. i < 256 ==> val(y i:int32) <= 1)`
 ///
-/// Proof: theorem `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLDSA_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_poly_use_hint_88(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mldsa_poly_use_hint_88(b.as_mut_ptr(), a.as_ptr(), h.as_ptr()) }
@@ -361,7 +361,7 @@ pub fn mldsa_polyz_unpack_19_arm(r: &mut [i32; 256], b: &[u8; 640]) {
 /// Calls [`raw::mldsa_rej_uniform_variable_time`]. The argument types guarantee the lengths and alignments it requires.
 /// The theorem states the result for every input value.
 ///
-/// Proof: theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
 /// Fails to compile unless `N.is_multiple_of(24)`.
 #[must_use]
@@ -410,7 +410,7 @@ pub fn mldsa_rej_uniform_variable_time<const N: usize>(r: &mut [i32; 256], buf: 
 ///
 /// - `i < outlen`
 ///
-/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
 /// Fails to compile unless `N.is_multiple_of(8) && N >= 8`.
 #[must_use]
@@ -459,7 +459,7 @@ pub fn mldsa_rej_uniform_eta2_variable_time<const N: usize>(r: &mut [i32; 256], 
 ///
 /// - `i < outlen`
 ///
-/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA4_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
 /// Fails to compile unless `N.is_multiple_of(8) && N >= 8`.
 #[must_use]

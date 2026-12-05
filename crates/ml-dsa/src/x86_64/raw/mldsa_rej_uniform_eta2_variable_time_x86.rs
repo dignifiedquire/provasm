@@ -62,7 +62,7 @@
 /// - `r` and `table` must not overlap.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
-/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_rej_uniform_eta2_variable_time_x86(r: *mut i32, buf: *const u8, table: *const u8) -> u64 {

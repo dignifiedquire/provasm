@@ -323,6 +323,24 @@ impl Routine {
     }
 }
 
+/// Returns the theorem stating the result of the routine of the file `stem`.
+fn theorem(proof: &Proof, stem: &str) -> String {
+    let expected = format!("{}_SUBROUTINE_CORRECT", stem.to_uppercase());
+    if proof.theorems.contains(&expected) {
+        return expected;
+    }
+    // A file name may say more than the theorem does, as `mlkem_rej_uniform_VARIABLE_TIME`.
+    let is_variant = |name: &&String| name.contains("_NOIBT_") || name.contains("_WINDOWS_");
+    let mut stated = proof
+        .theorems
+        .iter()
+        .filter(|name| name.ends_with("_SUBROUTINE_CORRECT") && !is_variant(name));
+    match (stated.next(), stated.next()) {
+        (Some(only), None) => only.clone(),
+        _ => expected,
+    }
+}
+
 /// Returns the routine a second label at the entry of `routine` names.
 ///
 /// # Errors
@@ -497,7 +515,7 @@ pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
                     feature: Feature::of(arch, &statements, &source)?,
                     prototype: prototype(&reduced.symbol)?,
                     alignments: Vec::new(),
-                    theorem: format!("{}_SUBROUTINE_CORRECT", stem.to_uppercase()),
+                    theorem: theorem(&proof, &stem),
                     alias_of: None,
                     data: reduced.data,
                     proof,

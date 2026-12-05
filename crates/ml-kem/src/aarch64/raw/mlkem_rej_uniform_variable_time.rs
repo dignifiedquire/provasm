@@ -62,7 +62,7 @@
 /// - `buflen` must be a multiple of 24.
 /// - The theorem also assumes `8 * val buflen = 12 * LENGTH inlist`.
 ///
-/// Proof: theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLKEM_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_rej_uniform_variable_time(r: *mut i16, buf: *const u8, buflen: u64, table: *const u8) -> u64 {

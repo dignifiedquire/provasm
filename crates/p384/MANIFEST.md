@@ -45,8 +45,8 @@ Columns:
 | aarch64 | `bignum_half_p384` | s2n-bignum | yes | no | no | 100 listed | no | safe |  | HOL Light theorem `BIGNUM_HALF_P384_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_inv_p384` | s2n-bignum | yes | no | no | 5072 listed | no | safe |  | HOL Light theorem `BIGNUM_INV_P384_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_littleendian_6` | s2n-bignum | yes | yes | no | 412 listed | no | safe |  | HOL Light theorem `BIGNUM_LITTLEENDIAN_6_SUBROUTINE_CORRECT` |
-| aarch64 | `bignum_fromlebytes_6` | s2n-bignum | yes | no | no | of `bignum_littleendian_6` | no | safe |  | HOL Light theorem `BIGNUM_FROMLEBYTES_6_SUBROUTINE_CORRECT` |
-| aarch64 | `bignum_tolebytes_6` | s2n-bignum | yes | no | no | of `bignum_littleendian_6` | no | safe |  | HOL Light theorem `BIGNUM_TOLEBYTES_6_SUBROUTINE_CORRECT` |
+| aarch64 | `bignum_fromlebytes_6` | s2n-bignum | yes | for `bignum_littleendian_6`, the same code | no | of `bignum_littleendian_6` | no | safe |  | HOL Light theorem `BIGNUM_FROMLEBYTES_6_SUBROUTINE_CORRECT` |
+| aarch64 | `bignum_tolebytes_6` | s2n-bignum | yes | for `bignum_littleendian_6`, the same code | no | of `bignum_littleendian_6` | no | safe |  | HOL Light theorem `BIGNUM_TOLEBYTES_6_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_mod_n384` | s2n-bignum | yes | no | no | 364 listed | no | safe |  | HOL Light theorem `BIGNUM_MOD_N384_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_mod_n384_alt` | s2n-bignum | yes | no | no | of `bignum_mod_n384` | no | safe |  | HOL Light theorem `BIGNUM_MOD_N384_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_mod_n384_6` | s2n-bignum | yes | no | no | 124 listed | no | safe |  | HOL Light theorem `BIGNUM_MOD_N384_6_SUBROUTINE_CORRECT` |
@@ -89,8 +89,8 @@ Columns:
 | x86_64 | `bignum_half_p384` | s2n-bignum | yes | no | no | 128 listed | no | safe |  | HOL Light theorem `BIGNUM_HALF_P384_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_inv_p384` | s2n-bignum | yes | no | no | 6584 listed | no | safe |  | HOL Light theorem `BIGNUM_INV_P384_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_littleendian_6` | s2n-bignum | yes | yes | no | 51 listed | no | safe |  | HOL Light theorem `BIGNUM_LITTLEENDIAN_6_SUBROUTINE_CORRECT` |
-| x86_64 | `bignum_fromlebytes_6` | s2n-bignum | yes | no | no | of `bignum_littleendian_6` | no | safe |  | HOL Light theorem `BIGNUM_FROMLEBYTES_6_SUBROUTINE_CORRECT` |
-| x86_64 | `bignum_tolebytes_6` | s2n-bignum | yes | no | no | of `bignum_littleendian_6` | no | safe |  | HOL Light theorem `BIGNUM_TOLEBYTES_6_SUBROUTINE_CORRECT` |
+| x86_64 | `bignum_fromlebytes_6` | s2n-bignum | yes | for `bignum_littleendian_6`, the same code | no | of `bignum_littleendian_6` | no | safe |  | HOL Light theorem `BIGNUM_FROMLEBYTES_6_SUBROUTINE_CORRECT` |
+| x86_64 | `bignum_tolebytes_6` | s2n-bignum | yes | for `bignum_littleendian_6`, the same code | no | of `bignum_littleendian_6` | no | safe |  | HOL Light theorem `BIGNUM_TOLEBYTES_6_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_mod_n384` | s2n-bignum | yes | no | no | 464 listed | no | safe | Adx | HOL Light theorem `BIGNUM_MOD_N384_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_mod_n384_6` | s2n-bignum | yes | no | no | 164 listed | no | safe |  | HOL Light theorem `BIGNUM_MOD_N384_6_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_mod_n384_alt` | s2n-bignum | yes | no | no | 440 listed | no | safe |  | HOL Light theorem `BIGNUM_MOD_N384_ALT_SUBROUTINE_CORRECT` |

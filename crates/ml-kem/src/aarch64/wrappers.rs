@@ -234,7 +234,7 @@ pub fn mlkem_reduce(a: &mut [i16; 256]) {
 /// Calls [`raw::mlkem_rej_uniform_variable_time`]. The argument types guarantee the lengths and alignments it requires.
 /// The theorem states the result for every input value.
 ///
-/// Proof: theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLKEM_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
 /// Fails to compile unless `N.is_multiple_of(24)`.
 #[must_use]

@@ -1187,12 +1187,22 @@ fn manifest(
             Some(_) => "safe",
             None => "raw",
         };
+        // A second label of proved code has no theorem of its own for another interface.
+        let primary = routine.alias_of.as_ref().filter(|primary| {
+            let mut others = routines.iter().filter(|other| other.arch == routine.arch);
+            !routine.proof.is_safe
+                && others.any(|other| other.name() == **primary && other.proof.is_safe)
+        });
+        let timing = match primary {
+            Some(primary) => format!("for `{primary}`, the same code"),
+            None => mark(routine.proof.is_safe).to_owned(),
+        };
         let cells = [
             routine.arch.module().to_owned(),
             format!("`{}`", routine.name()),
             "s2n-bignum".to_owned(),
             mark(routine.proof.is_correct).to_owned(),
-            mark(routine.proof.is_safe).to_owned(),
+            timing,
             mark(routine.symbol.contains("VARIABLE_TIME")).to_owned(),
             bytes,
             mark(routine.license == License::Notice).to_owned(),

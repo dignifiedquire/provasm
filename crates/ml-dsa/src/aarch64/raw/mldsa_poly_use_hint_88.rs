@@ -58,7 +58,7 @@
 /// - `a` and `b` must not overlap.
 /// - `b` and `h` must not overlap.
 ///
-/// Proof: theorem `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLDSA_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_poly_use_hint_88(b: *mut i32, a: *const i32, h: *const i32) {
     core::arch::naked_asm!(

@@ -77,7 +77,7 @@
 /// - `buflen` must be at least 8.
 /// - The theorem also assumes `LENGTH inlist = 2 * val buflen`.
 ///
-/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_rej_uniform_eta2_variable_time(r: *mut i32, buf: *const u8, buflen: u64, table: *const u8) -> u64 {

@@ -427,7 +427,7 @@ pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 640], _
 ///
 /// - `read(memory :> bytes(table,2048)) s = num_of_wordlist(mldsa_rej_uniform_table:byte list)`
 ///
-/// Proof: theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn mldsa_rej_uniform_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 840], _cpu: Avx2) -> u32 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
@@ -456,7 +456,7 @@ pub fn mldsa_rej_uniform_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 840], 
 /// Calls [`raw::mldsa_rej_uniform_eta2_variable_time_x86`]. The argument types guarantee the lengths and alignments it requires.
 /// The theorem states the result for every input value.
 ///
-/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn mldsa_rej_uniform_eta2_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 136], _cpu: Avx2) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
@@ -485,7 +485,7 @@ pub fn mldsa_rej_uniform_eta2_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 1
 /// Calls [`raw::mldsa_rej_uniform_eta4_variable_time_x86`]. The argument types guarantee the lengths and alignments it requires.
 /// The theorem states the result for every input value.
 ///
-/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA4_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn mldsa_rej_uniform_eta4_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 272], _cpu: Avx2) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.

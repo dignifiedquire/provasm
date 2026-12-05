@@ -41,13 +41,13 @@ Columns:
 | aarch64 | `mldsa_pointwise_acc_l4` | s2n-bignum | yes | yes | no | 392 listed | yes | safe |  | HOL Light theorem `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` |
 | aarch64 | `mldsa_pointwise_acc_l5` | s2n-bignum | yes | yes | no | 456 listed | yes | safe |  | HOL Light theorem `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` |
 | aarch64 | `mldsa_pointwise_acc_l7` | s2n-bignum | yes | yes | no | 584 listed | yes | safe |  | HOL Light theorem `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` |
-| aarch64 | `mldsa_poly_use_hint_32` | s2n-bignum | yes | yes | no | 276 listed | yes | safe |  | HOL Light theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` |
-| aarch64 | `mldsa_poly_use_hint_88` | s2n-bignum | yes | yes | no | 308 listed | yes | safe |  | HOL Light theorem `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` |
+| aarch64 | `mldsa_poly_use_hint_32` | s2n-bignum | yes | yes | no | 276 listed | yes | safe |  | HOL Light theorem `MLDSA_USE_HINT_32_SUBROUTINE_CORRECT` |
+| aarch64 | `mldsa_poly_use_hint_88` | s2n-bignum | yes | yes | no | 308 listed | yes | safe |  | HOL Light theorem `MLDSA_USE_HINT_88_SUBROUTINE_CORRECT` |
 | aarch64 | `mldsa_polyz_unpack_17_arm` | s2n-bignum | yes | yes | no | 152 listed | yes | safe |  | HOL Light theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` |
 | aarch64 | `mldsa_polyz_unpack_19_arm` | s2n-bignum | yes | yes | no | 140 listed | yes | safe |  | HOL Light theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` |
-| aarch64 | `mldsa_rej_uniform_variable_time` | s2n-bignum | yes | yes | yes | 580 listed | yes | safe |  | HOL Light theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` |
-| aarch64 | `mldsa_rej_uniform_eta2_variable_time` | s2n-bignum | yes | yes | yes | 372 listed | yes | safe |  | HOL Light theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` |
-| aarch64 | `mldsa_rej_uniform_eta4_variable_time` | s2n-bignum | yes | yes | yes | 344 listed | yes | safe |  | HOL Light theorem `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` |
+| aarch64 | `mldsa_rej_uniform_variable_time` | s2n-bignum | yes | yes | yes | 580 listed | yes | safe |  | HOL Light theorem `MLDSA_REJ_UNIFORM_SUBROUTINE_CORRECT` |
+| aarch64 | `mldsa_rej_uniform_eta2_variable_time` | s2n-bignum | yes | yes | yes | 372 listed | yes | safe |  | HOL Light theorem `MLDSA_REJ_UNIFORM_ETA2_SUBROUTINE_CORRECT` |
+| aarch64 | `mldsa_rej_uniform_eta4_variable_time` | s2n-bignum | yes | yes | yes | 344 listed | yes | safe |  | HOL Light theorem `MLDSA_REJ_UNIFORM_ETA4_SUBROUTINE_CORRECT` |
 | x86_64 | `mldsa_caddq` | s2n-bignum | yes | yes | no | 880 listed | yes | safe | Avx2 | HOL Light theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` |
 | x86_64 | `mldsa_chknorm` | s2n-bignum | yes | yes | no | 562 listed | yes | safe | Avx2 | HOL Light theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` |
 | x86_64 | `mldsa_decompose_32` | s2n-bignum | yes | yes | no | 2148 listed | yes | safe | Avx2 | HOL Light theorem `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` |
@@ -64,6 +64,6 @@ Columns:
 | x86_64 | `mldsa_polyz_unpack_17_x86` | s2n-bignum | yes | yes | no | 1615 listed | yes | safe | Avx2 | HOL Light theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` |
 | x86_64 | `mldsa_polyz_unpack_19_x86` | s2n-bignum | yes | yes | no | 1618 listed | yes | safe | Avx2 | HOL Light theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` |
 | x86_64 | `mldsa_reduce` | s2n-bignum | yes | no | no | 1159 listed | yes | raw | Avx2 | HOL Light theorem `MLDSA_REDUCE_SUBROUTINE_CORRECT` |
-| x86_64 | `mldsa_rej_uniform_variable_time_x86` | s2n-bignum | yes | yes | yes | 247 listed | yes | safe | Avx2 | HOL Light theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` |
-| x86_64 | `mldsa_rej_uniform_eta2_variable_time_x86` | s2n-bignum | yes | yes | yes | 547 listed | yes | safe | Avx2 | HOL Light theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` |
-| x86_64 | `mldsa_rej_uniform_eta4_variable_time_x86` | s2n-bignum | yes | yes | yes | 407 listed | yes | safe | Avx2 | HOL Light theorem `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` |
+| x86_64 | `mldsa_rej_uniform_variable_time_x86` | s2n-bignum | yes | yes | yes | 247 listed | yes | safe | Avx2 | HOL Light theorem `MLDSA_REJ_UNIFORM_SUBROUTINE_CORRECT` |
+| x86_64 | `mldsa_rej_uniform_eta2_variable_time_x86` | s2n-bignum | yes | yes | yes | 547 listed | yes | safe | Avx2 | HOL Light theorem `MLDSA_REJ_UNIFORM_ETA2_SUBROUTINE_CORRECT` |
+| x86_64 | `mldsa_rej_uniform_eta4_variable_time_x86` | s2n-bignum | yes | yes | yes | 407 listed | yes | safe | Avx2 | HOL Light theorem `MLDSA_REJ_UNIFORM_ETA4_SUBROUTINE_CORRECT` |

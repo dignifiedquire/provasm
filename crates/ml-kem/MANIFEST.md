@@ -38,7 +38,7 @@ Columns:
 | aarch64 | `mlkem_mulcache_compute` | s2n-bignum | yes | yes | no | 108 listed | yes | safe |  | HOL Light theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` |
 | aarch64 | `mlkem_ntt` | s2n-bignum | yes | yes | no | 1284 listed | yes | safe |  | HOL Light theorem `MLKEM_NTT_SUBROUTINE_CORRECT` |
 | aarch64 | `mlkem_reduce` | s2n-bignum | yes | yes | no | 292 listed | yes | safe |  | HOL Light theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` |
-| aarch64 | `mlkem_rej_uniform_variable_time` | s2n-bignum | yes | yes | yes | 600 listed | yes | safe |  | HOL Light theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` |
+| aarch64 | `mlkem_rej_uniform_variable_time` | s2n-bignum | yes | yes | yes | 600 listed | yes | safe |  | HOL Light theorem `MLKEM_REJ_UNIFORM_SUBROUTINE_CORRECT` |
 | aarch64 | `mlkem_tobytes` | s2n-bignum | yes | yes | no | 344 listed | yes | safe |  | HOL Light theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` |
 | aarch64 | `mlkem_tomont` | s2n-bignum | yes | yes | no | 212 listed | yes | safe |  | HOL Light theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_basemul_k2` | s2n-bignum | yes | no | no | 2507 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` |
@@ -49,7 +49,7 @@ Columns:
 | x86_64 | `mlkem_mulcache_compute_x86` | s2n-bignum | yes | no | no | 328 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_ntt_x86` | s2n-bignum | yes | no | no | 3074 listed | yes | raw | Avx2 | HOL Light theorem `MLKEM_NTT_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_reduce` | s2n-bignum | yes | yes | no | 859 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` |
-| x86_64 | `mlkem_rej_uniform_variable_time` | s2n-bignum | yes | yes | yes | 260 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` |
+| x86_64 | `mlkem_rej_uniform_variable_time` | s2n-bignum | yes | yes | yes | 260 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_REJ_UNIFORM_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_tobytes` | s2n-bignum | yes | no | no | 769 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_tomont` | s2n-bignum | yes | no | no | 549 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` |
 | x86_64 | `mlkem_unpack` | s2n-bignum | yes | no | no | 759 listed | yes | safe | Avx2 | HOL Light theorem `MLKEM_UNPACK_SUBROUTINE_CORRECT` |
