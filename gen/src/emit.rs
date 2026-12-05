@@ -223,19 +223,19 @@ fn value_lines(routine: &Routine) -> String {
 }
 
 /// Returns the type of the region the argument at `position` points to, if the proof states one.
-fn extent(routine: &Routine, position: usize) -> Option<String> {
-    let argument = routine.prototype.arguments.get(position)?;
+fn extent(proof: &Proof, prototype: &Prototype, position: usize) -> Option<String> {
+    let argument = prototype.arguments.get(position)?;
     let Type::Pointer { element, len, .. } = &argument.ty else {
         return None;
     };
     if let Some(len) = len {
         return Some(format!("[{element}; {len}]"));
     }
-    let [names] = routine.proof.arguments.as_slice() else {
+    let [names] = proof.arguments.as_slice() else {
         return None;
     };
     let name = names.get(position)?;
-    let regions = &routine.proof.regions;
+    let regions = &proof.regions;
     let mut sizes = regions.sizes.iter().filter(|(stated, _)| stated == name);
     let (_, first) = sizes.next()?;
     // A theorem may read a part of a region it states elsewhere in full, so the caller owes
@@ -263,7 +263,7 @@ fn extent(routine: &Routine, position: usize) -> Option<String> {
         .filter(|_| size.bytes.is_multiple_of(width))?;
     let header = |length: &String| {
         let at = names.iter().position(|stated| stated == length)?;
-        Some(routine.prototype.arguments.get(at)?.name.clone())
+        Some(prototype.arguments.get(at)?.name.clone())
     };
     let mut factors: Vec<String> = size.lengths.iter().map(header).collect::<Option<_>>()?;
     if count != 1 || factors.is_empty() {
@@ -298,7 +298,7 @@ fn requirements(routine: &Routine, tables: &[&Table]) -> Vec<String> {
             .filter(|(name, _)| Some(name) == stated)
             .map(|(_, bytes)| format!("`{bytes}`"))
             .collect();
-        let mut line = match extent(routine, position) {
+        let mut line = match extent(&routine.proof, &routine.prototype, position) {
             Some(extent) => format!("`{param}` must be valid for {access} of `{extent}`"),
             None if !unread.is_empty() => format!(
                 "`{param}` must be valid for {access} of the bytes the theorem gives as {}",
@@ -1413,6 +1413,25 @@ mod tests {
             conditions: vec!["K < 144115188075855872".to_owned()],
         };
         assert_eq!(shape(&proof, &prototype), Some(expected));
+    }
+
+    #[test]
+    fn extent_is_the_largest_size_stated_in_one_length() {
+        let hypotheses = "nonoverlapping (x,8 * val k) (z,8 * 2 * val k) /\\ nonoverlapping (t,8 * val k) (z,8 * val k)";
+        let (proof, prototype) = setup_bignum(hypotheses, &MODINV);
+        assert_eq!(
+            extent(&proof, &prototype, 1),
+            Some("[u64; 2 * k]".to_owned())
+        );
+        assert_eq!(extent(&proof, &prototype, 2), Some("[u64; k]".to_owned()));
+    }
+
+    #[test]
+    fn extent_is_unknown_for_sizes_in_different_lengths() {
+        let hypotheses =
+            "nonoverlapping (x,8 * val k) (z,8 * val k) /\\ nonoverlapping (t,8 * val k) (z,64)";
+        let (proof, prototype) = setup_bignum(hypotheses, &MODINV);
+        assert_eq!(extent(&proof, &prototype, 1), None);
     }
 
     #[test]
