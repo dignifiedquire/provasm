@@ -100,6 +100,13 @@ impl Avx2 {
         avx2::get().then_some(Self(()))
     }
 
+    /// Zeroes the upper halves of the vector registers, so later SSE code runs at full speed.
+    #[inline]
+    pub fn zero_upper(self) {
+        // SAFETY: the token shows that the CPU has AVX.
+        unsafe { core::arch::x86_64::_mm256_zeroupper() }
+    }
+
     /// Returns the token without looking at the CPU.
     ///
     /// # Safety

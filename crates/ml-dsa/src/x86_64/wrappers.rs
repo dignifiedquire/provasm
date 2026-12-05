@@ -14,16 +14,18 @@ use crate::Avx2;
 /// ```
 ///
 /// Calls [`raw::mldsa_caddq`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
 /// - `(forall i. i < 256 ==> abs(ival(x i)) < &8380417)`
 ///
 /// Proof: theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mldsa_caddq(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
+pub fn mldsa_caddq(a: &mut Aligned32<[i32; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_caddq(a.0.as_mut_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_caddq(a.0.as_mut_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Infinity-norm check of polynomial coefficients for ML-DSA.
@@ -39,6 +41,7 @@ pub fn mldsa_caddq(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::mldsa_chknorm`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
@@ -47,10 +50,12 @@ pub fn mldsa_caddq(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
 ///
 /// Proof: theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
-pub fn mldsa_chknorm(a: &[i32; 256], bound: u64, _cpu: Avx2) -> u64 {
+pub fn mldsa_chknorm(a: &[i32; 256], bound: u64, cpu: Avx2) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_chknorm(a.as_ptr(), bound) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    let result = unsafe { raw::mldsa_chknorm(a.as_ptr(), bound) };
+    cpu.zero_upper();
+    result
 }
 
 /// Coefficient decomposition for ML-DSA (GAMMA2 = (Q-1)/32, parameter sets 65/87).
@@ -65,16 +70,18 @@ pub fn mldsa_chknorm(a: &[i32; 256], bound: u64, _cpu: Avx2) -> u64 {
 /// ```
 ///
 /// Calls [`raw::mldsa_decompose_32`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
 ///
 /// Proof: theorem `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mldsa_decompose_32(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
+pub fn mldsa_decompose_32(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i32; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_decompose_32(a1.0.as_mut_ptr(), a0.0.as_mut_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_decompose_32(a1.0.as_mut_ptr(), a0.0.as_mut_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Coefficient decomposition for ML-DSA (GAMMA2 = (Q-1)/88, parameter set 44).
@@ -93,16 +100,18 @@ pub fn mldsa_decompose_32(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i3
 /// ```
 ///
 /// Calls [`raw::mldsa_decompose_88`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
 ///
 /// Proof: theorem `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mldsa_decompose_88(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
+pub fn mldsa_decompose_88(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i32; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_decompose_88(a1.0.as_mut_ptr(), a0.0.as_mut_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_decompose_88(a1.0.as_mut_ptr(), a0.0.as_mut_ptr()) };
+    cpu.zero_upper();
 }
 
 /// NTT unpack for ML-DSA (rearrange coefficients from bitreversed to standard order).
@@ -122,16 +131,18 @@ pub fn mldsa_decompose_88(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i3
 /// ```
 ///
 /// Calls [`raw::mldsa_nttunpack`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
 /// - `LENGTH l = 256`
 ///
 /// Proof: theorem `MLDSA_NTTUNPACK_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mldsa_nttunpack(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
+pub fn mldsa_nttunpack(a: &mut Aligned32<[i32; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_nttunpack(a.0.as_mut_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_nttunpack(a.0.as_mut_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Pointwise multiplication of polynomials in NTT domain (Montgomery form) for ML-DSA, x86 version.
@@ -156,6 +167,7 @@ pub fn mldsa_nttunpack(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::mldsa_pointwise_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
@@ -166,11 +178,12 @@ pub fn mldsa_nttunpack(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
 /// Proof: theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
 /// The proof does not cover `a` and `b` overlapping.
-pub fn mldsa_pointwise_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 256]>, b: &Aligned32<[i32; 256]>, _cpu: Avx2) {
+pub fn mldsa_pointwise_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 256]>, b: &Aligned32<[i32; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::MLDSA_POINTWISE_CONSTS` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_pointwise_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_CONSTS.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_pointwise_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_CONSTS.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Pointwise multiplication with accumulation for ML-DSA L4, x86 version.
@@ -202,6 +215,7 @@ pub fn mldsa_pointwise_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 25
 /// ```
 ///
 /// Calls [`raw::mldsa_pointwise_acc_l4_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
@@ -212,11 +226,12 @@ pub fn mldsa_pointwise_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 25
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
 /// The proof does not cover `a` and `b` overlapping.
-pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 1024]>, b: &Aligned32<[i32; 1024]>, _cpu: Avx2) {
+pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 1024]>, b: &Aligned32<[i32; 1024]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::MLDSA_POINTWISE_ACC_CONSTS` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_pointwise_acc_l4_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_pointwise_acc_l4_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Pointwise multiplication with accumulation for ML-DSA L5, x86 version.
@@ -250,6 +265,7 @@ pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 /// ```
 ///
 /// Calls [`raw::mldsa_pointwise_acc_l5_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
@@ -260,11 +276,12 @@ pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
 /// The proof does not cover `a` and `b` overlapping.
-pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 1280]>, b: &Aligned32<[i32; 1280]>, _cpu: Avx2) {
+pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 1280]>, b: &Aligned32<[i32; 1280]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::MLDSA_POINTWISE_ACC_CONSTS` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_pointwise_acc_l5_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_pointwise_acc_l5_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Pointwise multiplication with accumulation for ML-DSA L7, x86 version.
@@ -298,6 +315,7 @@ pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 /// ```
 ///
 /// Calls [`raw::mldsa_pointwise_acc_l7_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
@@ -308,11 +326,12 @@ pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
 /// The proof does not cover `a` and `b` overlapping.
-pub fn mldsa_pointwise_acc_l7_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 1792]>, b: &Aligned32<[i32; 1792]>, _cpu: Avx2) {
+pub fn mldsa_pointwise_acc_l7_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 1792]>, b: &Aligned32<[i32; 1792]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::MLDSA_POINTWISE_ACC_CONSTS` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_pointwise_acc_l7_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_pointwise_acc_l7_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Inputs a\[256\], h\[256\] (signed 32-bit words); output b\[256\] (signed 32-bit words).
@@ -325,6 +344,7 @@ pub fn mldsa_pointwise_acc_l7_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 /// ```
 ///
 /// Calls [`raw::mldsa_poly_use_hint_32`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
@@ -332,10 +352,11 @@ pub fn mldsa_pointwise_acc_l7_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 /// - `(forall i. i < 256 ==> val(y i:int32) <= 1)`
 ///
 /// Proof: theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mldsa_poly_use_hint_32(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32; 256]>, _cpu: Avx2) {
+pub fn mldsa_poly_use_hint_32(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_poly_use_hint_32(a.0.as_mut_ptr(), h.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_poly_use_hint_32(a.0.as_mut_ptr(), h.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Inputs a\[256\], h\[256\] (signed 32-bit words); output b\[256\] (signed 32-bit words).
@@ -348,6 +369,7 @@ pub fn mldsa_poly_use_hint_32(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32;
 /// ```
 ///
 /// Calls [`raw::mldsa_poly_use_hint_88`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
@@ -355,10 +377,11 @@ pub fn mldsa_poly_use_hint_32(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32;
 /// - `(forall i. i < 256 ==> val(y i:int32) <= 1)`
 ///
 /// Proof: theorem `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mldsa_poly_use_hint_88(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32; 256]>, _cpu: Avx2) {
+pub fn mldsa_poly_use_hint_88(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_poly_use_hint_88(a.0.as_mut_ptr(), h.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_poly_use_hint_88(a.0.as_mut_ptr(), h.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// x86 variant unpacks directly from the byte buffer (no shuffle table argument).
@@ -371,13 +394,15 @@ pub fn mldsa_poly_use_hint_88(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32;
 /// ```
 ///
 /// Calls [`raw::mldsa_polyz_unpack_17_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mldsa_polyz_unpack_17_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 576], _cpu: Avx2) {
+pub fn mldsa_polyz_unpack_17_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 576], cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_polyz_unpack_17_x86(r.0.as_mut_ptr(), b.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_polyz_unpack_17_x86(r.0.as_mut_ptr(), b.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// x86 variant unpacks directly from the byte buffer (no shuffle table argument).
@@ -391,13 +416,15 @@ pub fn mldsa_polyz_unpack_17_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 576], _
 /// ```
 ///
 /// Calls [`raw::mldsa_polyz_unpack_19_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 640], _cpu: Avx2) {
+pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 640], cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_polyz_unpack_19_x86(r.0.as_mut_ptr(), b.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mldsa_polyz_unpack_19_x86(r.0.as_mut_ptr(), b.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Uniform rejection sampling for ML-DSA: extract 23-bit coefficients from.
@@ -422,6 +449,7 @@ pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 640], _
 /// ```
 ///
 /// Calls [`raw::mldsa_rej_uniform_variable_time_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
@@ -429,11 +457,13 @@ pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 640], _
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
-pub fn mldsa_rej_uniform_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 840], _cpu: Avx2) -> u32 {
+pub fn mldsa_rej_uniform_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 840], cpu: Avx2) -> u32 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::MLDSA_REJ_UNIFORM_TABLE` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_rej_uniform_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    let result = unsafe { raw::mldsa_rej_uniform_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE.as_ptr()) };
+    cpu.zero_upper();
+    result
 }
 
 /// Inputs buf\[136\], table\[2048\] (uint8\_t); output r\[256\] (signed 32-bit words).
@@ -454,16 +484,19 @@ pub fn mldsa_rej_uniform_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 840], 
 /// ```
 ///
 /// Calls [`raw::mldsa_rej_uniform_eta2_variable_time_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
-pub fn mldsa_rej_uniform_eta2_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 136], _cpu: Avx2) -> u64 {
+pub fn mldsa_rej_uniform_eta2_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 136], cpu: Avx2) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::MLDSA_REJ_UNIFORM_TABLE` holds the constants.
     // `tables::MLDSA_REJ_UNIFORM_TABLE_U8` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_rej_uniform_eta2_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE_U8.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    let result = unsafe { raw::mldsa_rej_uniform_eta2_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE_U8.as_ptr()) };
+    cpu.zero_upper();
+    result
 }
 
 /// Inputs buf\[272\], table\[2048\] (uint8\_t); output r\[256\] (signed 32-bit words).
@@ -483,14 +516,17 @@ pub fn mldsa_rej_uniform_eta2_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 1
 /// ```
 ///
 /// Calls [`raw::mldsa_rej_uniform_eta4_variable_time_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_ETA4_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
-pub fn mldsa_rej_uniform_eta4_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 272], _cpu: Avx2) -> u64 {
+pub fn mldsa_rej_uniform_eta4_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 272], cpu: Avx2) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::MLDSA_REJ_UNIFORM_TABLE` holds the constants.
     // `tables::MLDSA_REJ_UNIFORM_TABLE_U8` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_rej_uniform_eta4_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE_U8.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    let result = unsafe { raw::mldsa_rej_uniform_eta4_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE_U8.as_ptr()) };
+    cpu.zero_upper();
+    result
 }

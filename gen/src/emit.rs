@@ -9,7 +9,7 @@ use crate::{
     header::{Prototype, Type},
     proof::{Code, Proof},
     regions::Relation,
-    source::{self, Arch, Exclusion, FAMILIES, License, Routine},
+    source::{self, Arch, Exclusion, FAMILIES, Feature, License, Routine},
     tables::Table,
     vendored::{self, Origin},
 };
@@ -942,8 +942,11 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
     if !unproved(routine, &supplied).is_empty() {
         return None;
     }
+    // The AVX2 routines leave the upper halves of the vector registers in use.
+    let is_wide = routine.feature == Some(Feature::Avx2);
+    let cpu = if is_wide { "cpu" } else { "_cpu" };
     if let Some(feature) = routine.feature {
-        params.push(format!("_cpu: {}", feature.token()));
+        params.push(format!("{cpu}: {}", feature.token()));
     }
     let result = routine
         .prototype
@@ -958,6 +961,12 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
         text,
         "/// Calls [`raw::{name}`]. The argument types guarantee the lengths and alignments it requires."
     );
+    if is_wide {
+        let _ = writeln!(
+            text,
+            "/// Zeroes the upper halves of the vector registers afterwards."
+        );
+    }
     text.push_str(&value_lines(routine));
     let _ = writeln!(text, "///");
     let _ = writeln!(text, "/// Proof: theorem `{theorem}` of s2n-bignum.");
@@ -1022,15 +1031,25 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
     if let Some(feature) = routine.feature {
         let _ = writeln!(
             text,
-            "    // `_cpu` shows that the CPU has {}.",
+            "    // `{cpu}` shows that the CPU has {}.",
             feature.extensions()
         );
     }
-    let _ = writeln!(
-        text,
-        "    unsafe {{ raw::{name}({}) }}",
-        arguments.join(", ")
-    );
+    let call = format!("unsafe {{ raw::{name}({}) }}", arguments.join(", "));
+    match (is_wide, routine.prototype.result.is_some()) {
+        (false, _) => {
+            let _ = writeln!(text, "    {call}");
+        }
+        (true, false) => {
+            let _ = writeln!(text, "    {call};\n    cpu.zero_upper();");
+        }
+        (true, true) => {
+            let _ = writeln!(
+                text,
+                "    let result = {call};\n    cpu.zero_upper();\n    result"
+            );
+        }
+    }
     let _ = writeln!(text, "}}");
     Some(text)
 }

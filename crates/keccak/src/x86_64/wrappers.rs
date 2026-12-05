@@ -20,14 +20,16 @@ use crate::Avx2;
 /// ```
 ///
 /// Calls [`raw::sha3_keccak4_f1600`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn sha3_keccak4_f1600(a: &mut [u64; 100], _cpu: Avx2) {
+pub fn sha3_keccak4_f1600(a: &mut [u64; 100], cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::ROUND_CONSTANTS` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::sha3_keccak4_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::sha3_keccak4_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Batched 4-way Keccak-f1600 permutation for SHA3.
@@ -47,14 +49,16 @@ pub fn sha3_keccak4_f1600(a: &mut [u64; 100], _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak4_f1600_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn sha3_keccak4_f1600_alt(a: &mut [u64; 100], _cpu: Avx2) {
+pub fn sha3_keccak4_f1600_alt(a: &mut [u64; 100], cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::ROUND_CONSTANTS` holds the constants.
     // `tables::RHO8_CONSTANT` holds the constants.
     // `tables::RHO56_CONSTANT` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::sha3_keccak4_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr(), tables::RHO8_CONSTANT.as_ptr(), tables::RHO56_CONSTANT.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::sha3_keccak4_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr(), tables::RHO8_CONSTANT.as_ptr(), tables::RHO56_CONSTANT.as_ptr()) };
+    cpu.zero_upper();
 }

@@ -27,16 +27,18 @@ use crate::Avx2;
 /// ```
 ///
 /// Calls [`raw::mlkem_basemul_k2`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
 /// - `abs(ival(a0 i j)) <= &2 pow 12 /\ abs(ival(b0 i j)) <= &2 pow 12 /\ abs(ival(a1 i j)) <= &2 pow 12 /\ abs(ival(b1 i j)) <= &2 pow 12`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mlkem_basemul_k2(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 512]>, b: &Aligned32<[i16; 512]>, bt: &Aligned32<[i16; 256]>, _cpu: Avx2) {
+pub fn mlkem_basemul_k2(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 512]>, b: &Aligned32<[i16; 512]>, bt: &Aligned32<[i16; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_basemul_k2(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mlkem_basemul_k2(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Scalar product of 3-element polynomial vectors in NTT domain, with mulcache.
@@ -62,16 +64,18 @@ pub fn mlkem_basemul_k2(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 512]>
 /// ```
 ///
 /// Calls [`raw::mlkem_basemul_k3`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
 /// - `abs(ival(a0 i j)) <= &2 pow 12 /\ abs(ival(b0 i j)) <= &2 pow 12 /\ abs(ival(a1 i j)) <= &2 pow 12 /\ abs(ival(b1 i j)) <= &2 pow 12 /\ abs(ival(a2 i j)) <= &2 pow 12 /\ abs(ival(b2 i j)) <= &2 pow 12`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mlkem_basemul_k3(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 768]>, b: &Aligned32<[i16; 768]>, bt: &Aligned32<[i16; 384]>, _cpu: Avx2) {
+pub fn mlkem_basemul_k3(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 768]>, b: &Aligned32<[i16; 768]>, bt: &Aligned32<[i16; 384]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_basemul_k3(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mlkem_basemul_k3(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Scalar product of 4-element polynomial vectors in NTT domain, with mulcache.
@@ -97,16 +101,18 @@ pub fn mlkem_basemul_k3(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 768]>
 /// ```
 ///
 /// Calls [`raw::mlkem_basemul_k4`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
 /// - `abs(ival(a0 i j)) <= &2 pow 12 /\ abs(ival(b0 i j)) <= &2 pow 12 /\ abs(ival(a1 i j)) <= &2 pow 12 /\ abs(ival(b1 i j)) <= &2 pow 12 /\ abs(ival(a2 i j)) <= &2 pow 12 /\ abs(ival(b2 i j)) <= &2 pow 12 /\ abs(ival(a3 i j)) <= &2 pow 12 /\ abs(ival(b3 i j)) <= &2 pow 12`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mlkem_basemul_k4(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 1024]>, b: &Aligned32<[i16; 1024]>, bt: &Aligned32<[i16; 512]>, _cpu: Avx2) {
+pub fn mlkem_basemul_k4(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 1024]>, b: &Aligned32<[i16; 1024]>, bt: &Aligned32<[i16; 512]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_basemul_k4(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mlkem_basemul_k4(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Unpack ML-KEM polynomial coefficients.
@@ -119,16 +125,18 @@ pub fn mlkem_basemul_k4(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 1024]
 /// ```
 ///
 /// Calls [`raw::mlkem_frombytes`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
 /// - `LENGTH l = 256`
 ///
 /// Proof: theorem `MLKEM_FROMBYTES_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mlkem_frombytes(r: &mut Aligned32<[i16; 256]>, a: &[u8; 384], _cpu: Avx2) {
+pub fn mlkem_frombytes(r: &mut Aligned32<[i16; 256]>, a: &[u8; 384], cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_frombytes(r.0.as_mut_ptr(), a.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mlkem_frombytes(r.0.as_mut_ptr(), a.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Inverse number-theoretic transform from ML-KEM.
@@ -144,17 +152,19 @@ pub fn mlkem_frombytes(r: &mut Aligned32<[i16; 256]>, a: &[u8; 384], _cpu: Avx2)
 /// ```
 ///
 /// Calls [`raw::mlkem_intt_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
 /// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
 ///
 /// Proof: theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mlkem_intt_x86(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
+pub fn mlkem_intt_x86(a: &mut Aligned32<[i16; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::QDATA_FULL` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_intt_x86(a.0.as_mut_ptr(), tables::QDATA_FULL.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mlkem_intt_x86(a.0.as_mut_ptr(), tables::QDATA_FULL.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Precompute the mulcache data for a polynomial in the NTT domain.
@@ -175,17 +185,19 @@ pub fn mlkem_intt_x86(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::mlkem_mulcache_compute_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
 /// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
 ///
 /// Proof: theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mlkem_mulcache_compute_x86(x: &mut Aligned32<[i16; 128]>, a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
+pub fn mlkem_mulcache_compute_x86(x: &mut Aligned32<[i16; 128]>, a: &Aligned32<[i16; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::QDATA_FULL` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_mulcache_compute_x86(x.0.as_mut_ptr(), a.0.as_ptr(), tables::QDATA_FULL.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mlkem_mulcache_compute_x86(x.0.as_mut_ptr(), a.0.as_ptr(), tables::QDATA_FULL.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Canonical modular reduction of polynomial coefficients for ML-KEM.
@@ -200,13 +212,15 @@ pub fn mlkem_mulcache_compute_x86(x: &mut Aligned32<[i16; 128]>, a: &Aligned32<[
 /// ```
 ///
 /// Calls [`raw::mlkem_reduce`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mlkem_reduce(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
+pub fn mlkem_reduce(a: &mut Aligned32<[i16; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_reduce(a.0.as_mut_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mlkem_reduce(a.0.as_mut_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Uniform rejection sampling for ML-KEM.
@@ -230,13 +244,14 @@ pub fn mlkem_reduce(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::mlkem_rej_uniform_variable_time`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
 /// Fails to compile unless `N.is_multiple_of(12)`.
 #[must_use]
-pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: &[u8; N], _cpu: Avx2) -> u64 {
+pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: &[u8; N], cpu: Avx2) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let buflen = const {
         assert!(N.is_multiple_of(12));
@@ -244,8 +259,10 @@ pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: 
     };
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::MLKEM_REJ_UNIFORM_TABLE` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_rej_uniform_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLKEM_REJ_UNIFORM_TABLE.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    let result = unsafe { raw::mlkem_rej_uniform_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLKEM_REJ_UNIFORM_TABLE.as_ptr()) };
+    cpu.zero_upper();
+    result
 }
 
 /// Pack ML-KEM polynomial coefficients as 12-bit numbers.
@@ -259,6 +276,7 @@ pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: 
 /// ```
 ///
 /// Calls [`raw::mlkem_tobytes`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
@@ -266,10 +284,11 @@ pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: 
 /// - `(forall i. i < LENGTH l ==> val(EL i l) < 3329)`
 ///
 /// Proof: theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mlkem_tobytes(r: &mut [u8; 384], a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
+pub fn mlkem_tobytes(r: &mut [u8; 384], a: &Aligned32<[i16; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_tobytes(r.as_mut_ptr(), a.0.as_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mlkem_tobytes(r.as_mut_ptr(), a.0.as_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Conversion of ML-KEM polynomial coefficients to Montgomery form.
@@ -284,13 +303,15 @@ pub fn mlkem_tobytes(r: &mut [u8; 384], a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::mlkem_tomont`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mlkem_tomont(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
+pub fn mlkem_tomont(a: &mut Aligned32<[i16; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_tomont(a.0.as_mut_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mlkem_tomont(a.0.as_mut_ptr()) };
+    cpu.zero_upper();
 }
 
 /// Reorders ML-KEM polynomial coefficients for x86 implementation.
@@ -302,14 +323,16 @@ pub fn mlkem_tomont(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::mlkem_unpack`]. The argument types guarantee the lengths and alignments it requires.
+/// Zeroes the upper halves of the vector registers afterwards.
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
 /// - `LENGTH l = 256`
 ///
 /// Proof: theorem `MLKEM_UNPACK_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mlkem_unpack(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
+pub fn mlkem_unpack(a: &mut Aligned32<[i16; 256]>, cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_unpack(a.0.as_mut_ptr()) }
+    // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
+    unsafe { raw::mlkem_unpack(a.0.as_mut_ptr()) };
+    cpu.zero_upper();
 }
