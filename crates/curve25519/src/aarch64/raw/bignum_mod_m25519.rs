@@ -37,13 +37,17 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_m25519(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // If the input is already <= 3 words long, go to a trivial "copy" path
         "cmp x1, #4",
         "bcc 4f",
+        // Otherwise load the top 4 digits (top-down) and reduce k by 4
+        // This [m3;m2;m1;m0] is the initial x where we begin reduction.
         "sub x1, x1, #4",
         "lsl x7, x1, #3",
         "add x7, x7, x2",
         "ldp x5, x6, [x7, #16]",
         "ldp x3, x4, [x7]",
+        // Load the complicated three words of m_25519 (the other one is n2 = 0)
         "movz x11, #0x9f68",
         "movk x11, #0xe7ae, lsl #16",
         "movk x11, #0x18d2, lsl #32",
@@ -53,33 +57,46 @@ pub unsafe extern "C" fn bignum_mod_m25519(z: *mut u64, k: u64, x: *const u64) {
         "movk x12, #0xcef5, lsl #32",
         "movk x12, #0xa6f7, lsl #48",
         "mov x10, #0x8000000000000000",
+        // Do the subtraction; since m_25519 > 2^255 we only need either
+        // subtraction of m_25519 or nothing to reduce it modulo.
         "subs x7, x3, x11",
         "sbcs x8, x4, x12",
         "sbcs x9, x5, xzr",
         "sbcs x10, x6, x10",
+        // Now if the carry is *clear* (inversion at work) the subtraction carried
+        // and hence we should have done nothing, so we choose the original m_i
         "csel x3, x3, x7, cc",
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
         "csel x6, x6, x10, cc",
+        // Now do (k-4) iterations of 5->4 word modular reduction.
         "cbz x1, 3f",
         "2:",
+        // Assume that the new 5-digit x is 2^64 * previous_x + next_digit.
+        // Get the quotient estimate q = max (floor(x/2^255)) (2^64 - 1)
+        // and first compute x' = x - 2^255 * q.
         "extr x13, x6, x5, #63",
         "and x5, x5, #0x7FFFFFFFFFFFFFFF",
         "sub x13, x13, x6, lsr #63",
         "and x6, x6, #0x8000000000000000",
         "add x5, x5, x6",
+        // Multiply [t2;t1;t0] = q * [n1;n0]
         "mul x7, x11, x13",
         "mul x8, x12, x13",
         "umulh x9, x11, x13",
         "adds x8, x8, x9",
         "umulh x9, x12, x13",
         "adc x9, x9, xzr",
+        // Decrement k and load the next digit (note that d aliases to q)
         "sub x1, x1, #1",
         "ldr x13, [x2, x1, lsl #3]",
+        // Subtract [t3;t2;t1;t0] = x' - q * [n1;n0] = x - q * m_25519
         "subs x7, x13, x7",
         "sbcs x8, x3, x8",
         "sbcs x9, x4, x9",
         "sbcs x10, x5, xzr",
+        // If this borrows (CF = 0 because of inversion), add back m_25519.
+        // The masked n3 digit exploits the fact that bit 63 of n1 is set.
         "csel x3, x11, xzr, cc",
         "csel x4, x12, xzr, cc",
         "adds x3, x7, x3",
@@ -88,10 +105,12 @@ pub unsafe extern "C" fn bignum_mod_m25519(z: *mut u64, k: u64, x: *const u64) {
         "adcs x5, x9, xzr",
         "adc x6, x10, x6",
         "cbnz x1, 2b",
+        // Finally write back [m3;m2;m1;m0] and return
         "3:",
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",
+        // Short case: just copy the input with zero-padding
         "4:",
         "mov x3, xzr",
         "mov x4, xzr",

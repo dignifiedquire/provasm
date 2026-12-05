@@ -40,13 +40,19 @@
 pub unsafe extern "sysv64" fn bignum_cmod(k: u64, x: *const u64, m: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Initialize l = 0 now for convenience (we eventually need to do it).
+        // If the bignum is zero-length, l is already the right answer of 0
         "xor r11, r11",
         "test rdi, rdi",
         "jz 3f",
+        // Move m into its permanent home (also used for n).
+        // Find number of leading zeros of m and let n = 2^e m so that for an
+        // in-scope (nonzero) input m we have n >= 2^63, e <= 63.
         "mov r8, rdx",
         "bsr rcx, r8",
         "xor rcx, 63",
         "shl r8, cl",
+        // A near-clone of word_recip so 2^64 + w = ceil(2^128 / n) - 1
         "mov r10, r8",
         "mov r9, 0x1FFFFFFFFFFFF",
         "shr r10, 16",
@@ -100,9 +106,18 @@ pub unsafe extern "sysv64" fn bignum_cmod(k: u64, x: *const u64, m: u64) -> u64 
         "mul r9",
         "add rdx, r8",
         "sbb r9, 0",
+        // Take the residue r = 2^128 - (2^64 + w) * n, which by the above bound
+        // we know fits in 64 bits. We know 2^128 == r (mod n) and hence (mod m).
         "mov r10, r8",
         "imul r10, r9",
         "neg r10",
+        // Now just go down through the digits accumulating [h;l] == x (mod n)
+        // by 2^64 * [h;l] + d = 2^128 * h + [l;d] == r * h + [l; d]. That addition
+        // may overflow with a carry, say 2^128 + [h';l'] = r * h + [l; d], in
+        // which case we subtract 2^128 - r (which is divisible by m and keeping
+        // things in 128 bits we just add r). Thus the overall bound when we initially
+        // overflow is r * h + [l; d] - (2^128 - r) = r * (h + 1) + [l; d] - 2^128
+        // < 2^128 so we stay inside 2 words
         "xor edx, edx",
         "2:",
         "mov rax, rdx",
@@ -116,6 +131,17 @@ pub unsafe extern "sysv64" fn bignum_cmod(k: u64, x: *const u64, m: u64) -> u64 
         "adc rdx, 0",
         "dec rdi",
         "jnz 2b",
+        // Now do reciprocal multiplication to reduce the 2-word modular equivalent
+        // [h;l] to the single word l. If we assume the truncations are as follows
+        // 2^64 + w = 2^128 / n - epsilon (0 <= epsilon <= 1)
+        // q = (w * h / 2^64) - delta (0 <= delta <= 1)
+        // the net remainder is l + (h/2^64 * epsilon + delta) * n < l + 2 * n.
+        // In general this needs two rounds of comparison to guarantee getting
+        // into a single word (though one more mul could be used instead).
+        // Also, the quotient estimate can overflow so we use r as extra addend
+        // 2^64 * n when the initial addition overflows. The overall multiple
+        // of n can't itself overflow, since we know it's an underestimate of
+        // the initial residue.
         "mov rdi, rdx",
         "mov rax, r9",
         "mul rdx",
@@ -134,6 +160,9 @@ pub unsafe extern "sysv64" fn bignum_cmod(k: u64, x: *const u64, m: u64) -> u64 
         "sbb rdi, rax",
         "cmovnz rax, r8",
         "sub r11, rax",
+        // One more reciprocal multiplication to do a modular reduction, but now in
+        // one word and in terms of the original m. For the quotient estimate we want
+        // q = ((2^64 + w) * l) / 2^{128-e} = ((2^64 + w) * l) / 2^65 / 2^{63-e}.
         "mov rax, r9",
         "mul r11",
         "add rdx, r11",
@@ -143,6 +172,9 @@ pub unsafe extern "sysv64" fn bignum_cmod(k: u64, x: *const u64, m: u64) -> u64 
         "shr rdx, cl",
         "imul rdx, r8",
         "sub r11, rdx",
+        // Note that since there is no neglected "low" part of the single word,
+        // one round of correction suffices; in the analog of the above l = 0
+        // and hence the residue so far is already < 2 * m.
         "mov rax, r11",
         "sub r11, r8",
         "3:",

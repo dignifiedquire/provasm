@@ -34,10 +34,15 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_pow2(k: u64, z: *mut u64, n: u64) {
     core::arch::naked_asm!(
+        // If k = 0 the result is trivially zero
         "cbz x0, 3f",
+        // Create the index n at which to write the nonzero word and the word w itself
+        // Note that the ARM manual explicitly says that shift counts are taken modulo
+        // the datasize, so we don't need to mask the lower 6 bits of n ourselves.
         "mov x3, #1",
         "lsl x3, x3, x2",
         "lsr x2, x2, #6",
+        // Now in a constant-time fashion set the n'th word to w and others to zero
         "mov x4, xzr",
         "2:",
         "cmp x4, x2",

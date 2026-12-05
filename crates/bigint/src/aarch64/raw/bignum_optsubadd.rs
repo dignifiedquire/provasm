@@ -56,11 +56,17 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_optsubadd(k: u64, z: *mut u64, x: *const u64, p: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // if k = 0 do nothing. This is also the right top carry in X0
         "cbz x0, 3f",
+        // Turn the input p into two bitmasks, m indicating to use the y input at
+        // all (same register as p) and q indicating a sign-flip
         "cmp x3, xzr",
         "csetm x3, ne",
         "csetm x5, mi",
+        // Generate an initial carry-in for the negating case only to add 1; this
+        // is because we are actually going to do complements of the words of y
         "adds xzr, x5, x5",
+        // Main loop
         "mov x8, xzr",
         "2:",
         "ldr x7, [x4, x8]",
@@ -72,6 +78,7 @@ pub unsafe extern "C" fn bignum_optsubadd(k: u64, z: *mut u64, x: *const u64, p:
         "add x8, x8, #8",
         "sub x0, x0, #1",
         "cbnz x0, 2b",
+        // Return carry flag, fixing up inversion for negative case
         "adc x0, xzr, xzr",
         "neg x5, x5",
         "eor x0, x0, x5",

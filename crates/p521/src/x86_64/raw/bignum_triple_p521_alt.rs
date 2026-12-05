@@ -37,9 +37,16 @@
 pub unsafe extern "sysv64" fn bignum_triple_p521_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save additional registers to use
         "push rbx",
         "push rbp",
         "push r12",
+        // Let [d8;...;d0] = x' + x + 1 where x' is a rotation left by 1 bit
+        // as a 521-bit quantity. This is == 3 * x + 1 (mod p_521) and keeps
+        // in a more limited range so that the correction is easier. Mostly
+        // we do just multiply by 3, except that 2 * bit_520 is stuffed in
+        // at the bottom instead of the top, so the top two digits are a bit
+        // more intricate.
         "mov rcx, 3",
         "mov r8, [rsi+64]",
         "shr r8, 8",
@@ -90,6 +97,9 @@ pub unsafe extern "sysv64" fn bignum_triple_p521_alt(z: *mut u64, x: *const u64)
         "adc rsi, rax",
         "add rcx, rdx",
         "adc rsi, rax",
+        // Now d8 >= 2^9 <=> x' + x + 1 >= 2^521 <=> x' + x >= p_521.
+        // If that is the case we want (x' + x) - p_521 = (x' + x + 1) - 2^521
+        // while otherwise we want just x' + x = (x' + x + 1) - 1.
         "cmp rsi, 0x200",
         "sbb r8, rax",
         "mov [rdi], r8",
@@ -110,6 +120,7 @@ pub unsafe extern "sysv64" fn bignum_triple_p521_alt(z: *mut u64, x: *const u64)
         "sbb rsi, rax",
         "and rsi, 0x1FF",
         "mov [rdi+64], rsi",
+        // Restore registers and return
         "pop r12",
         "pop rbp",
         "pop rbx",

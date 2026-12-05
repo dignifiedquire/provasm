@@ -5,6 +5,7 @@ use std::{fs, path::Path};
 
 use crate::{
     error::{Error, Result},
+    gas,
     header::{Prototype, Type},
     proof::{Code, Proof},
     regions::Relation,
@@ -430,7 +431,11 @@ fn routine_file(
     );
     let _ = writeln!(text, "    core::arch::naked_asm!(");
     for statement in &routine.statements {
-        let _ = writeln!(text, "        {},", template(statement, symbol, &source)?);
+        if gas::is_comment(statement) {
+            let _ = writeln!(text, "        {statement}");
+        } else {
+            let _ = writeln!(text, "        {},", template(statement, symbol, &source)?);
+        }
     }
     if symbol.is_some() {
         let Some(table) = table else {

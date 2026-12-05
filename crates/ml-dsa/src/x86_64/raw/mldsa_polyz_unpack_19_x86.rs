@@ -49,6 +49,11 @@
 pub unsafe extern "sysv64" fn mldsa_polyz_unpack_19_x86(r: *mut i32, b: *const u8) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up constants:
+        // ymm1 = VPSHUFB byte-gather pattern (selects each 20-bit field's bytes)
+        // ymm2 = per-lane VPSRLVD shift amounts (0 and 4 alternating)
+        // ymm3 = 20-bit field mask (0xfffff broadcast)
+        // ymm4 = GAMMA1 = 2^19 (0x80000 broadcast)
         "movabs rax, 0xFF040302FF020100",
         "vmovq xmm1, rax",
         "movabs rax, 0xFF090807FF070605",
@@ -69,6 +74,7 @@ pub unsafe extern "sysv64" fn mldsa_polyz_unpack_19_x86(r: *mut i32, b: *const u
         "mov eax, 0x80000",
         "vmovd xmm4, eax",
         "vpbroadcastd ymm4, xmm4",
+        // Process all 256 coefficients (32 blocks of 8 int32 each)
         "vmovdqu xmm0, [rsi + 0]",
         "vmovdqu xmm5, [rsi + 0 + 4]",
         "vinserti128 ymm0, ymm0, xmm5, 1",

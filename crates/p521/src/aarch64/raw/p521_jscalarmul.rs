@@ -64,11 +64,18 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x30, [sp, #-16]!",
         "sub sp, sp, #(3968+0)",
+        // Preserve the "res" input argument; others get processed early.
         "mov x20, x0",
+        // Reduce the input scalar mod n_521 and store it to "scalarb".
         "mov x19, x2",
         "add x0, sp, #(0*72)",
         "bl 4f",
         "mov x2, x19",
+        // Set the tab[0] table entry to the input point = 1 * P, but also
+        // reduce all coordinates modulo p. In principle we assume reduction
+        // as a precondition, but this reduces the scope for surprise, e.g.
+        // making sure that any input with z = 0 is treated as zero, even
+        // if the other coordinates are not in fact reduced.
         "add x0, sp, #(7*72)",
         "mov x1, x19",
         "bl 3f",
@@ -78,6 +85,13 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "add x0, sp, #(7*72)+2*72",
         "add x1, x19, #(2*72)",
         "bl 3f",
+        // If bit 520 of the scalar is set, then negate the scalar mod n_521,
+        // i.e. do scalar |-> n_521 - scalar, and also the point to compensate
+        // by negating its y coordinate. This further step is not needed by
+        // the indexing scheme (the top window is only a couple of bits either
+        // way), but is convenient to exclude a problem with the specific value
+        // scalar = n_521 - 18, where the last Jacobian addition is of the form
+        // (n_521 - 9) * P + -(9 * P) and hence is a degenerate doubling case.
         "ldp x0, x1, [sp, #(0*72)]",
         "movz x10, #0x6409",
         "movk x10, #0x9138, lsl #16",
@@ -160,6 +174,7 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "stp x4, x5, [x15, #72+32]",
         "stp x6, x7, [x15, #72+48]",
         "str x8, [x15, #72+64]",
+        // Compute and record tab[1] = 2 * p, ..., tab[15] = 16 * P
         "add x0, sp, #(7*72)+(3*72)*1",
         "add x1, sp, #(7*72)",
         "bl 6f",
@@ -212,6 +227,19 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "add x0, sp, #(7*72)+(3*72)*15",
         "add x1, sp, #(7*72)+(3*72)*7",
         "bl 6f",
+        // Add the recoding constant sum_i(16 * 32^i) to the scalar to allow signed
+        // digits. The digits of the constant, in lowest-to-highest order, are as
+        // follows; they are generated dynamically since none is a simple ARM load.
+        //
+        // 0x0842108421084210
+        // 0x1084210842108421
+        // 0x2108421084210842
+        // 0x4210842108421084
+        // 0x8421084210842108
+        // 0x0842108421084210
+        // 0x1084210842108421
+        // 0x2108421084210842
+        // 0x0000000000000084
         "ldp x0, x1, [sp, #(0*72)]",
         "ldp x2, x3, [sp, #(0*72)+16]",
         "ldp x4, x5, [sp, #(0*72)+32]",
@@ -238,6 +266,10 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "lsl x10, x10, #1",
         "and x10, x10, #0xFF",
         "adc x8, x8, x10",
+        // Because of the initial reduction the top bitfield (>= bits 520) is <= 1,
+        // i.e. just a single bit. Record that in "bf", then shift the whole
+        // scalar left 56 bits to align the top of the next bitfield with the MSB
+        // (bits 571..575).
         "lsr x16, x8, #8",
         "extr x8, x8, x7, #8",
         "extr x7, x7, x6, #8",
@@ -253,6 +285,9 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "stp x4, x5, [sp, #(0*72)+32]",
         "stp x6, x7, [sp, #(0*72)+48]",
         "str x8, [sp, #(0*72)+64]",
+        // According to the top bit, initialize the accumulator to P or 0. This top
+        // digit, uniquely, is not recoded so there is no sign adjustment to make.
+        // We only really need to adjust the z coordinate to zero, but do all three.
         "add x15, sp, #(7*72)",
         "cmp x16, xzr",
         "ldp x0, x1, [x15]",
@@ -310,6 +345,9 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "ldr x0, [x15, #208]",
         "csel x0, x0, xzr, ne",
         "str x0, [sp, #(1*72)+208]",
+        // Main loop over size-5 bitfields: double 5 times then add signed digit
+        // At each stage we shift the scalar left by 5 bits so we can simply pick
+        // the top 5 bits as the bitfield, saving some fiddle over indexing.
         "mov x19, #520",
         "2:",
         "sub x19, x19, #5",
@@ -328,6 +366,7 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "add x0, sp, #(1*72)",
         "add x1, sp, #(1*72)",
         "bl 6f",
+        // Choose the bitfield and adjust it to sign and magnitude
         "ldp x0, x1, [sp, #(0*72)]",
         "ldp x2, x3, [sp, #(0*72)+16]",
         "ldp x4, x5, [sp, #(0*72)+32]",
@@ -351,6 +390,7 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "subs x16, x16, #16",
         "csetm x17, lo",
         "cneg x16, x16, lo",
+        // Conditionally select the table entry tab[i-1] = i * P in constant time
         "mov x0, xzr",
         "mov x1, xzr",
         "mov x2, xzr",
@@ -1159,6 +1199,9 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "ldr x10, [x15, #64]",
         "csel x8, x10, x8, eq",
         "add x15, x15, #(3*72)",
+        // Store it to "tabent" with the y coordinate optionally negated.
+        // This is done carefully to give coordinates < p_521 even in
+        // the degenerate case y = 0 (when z = 0 for points on the curve).
         "orr x10, x0, x1",
         "orr x11, x2, x3",
         "orr x12, x4, x5",
@@ -1184,11 +1227,14 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "stp x4, x5, [sp, #(4*72)+72+32]",
         "stp x6, x7, [sp, #(4*72)+72+48]",
         "str x8, [sp, #(4*72)+72+64]",
+        // Add to the accumulator
         "add x0, sp, #(1*72)",
         "add x1, sp, #(1*72)",
         "add x2, sp, #(4*72)",
         "bl 5f",
         "cbnz x19, 2b",
+        // That's the end of the main loop, and we just need to copy the
+        // result in "acc" to the output.
         "ldp x0, x1, [sp, #(1*72)]",
         "stp x0, x1, [x20]",
         "ldp x0, x1, [sp, #(1*72)+16]",
@@ -1217,10 +1263,13 @@ pub unsafe extern "C" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, poin
         "stp x0, x1, [x20, #192]",
         "ldr x0, [sp, #(1*72)+208]",
         "str x0, [x20, #208]",
+        // Restore stack and registers and return
         "add sp, sp, #(3968+0)",
         "ldp x21, x30, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // Local copies of subroutines, complete clones at the moment except
+        // that we share multiplication and squaring between the point operations.
         "3:",
         "ldr x12, [x1, #64]",
         "lsr x2, x12, #9",

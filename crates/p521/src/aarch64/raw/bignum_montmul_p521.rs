@@ -47,6 +47,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montmul_p521(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Save registers and make space for the temporary buffer
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
@@ -720,6 +721,7 @@ pub unsafe extern "C" fn bignum_montmul_p521(z: *mut u64, x: *const u64, y: *con
         "and x16, x16, #0x1ff",
         "orr x16, x16, x3",
         "stp x13, x16, [x0, #48]",
+        // Restore regs and return
         "add sp, sp, #(80+0)",
         "ldp x25, x26, [sp], #16",
         "ldp x23, x24, [sp], #16",

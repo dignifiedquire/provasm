@@ -38,6 +38,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_m25519_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the complicated three words of m_25519 (the other being n2 = 0)
         "movz x2, #0x9f68",
         "movk x2, #0xe7ae, lsl #16",
         "movk x2, #0x18d2, lsl #32",
@@ -47,16 +48,21 @@ pub unsafe extern "C" fn bignum_mod_m25519_4(z: *mut u64, x: *const u64) {
         "movk x3, #0xcef5, lsl #32",
         "movk x3, #0xa6f7, lsl #48",
         "mov x5, #0x8000000000000000",
+        // Load the input number
         "ldp x6, x7, [x1]",
         "ldp x8, x9, [x1, #16]",
+        // Do the subtraction.
         "subs x2, x6, x2",
         "sbcs x3, x7, x3",
         "sbcs x4, x8, xzr",
         "sbcs x5, x9, x5",
+        // Now if the carry is *clear* (inversion at work) the subtraction carried
+        // and hence we should have done nothing, so we reset each n_i = d_i
         "csel x2, x6, x2, cc",
         "csel x3, x7, x3, cc",
         "csel x4, x8, x4, cc",
         "csel x5, x9, x5, cc",
+        // Store the end result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

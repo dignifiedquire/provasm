@@ -51,12 +51,14 @@
 pub unsafe extern "sysv64" fn edwards25519_epdouble(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers, make room for temps, preserve input arguments.
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
         "sub rsp, 5*32",
+        // Main sequence
         "mov rax, [rsi+0]",
         "add rax, [rsi+32]",
         "mov [rsp+(0*32)], rax",
@@ -800,6 +802,7 @@ pub unsafe extern "sysv64" fn edwards25519_epdouble(p3: *mut u64, p1: *const u64
         "mov [rdi+0+0x8], r9",
         "mov [rdi+0+0x10], r10",
         "mov [rdi+0+0x18], r11",
+        // Restore stack and registers
         "add rsp, 5*32",
         "pop r15",
         "pop r14",

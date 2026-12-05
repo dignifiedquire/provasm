@@ -47,17 +47,22 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_kmul_16_32(z: *mut u64, x: *const u64, y: *const u64, t: *mut u64) {
     core::arch::naked_asm!(
+        // Save registers, including return address
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "stp x25, x26, [sp, #-16]!",
         "stp x27, x28, [sp, #-16]!",
         "stp x29, x30, [sp, #-16]!",
+        // Move parameters into subroutine-safe places
         "mov x25, x0",
         "mov x26, x1",
         "mov x27, x2",
         "mov x28, x3",
+        // Compute L = x_lo * y_lo in bottom half of buffer (size 8 x 8 -> 16)
         "bl 2f",
+        // Compute absolute difference [t..] = |x_lo - x_hi|
+        // and the sign s = sgn(x_lo - x_hi) as a bitmask (all 1s for negative)
         "ldp x10, x11, [x26]",
         "ldp x8, x9, [x26, #64]",
         "subs x10, x10, x8",
@@ -96,10 +101,13 @@ pub unsafe extern "C" fn bignum_kmul_16_32(z: *mut u64, x: *const u64, y: *const
         "eor x17, x17, x29",
         "adcs x17, x17, xzr",
         "stp x16, x17, [x28, #48]",
+        // Compute H = x_hi * y_hi in top half of buffer (size 8 x 8 -> 16)
         "add x0, x25, #128",
         "add x1, x26, #64",
         "add x2, x27, #64",
         "bl 2f",
+        // Compute the other absolute difference [t+8..] = |y_hi - y_lo|
+        // Collect the combined product sign bitmask (all 1s for negative) in s
         "ldp x10, x11, [x27]",
         "ldp x8, x9, [x27, #64]",
         "subs x10, x8, x10",
@@ -139,6 +147,8 @@ pub unsafe extern "C" fn bignum_kmul_16_32(z: *mut u64, x: *const u64, y: *const
         "adcs x17, x17, xzr",
         "stp x16, x17, [x28, #112]",
         "eor x29, x29, x19",
+        // Compute H' = H + L_top in place of H (it cannot overflow)
+        // First add 8-sized block then propagate carry through next 8
         "ldp x10, x11, [x25, #128]",
         "ldp x12, x13, [x25, #64]",
         "adds x10, x10, x12",
@@ -175,10 +185,14 @@ pub unsafe extern "C" fn bignum_kmul_16_32(z: *mut u64, x: *const u64, y: *const
         "adcs x10, x10, xzr",
         "adcs x11, x11, xzr",
         "stp x10, x11, [x25, #128+112]",
+        // Compute M = |x_lo - x_hi| * |y_hi - y_lo| in [t+16...], size 16
         "add x0, x28, #128",
         "mov x1, x28",
         "add x2, x28, #64",
         "bl 2f",
+        // Add the interlocking H' and L_bot terms, storing in registers x15..x0
+        // Intercept the carry at the 8 + 16 = 24 position and store it in x.
+        // (Note that we no longer need the input x was pointing at.)
         "ldp x0, x1, [x25]",
         "ldp x16, x17, [x25, #128]",
         "adds x0, x0, x16",
@@ -212,6 +226,7 @@ pub unsafe extern "C" fn bignum_kmul_16_32(z: *mut u64, x: *const u64, y: *const
         "adcs x14, x14, x16",
         "adcs x15, x15, x17",
         "cset x26, cs",
+        // Add the sign-adjusted mid-term cross product M
         "cmn x29, x29",
         "ldp x16, x17, [x28, #128]",
         "eor x16, x16, x29",
@@ -261,8 +276,11 @@ pub unsafe extern "C" fn bignum_kmul_16_32(z: *mut u64, x: *const u64, y: *const
         "eor x17, x17, x29",
         "adcs x15, x15, x17",
         "stp x14, x15, [x25, #176]",
+        // Get the next digits effectively resulting so far starting at 24
         "adcs x27, x29, x26",
         "adc x28, x29, xzr",
+        // Now the final 8 digits of padding; the first one is special in using y
+        // and also in getting the carry chain started
         "ldp x10, x11, [x25, #192]",
         "adds x10, x10, x27",
         "adcs x11, x11, x28",
@@ -279,6 +297,7 @@ pub unsafe extern "C" fn bignum_kmul_16_32(z: *mut u64, x: *const u64, y: *const
         "adcs x10, x10, x28",
         "adcs x11, x11, x28",
         "stp x10, x11, [x25, #240]",
+        // Restore registers and return
         "ldp x29, x30, [sp], #16",
         "ldp x27, x28, [sp], #16",
         "ldp x25, x26, [sp], #16",
@@ -286,6 +305,9 @@ pub unsafe extern "C" fn bignum_kmul_16_32(z: *mut u64, x: *const u64, y: *const
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // ----------------------------------------------------------------------------
+        // Local copy of bignum_mul_8_16 without the scratch register save/restore
+        // ----------------------------------------------------------------------------
         "2:",
         "ldp x3, x4, [x1]",
         "ldr q0, [x1]",

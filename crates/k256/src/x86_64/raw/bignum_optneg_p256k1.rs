@@ -38,6 +38,7 @@
 pub unsafe extern "sysv64" fn bignum_optneg_p256k1(z: *mut u64, p: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the 4 digits of x and let c be an OR of all the digits
         "mov rax, [rdx]",
         "mov r10, rax",
         "mov rcx, [rdx+8]",
@@ -46,9 +47,13 @@ pub unsafe extern "sysv64" fn bignum_optneg_p256k1(z: *mut u64, p: u64, x: *cons
         "or r10, r8",
         "mov r9, [rdx+24]",
         "or r10, r9",
+        // Turn q into a strict bitmask. Force it to zero if the input is zero,
+        // to avoid giving -0 = p_256k1, which is not reduced though correct modulo.
         "cmovz rsi, r10",
         "neg rsi",
         "sbb rsi, rsi",
+        // We want z := if q then (2^256 - 4294968273) - x else x
+        // which is: [if q then ~x else x] - [if q then 4294968272 else 0]
         "xor rax, rsi",
         "xor rcx, rsi",
         "xor r8, rsi",

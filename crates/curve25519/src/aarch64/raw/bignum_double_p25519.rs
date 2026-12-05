@@ -35,21 +35,29 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_double_p25519(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Double by adding as [d3; d2; d1; d0] = 2 * x; since we assume
+        // x < 2^255 - 19 this result fits in 256 bits
         "ldp x2, x3, [x1]",
         "adds x2, x2, x2",
         "adcs x3, x3, x3",
         "ldp x4, x5, [x1, #16]",
         "adcs x4, x4, x4",
         "adc x5, x5, x5",
+        // Now 2 * x >= 2^255 - 19 <=> 2 * x + (2^255 + 19) >= 2^256
+        // Form [c3; c2; c1; c0] = (2 * x) + (2^255 + 19), with CF for the comparison
         "mov x9, #0x8000000000000000",
         "adds x6, x2, #19",
         "adcs x7, x3, xzr",
         "adcs x8, x4, xzr",
         "adcs x9, x5, x9",
+        // If the comparison holds, select [c3; c2; c1; c0]. There's no need to mask
+        // it since in this case it is ((2 * x) + (2^255 + 19)) - 2^256 because the
+        // top carry is lost, which is the desired (2 * x) - (2^255 - 19).
         "csel x2, x2, x6, cc",
         "csel x3, x3, x7, cc",
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
+        // Store the result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

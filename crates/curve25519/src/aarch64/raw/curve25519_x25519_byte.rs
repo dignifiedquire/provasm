@@ -63,6 +63,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8, point: *const u8) {
     core::arch::naked_asm!(
+        // Save registers and make additional room #NSPACE for temporaries.
+        // We only need to save the low 64-bits of the Q8...Q15 registers
+        // according to the ABI, so we use a save of the D8...D15 forms.
         "sub sp, sp, #(384+0)",
         "stp d8, d9, [sp, #(224+0)]",
         "stp d10, d11, [sp, #(240+0)]",
@@ -74,7 +77,13 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "stp x25, x26, [sp, #(336+0)]",
         "stp x27, x28, [sp, #(352+0)]",
         "stp x29, x30, [sp, #(368+0)]",
+        // Move the output pointer to a stable place
         "str x0, [sp, #192]",
+        // Copy the scalar to the corresponding local variable while
+        // mangling it. In principle it becomes 01xxx...xxx000 where
+        // the xxx are the corresponding bits of the original input
+        // scalar. We actually don't bother forcing the MSB to zero,
+        // but rather start the main loop below at 254 instead of 255.
         "ldrb w10, [x1]",
         "ldrb w0, [x1, #1]",
         "orr x10, x10, x0, lsl #8",
@@ -139,6 +148,9 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "orr x13, x13, x0, lsl #56",
         "orr x13, x13, #0x4000000000000000",
         "stp x12, x13, [sp, #0+16]",
+        // Discard the MSB of the point X coordinate (this is in
+        // accordance with the RFC, mod 2^255, *not* 2^255-19).
+        // Then recode it into the unsaturated base 25.5 form.
         "ldrb w4, [x2]",
         "ldrb w0, [x2, #1]",
         "orr x4, x4, x0, lsl #8",
@@ -221,6 +233,7 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "stp x10, x11, [sp, #32+0]",
         "stp x12, x13, [sp, #32+16]",
         "str x14, [sp, #32+32]",
+        // Initialize (X2,Z2) = (1,0), the identity (projective point at infinity)
         "mov x1, #1",
         "mov v0.d[0], x1",
         "mov v2.d[0], xzr",
@@ -232,6 +245,7 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "mov v5.d[0], xzr",
         "mov v7.d[0], xzr",
         "mov v9.d[0], xzr",
+        // Initialize (X3,Z3) = (X,1), projective representation of X
         "mov v10.d[0], x10",
         "mov v12.d[0], x11",
         "mov v14.d[0], x12",
@@ -242,6 +256,12 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "mov v15.d[0], xzr",
         "mov v17.d[0], xzr",
         "mov v19.d[0], xzr",
+        // Set up some constants used repeatedly in the main loop:
+        //
+        // Q31 = 0x1300000013 (two 32-bit copies of 19)
+        // Q30 = 0x3ffffff0000000003ffffff (two 64-bit copies of 2^26-1)
+        // Q29 = mask1 = (0x07ffffc,0x07fffffe)
+        // Q28 = mask2 = (0x07ffffb4,0x07fffffe)
         "mov w0, #19",
         "add x0, x0, x0, lsl #32",
         "mov v31.d[0], x0",
@@ -254,6 +274,11 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "sub x0, x0, #2",
         "stp x0, x1, [sp, #72]",
         "ldp d29, d28, [sp, #72]",
+        // The main loop over (modified) bits from i = 254, ..., i = 0 (inclusive);
+        // we explicitly skip bit 255 because it should be forced to zero initially.
+        // This is a classic Montgomery ladder using a "swap" variable.
+        // It's assumed x0 = i at the start of the loop, but that is volatile and
+        // needs to be reloaded from memory at the end of the loop.
         "str xzr, [sp, #208]",
         "mov x0, #254",
         "str x0, [sp, #200]",
@@ -265,6 +290,47 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "ldr x0, [sp, #208]",
         "cmp x0, x2",
         "str x2, [sp, #208]",
+        // The following inner loop code is derived closely following Lenngren's
+        // In particular, the basic dataflow and the organization between integer
+        // and SIMD units is identical, with only a few minor changes to some
+        // individual instructions (for miscellaneous reasons). The scheduling
+        // was redone from scratch by SLOTHY starting from the un-interleaved
+        // form in the SLOTHY work cited above, and using the same scripts.
+        //
+        // The intermediate value annotations were added to provide data that
+        // is used in the formal proof, indicating which lines assign specific
+        // digits of the various intermediate results (mainly of field
+        // operations, sometimes other transformations). The names used for
+        // the intermediate results are similar but not identical to those in
+        // the abstract Algorithm 1 description in Lenngren's paper. Almost
+        // all equations are to be interpreted as field operations, i.e. as
+        // arithmetic modulo 2^255-19, not simple numeric equalities.
+        //
+        // b = x2 - z2
+        // d = x3 - z3
+        // a = x2 + z2
+        // c = x3 + z3
+        // f = if flip then c else a
+        // g = if flip then d else b
+        // aa = f^2
+        // bb = g^2
+        // bbalt = bb (change of representation)
+        // e = aa - bb
+        // bce = bbalt + 121666 * e
+        // z4 = bce * e
+        // bc = b * c
+        // ad = a * d
+        // t1 = ad + bc
+        // t2 = ad - bc
+        // x5 = t1^2
+        // t3 = t2^2
+        // x4 = aa * bb
+        // z5 = x * t3
+        //
+        // Then the main variables are updated for the next iteration as
+        //
+        // (x2',z2') = (x4,z4)
+        // (x3',z3') = (x5,z5)
         "add v22.2s, v2.2s, v3.2s",
         "sub v21.2s, v28.2s, v1.2s",
         "add v25.2s, v0.2s, v1.2s",
@@ -1280,6 +1346,8 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "subs x0, x0, #1",
         "str x0, [sp, #200]",
         "bcs 2b",
+        // Repack X2 into the saturated representation as 256-bit value xn.
+        // This does not fully normalize mod 2^255-19 but stays within 256 bits.
         "mov w0, v0.s[0]",
         "mov w1, v0.s[1]",
         "mov w2, v2.s[0]",
@@ -1307,6 +1375,14 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "adc x3, x10, x11",
         "stp x0, x1, [sp, #128]",
         "stp x2, x3, [sp, #128+16]",
+        // Repack Z2 into the saturated representation as 256-bit value zn.
+        // This does not fully normalize mod 2^255-19. However since Z2,
+        // unlike X2, was not repacked (within the last multiplication) in
+        // right-to-left order, its top digit can be any 26-bit value, on
+        // the face of it. To make sure we don't overflow 256 bits here
+        // we remove b = 25th bit of the 9th digit (now scaled by 2^230
+        // giving bit 25 a final weighting of 2^255) and add 19 * b to
+        // to the bottom of the sum here to compensate mod 2^255-19.
         "mov w0, v1.s[0]",
         "mov w1, v1.s[1]",
         "mov w2, v3.s[0]",
@@ -1339,8 +1415,18 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "adc x3, x10, x11",
         "stp x0, x1, [sp, #160]",
         "stp x2, x3, [sp, #160+16]",
+        // Because the lowest bit (indeed, the three lowest bits) of the scalar
+        // were forced to zero, we know that the projective result of the scalar
+        // multiplication was in (X2,Z2) and is now (xn,zn) in saturated form.
+        // Prepare to call the modular inverse function to get zn' = 1/zn.
         "add x0, sp, #160",
         "add x1, sp, #160",
+        // Inline copy of bignum_inv_p25519, identical except for stripping out
+        // the prologue and epilogue saving and restoring registers and making
+        // and reclaiming room on the stack. For more details and explanations see
+        // "arm/curve25519/bignum_inv_p25519.S". Note that the stack it uses for
+        // its own temporaries is 128 bytes, so it has no effect on variables
+        // that are needed in the rest of our computation here: res, xn, and zn.
         "mov x20, x0",
         "mov x10, #0xffffffffffffffed",
         "mov x11, #0xffffffffffffffff",
@@ -2369,6 +2455,13 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "mov x4, x20",
         "stp x0, x1, [x4]",
         "stp x2, x5, [x4, #16]",
+        // Now the result is xn * (1/zn), fully reduced modulo p.
+        // Note that in the degenerate case zn = 0 (mod p_25519), the
+        // modular inverse code above will produce 1/zn = 0, giving
+        // the correct overall X25519 result of zero for the point at
+        // infinity. The multiplication below is just an inlined
+        // version of bignum_mul_p25519 except for the detailed
+        // addressing of inputs and outputs
         "ldp x3, x4, [sp, #128]",
         "ldp x5, x6, [sp, #160]",
         "umull x7, w3, w5",
@@ -2549,6 +2642,7 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "and x10, x10, #0x7fffffffffffffff",
         "stp x7, x8, [sp, #160]",
         "stp x9, x10, [sp, #160+16]",
+        // Now copy bytewise to the output
         "ldr x17, [sp, #192]",
         "ldp x10, x11, [sp, #160]",
         "strb w10, [x17]",
@@ -2612,6 +2706,7 @@ pub unsafe extern "C" fn curve25519_x25519_byte(res: *mut u8, scalar: *const u8,
         "strb w13, [x17, #30]",
         "lsr x13, x13, #8",
         "strb w13, [x17, #31]",
+        // Restore stack and registers (this will zero the tops of Q8...Q15).
         "ldp d8, d9, [sp, #(224+0)]",
         "ldp d10, d11, [sp, #(240+0)]",
         "ldp d12, d13, [sp, #(256+0)]",

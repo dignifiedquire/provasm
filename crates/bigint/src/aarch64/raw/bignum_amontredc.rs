@@ -48,7 +48,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_amontredc(k: u64, z: *mut u64, n: u64, x: *const u64, m: *const u64, p: u64) {
     core::arch::naked_asm!(
+        // If k = 0 the whole operation is trivial
         "cbz x0, 12f",
+        // Compute word-level negated modular inverse w for m == m[0].
+        // This is essentially the same as word_negmodinv.
         "ldr x13, [x4]",
         "lsl x6, x13, #2",
         "sub x6, x13, x6",
@@ -62,6 +65,7 @@ pub unsafe extern "C" fn bignum_amontredc(k: u64, z: *mut u64, n: u64, x: *const
         "mul x8, x7, x7",
         "madd x6, x7, x6, x6",
         "madd x6, x8, x6, x6",
+        // Initialize z to the lowest k digits of the input, zero-padding if n < k.
         "cmp x2, x0",
         "csel x8, x0, x2, cs",
         "mov x7, xzr",
@@ -81,7 +85,9 @@ pub unsafe extern "C" fn bignum_amontredc(k: u64, z: *mut u64, n: u64, x: *const
         "bcc 3b",
         "4:",
         "mov x14, xzr",
+        // Now if p = 0 that's the end of the operation
         "cbz x5, 12f",
+        // Outer loop, just doing a standard Montgomery reduction on z
         "mov x7, xzr",
         "5:",
         "ldr x11, [x1]",
@@ -118,9 +124,12 @@ pub unsafe extern "C" fn bignum_amontredc(k: u64, z: *mut u64, n: u64, x: *const
         "8:",
         "sub x8, x0, #1",
         "str x10, [x1, x8, lsl #3]",
+        // End of outer loop
         "add x7, x7, #1",
         "cmp x7, x5",
         "bcc 5b",
+        // Now convert carry word, which is always in {0,1}, into a mask
+        // and do a masked subtraction of m for the final almost-Montgomery result.
         "neg x14, x14",
         "subs x8, xzr, xzr",
         "9:",

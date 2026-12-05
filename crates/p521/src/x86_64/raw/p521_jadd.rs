@@ -51,6 +51,7 @@
 pub unsafe extern "sysv64" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and make room on stack for temporary variables
         "push rbx",
         "push rbp",
         "push r12",
@@ -58,7 +59,9 @@ pub unsafe extern "sysv64" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const
         "push r14",
         "push r15",
         "sub rsp, 568",
+        // Move the input arguments to stable places (two are already there)
         "mov rcx, rdx",
+        // Main code, just a sequence of basic field operations
         "xor ebp,ebp",
         "mov rdx,[rsi+(2*72)]",
         "mulx rax,r9,[rsi+(2*72)+0x8]",
@@ -4986,6 +4989,11 @@ pub unsafe extern "sysv64" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const
         "sbb r14,0x0",
         "and r14,0x1ff",
         "mov [rsp+(72*4)+0x40],r14",
+        // Load in the z coordinates of the inputs to check for P1 = 0 and P2 = 0
+        // The condition codes get set by a comparison (P2 != 0) - (P1 != 0)
+        // So "NBE" <=> ~(CF \/ ZF) <=> P1 = 0 /\ ~(P2 = 0)
+        // and "B" <=> CF <=> ~(P1 = 0) /\ P2 = 0
+        // and "Z" <=> ZF <=> (P1 = 0 <=> P2 = 0)
         "mov r8, [rsi+(2*72)]",
         "mov r9, [rsi+(2*72)+8]",
         "mov r10, [rsi+(2*72)+16]",
@@ -5025,6 +5033,8 @@ pub unsafe extern "sysv64" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const
         "neg r8",
         "sbb rdx, rdx",
         "cmp rdx, rax",
+        // Multiplex the outputs accordingly. Re-store them in resz until there
+        // are no more loads, so there are no assumptions on input-output aliasing
         "mov r8, [rsp+(72*4)]",
         "cmovb r8, [rsi+72]",
         "cmovnbe r8, [rcx+72]",
@@ -5169,6 +5179,7 @@ pub unsafe extern "sysv64" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const
         "mov [rdi+(2*72)+56],rax",
         "mov rax,[rsp+(72*5)+64]",
         "mov [rdi+(2*72)+64],rax",
+        // Restore stack and registers
         "add rsp, 568",
         "pop r15",
         "pop r14",

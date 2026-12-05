@@ -38,6 +38,8 @@
 pub unsafe extern "sysv64" fn bignum_add_p384(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Add the inputs as 2^384 * c + [d5;d4;d3;d2;d1;d0] = x + y
+        // This could be combined with the next block using ADCX and ADOX.
         "mov rax, [rsi]",
         "add rax, [rdx]",
         "mov rcx, [rsi+8]",
@@ -52,6 +54,9 @@ pub unsafe extern "sysv64" fn bignum_add_p384(z: *mut u64, x: *const u64, y: *co
         "adc r11, [rdx+40]",
         "mov edx, 0",
         "adc rdx, rdx",
+        // Now subtract p_384 from 2^384 * c + [d5;d4;d3;d2;d1;d0] to get x + y - p_384
+        // This is actually done by *adding* the 7-word negation r_384 = 2^448 - p_384
+        // where r_384 = [-1; 0; 0; 0; 1; 0x00000000ffffffff; 0xffffffff00000001]
         "mov rsi, 0xffffffff00000001",
         "add rax, rsi",
         "mov esi, 0x00000000ffffffff",
@@ -61,16 +66,25 @@ pub unsafe extern "sysv64" fn bignum_add_p384(z: *mut u64, x: *const u64, y: *co
         "adc r10, 0",
         "adc r11, 0",
         "adc rdx, -1",
+        // Since by hypothesis x < p_384 we know x + y - p_384 < 2^384, so the top
+        // carry c actually gives us a bitmask for x + y - p_384 < 0, which we
+        // now use to make r' = mask * (2^384 - p_384) for a compensating subtraction.
+        // We don't quite have enough ABI-modifiable registers to create all three
+        // nonzero digits of r while maintaining d0..d5, but make the first two now.
         "and rdx, rsi",
         "xor rsi, rsi",
         "sub rsi, rdx",
+        // Do the first two digits of addition and writeback
         "sub rax, rsi",
         "mov [rdi], rax",
         "sbb rcx, rdx",
         "mov [rdi+8], rcx",
+        // Preserve the carry chain while creating the extra masked digit since
+        // the logical operation will clear CF
         "sbb rax, rax",
         "and rdx, rsi",
         "neg rax",
+        // Do the rest of the addition and writeback
         "sbb r8, rdx",
         "mov [rdi+16], r8",
         "sbb r9, 0",

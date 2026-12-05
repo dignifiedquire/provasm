@@ -83,28 +83,35 @@
 pub unsafe extern "sysv64" fn mldsa_pointwise_x86(c: *mut i32, a: *const i32, b: *const i32, qdata: *const i32) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load constants from qdata
         "vmovdqa ymm0, [rcx + (0)*4]",
         "vmovdqa ymm1, [rcx + (8)*4]",
         "xor eax, eax",
         "2:",
+        // Handle 24 = 3*8 coefficients per iteration
+        // Load a's coefficients
         "vmovdqa ymm2, [rsi]",
         "vmovdqa ymm4, [rsi + 32]",
         "vmovdqa ymm6, [rsi + 64]",
+        // Load b's coefficients
         "vmovdqa ymm10, [rdx]",
         "vmovdqa ymm12, [rdx + 32]",
         "vmovdqa ymm14, [rdx + 64]",
+        // Extract high 32-bit parts for Montgomery multiplication
         "vpsrlq ymm3, ymm2, 32",
         "vpsrlq ymm5, ymm4, 32",
         "vmovshdup ymm7, ymm6",
         "vpsrlq ymm11, ymm10, 32",
         "vpsrlq ymm13, ymm12, 32",
         "vmovshdup ymm15, ymm14",
+        // Multiply coefficients
         "{{vex3}} vpmuldq ymm2, ymm2, ymm10",
         "{{vex3}} vpmuldq ymm3, ymm3, ymm11",
         "{{vex3}} vpmuldq ymm4, ymm4, ymm12",
         "{{vex3}} vpmuldq ymm5, ymm5, ymm13",
         "{{vex3}} vpmuldq ymm6, ymm6, ymm14",
         "{{vex3}} vpmuldq ymm7, ymm7, ymm15",
+        // Montgomery reduction
         "vpmuldq ymm10, ymm0, ymm2",
         "vpmuldq ymm11, ymm0, ymm3",
         "vpmuldq ymm12, ymm0, ymm4",
@@ -123,6 +130,7 @@ pub unsafe extern "sysv64" fn mldsa_pointwise_x86(c: *mut i32, a: *const i32, b:
         "{{vex3}} vpsubq ymm5, ymm5, ymm13",
         "{{vex3}} vpsubq ymm6, ymm6, ymm14",
         "{{vex3}} vpsubq ymm7, ymm7, ymm15",
+        // Repack and store results
         "vpsrlq ymm2, ymm2, 32",
         "vpsrlq ymm4, ymm4, 32",
         "vmovshdup ymm6, ymm6",
@@ -138,18 +146,24 @@ pub unsafe extern "sysv64" fn mldsa_pointwise_x86(c: *mut i32, a: *const i32, b:
         "add eax, 1",
         "cmp eax, 10",
         "jb 2b",
+        // Handle the last 256 % 24 = 16 = 2*8 coefficients, left over by the loop
+        // Load remaining a's coefficients
         "vmovdqa ymm2, [rsi]",
         "vmovdqa ymm4, [rsi + 32]",
+        // Load remaining b's coefficients
         "vmovdqa ymm10, [rdx]",
         "vmovdqa ymm12, [rdx + 32]",
+        // Extract high 32-bit parts
         "vpsrlq ymm3, ymm2, 32",
         "vpsrlq ymm5, ymm4, 32",
         "vmovshdup ymm11, ymm10",
         "vmovshdup ymm13, ymm12",
+        // Multiply remaining coefficients
         "{{vex3}} vpmuldq ymm2, ymm2, ymm10",
         "{{vex3}} vpmuldq ymm3, ymm3, ymm11",
         "{{vex3}} vpmuldq ymm4, ymm4, ymm12",
         "{{vex3}} vpmuldq ymm5, ymm5, ymm13",
+        // Montgomery reduction for remaining coefficients
         "vpmuldq ymm10, ymm0, ymm2",
         "vpmuldq ymm11, ymm0, ymm3",
         "vpmuldq ymm12, ymm0, ymm4",
@@ -162,6 +176,7 @@ pub unsafe extern "sysv64" fn mldsa_pointwise_x86(c: *mut i32, a: *const i32, b:
         "{{vex3}} vpsubq ymm3, ymm3, ymm11",
         "{{vex3}} vpsubq ymm4, ymm4, ymm12",
         "{{vex3}} vpsubq ymm5, ymm5, ymm13",
+        // Repack and store final results
         "vpsrlq ymm2, ymm2, 32",
         "vmovshdup ymm4, ymm4",
         "vpblendd ymm2, ymm3, ymm2, 0x55",

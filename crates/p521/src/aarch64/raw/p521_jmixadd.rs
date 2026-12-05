@@ -53,6 +53,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn p521_jmixadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room on stack for temporary variables
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
@@ -60,9 +61,11 @@ pub unsafe extern "C" fn p521_jmixadd(p3: *mut u64, p1: *const u64, p2: *const u
         "stp x27, x28, [sp, #-16]!",
         "stp x29, x30, [sp, #-16]!",
         "sub sp, sp, #(512+0)",
+        // Move the input arguments to stable places
         "mov x26, x0",
         "mov x27, x1",
         "mov x28, x2",
+        // Main code, just a sequence of basic field operations
         "add x0, sp, #(72*0)",
         "add x1, x27, #(2*72)",
         "bl 3f",
@@ -132,6 +135,7 @@ pub unsafe extern "C" fn p521_jmixadd(p3: *mut u64, p1: *const u64, p2: *const u
         "add x1, sp, #(72*4)",
         "add x2, sp, #(72*3)",
         "bl 4f",
+        // Test if z_1 = 0 to decide if p1 = 0 (up to projective equivalence)
         "ldp x0, x1, [x27, #(2*72)]",
         "orr x0, x0, x1",
         "ldp x2, x3, [x27, #(2*72)+16]",
@@ -146,6 +150,9 @@ pub unsafe extern "C" fn p521_jmixadd(p3: *mut u64, p1: *const u64, p2: *const u
         "orr x0, x0, x4",
         "orr x0, x0, x8",
         "cmp x0, xzr",
+        // Multiplex: if p1 <> 0 just copy the computed result from the staging area.
+        // If p1 = 0 then return the point p2 augmented with an extra z = 1
+        // coordinate, hence giving 0 + p2 = p2 for the final result.
         "ldp x0, x1, [sp, #(72*0)]",
         "ldp x20, x21, [x28, #0]",
         "csel x0, x0, x20, ne",
@@ -214,6 +221,7 @@ pub unsafe extern "C" fn p521_jmixadd(p3: *mut u64, p1: *const u64, p2: *const u
         "stp x4, x5, [x26, #(2*72)+32]",
         "stp x6, x7, [x26, #(2*72)+48]",
         "str x8, [x26, #(2*72)+64]",
+        // Restore stack and registers
         "add sp, sp, #(512+0)",
         "ldp x29, x30, [sp], #16",
         "ldp x27, x28, [sp], #16",
@@ -222,6 +230,11 @@ pub unsafe extern "C" fn p521_jmixadd(p3: *mut u64, p1: *const u64, p2: *const u
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // Local versions of the three field operations, almost identical to
+        // bignum_mul_p521, bignum_sqr_p521 and bignum_sub_p521 except for
+        // avoiding all initial register save-restore, and in the case of
+        // local_mul_p521, using the tmp buffer as temporary storage and
+        // avoiding x26.
         "2:",
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x1, #16]",

@@ -40,11 +40,15 @@
 pub unsafe extern "sysv64" fn bignum_deamont_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up an initial 4-word window [d3,d2,d1,d0] = x
         "mov r8, [rsi]",
         "mov r9, [rsi+8]",
         "mov r10, [rsi+16]",
         "mov r11, [rsi+24]",
+        // Set w to negated multiplicative inverse p_256k1 * w == -1 (mod 2^64).
         "mov rsi, 0xd838091dd2253531",
+        // Four stages of Montgomery reduction, rotating the register window.
+        // Use c as a carry-catcher since the imul destroys the flags in general.
         "imul r8, rsi",
         "mov rax, 4294968273",
         "mul r8",
@@ -65,16 +69,32 @@ pub unsafe extern "sysv64" fn bignum_deamont_p256k1(z: *mut u64, x: *const u64) 
         "imul r11, rsi",
         "mov rax, 4294968273",
         "mul r11",
+        // Take an AND of the four cofactor digits, re-using the w variable.
+        // We hope this will interleave nicely with the computation sequence
+        // above but don't want to use other registers explicitly, so put
+        // it all together in a block.
         "mov rsi, r8",
         "and rsi, r9",
         "and rsi, r10",
         "and rsi, r11",
+        // Finish propagating carry through new top part
         "xor rax, rax",
         "neg rcx",
         "sbb r8, rdx",
         "sbb r9, rax",
         "sbb r10, rax",
         "sbb r11, rax",
+        // The result thus far is z = (x + q * p_256k1) / 2^256. Note that
+        // z < p_256k1 <=> x < (2^256 - q) * p_256k1, and since
+        // x < 2^256 < 2 * p_256k1, we have that *if* q < 2^256 - 1 then
+        // z < p_256k1. Conversely if q = 2^256 - 1 then since
+        // x + q * p_256k1 == 0 (mod 2^256) we have x == p_256k1 (mod 2^256)
+        // and thus x = p_256k1, and z >= p_256k1 (in fact z = p_256k1).
+        // So in summary z < p_256k1 <=> ~(q = 2^256 - 1) <=> ~(x = p_256k1).
+        // and hence iff q is all 1s, or equivalently dd is all 1s, we
+        // correct by subtracting p_256k1 to get 0. Since this is only one
+        // case we compute the result more explicitly rather than doing
+        // arithmetic with carry propagation.
         "mov rdx, 4294968273",
         "add rdx, r8",
         "add rsi, 1",
@@ -82,6 +102,7 @@ pub unsafe extern "sysv64" fn bignum_deamont_p256k1(z: *mut u64, x: *const u64) 
         "cmovz r9, rax",
         "cmovz r10, rax",
         "cmovz r11, rax",
+        // write back and return
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",

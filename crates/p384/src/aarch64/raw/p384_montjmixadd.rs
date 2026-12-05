@@ -48,14 +48,18 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn p384_montjmixadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room on stack for temporary variables
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "stp x25, x26, [sp, #-16]!",
         "sub sp, sp, #(48*6+0)",
+        // Move the input arguments to stable places
         "mov x24, x0",
         "mov x25, x1",
         "mov x26, x2",
+        // Main code, just a sequence of basic field operations
+        // 8 * multiply + 3 * square + 7 * subtract
         "ldp x2, x3, [x25, #(2*48)]",
         "ldp x4, x5, [x25, #(2*48)+16]",
         "ldp x6, x7, [x25, #(2*48)+32]",
@@ -4041,6 +4045,7 @@ pub unsafe extern "C" fn p384_montjmixadd(p3: *mut u64, p1: *const u64, p2: *con
         "stp x5, x6, [sp, #(48*4)]",
         "stp x7, x8, [sp, #(48*4)+16]",
         "stp x9, x10, [sp, #(48*4)+32]",
+        // Test if z_1 = 0 to decide if p1 = 0 (up to projective equivalence)
         "ldp x0, x1, [x25, #(2*48)]",
         "ldp x2, x3, [x25, #(2*48)+16]",
         "ldp x4, x5, [x25, #(2*48)+32]",
@@ -4050,6 +4055,10 @@ pub unsafe extern "C" fn p384_montjmixadd(p3: *mut u64, p1: *const u64, p2: *con
         "orr x6, x6, x7",
         "orr x6, x6, x8",
         "cmp x6, xzr",
+        // Multiplex: if p1 <> 0 just copy the computed result from the staging area.
+        // If p1 = 0 then return the point p2 augmented with a z = 1 coordinate (in
+        // Montgomery form so not the simple constant 1 but rather 2^384 - p_384),
+        // hence giving 0 + p2 = p2 for the final result.
         "ldp x0, x1, [sp, #(48*0)]",
         "ldp x19, x20, [x26, #0]",
         "csel x0, x0, x19, ne",
@@ -4095,6 +4104,7 @@ pub unsafe extern "C" fn p384_montjmixadd(p3: *mut u64, p1: *const u64, p2: *con
         "stp x12, x13, [x24, #(2*48)]",
         "stp x14, x15, [x24, #(2*48)+16]",
         "stp x16, x17, [x24, #(2*48)+32]",
+        // Restore stack and registers
         "add sp, sp, #(48*6+0)",
         "ldp x25, x26, [sp], #16",
         "ldp x23, x24, [sp], #16",

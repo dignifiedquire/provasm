@@ -37,8 +37,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_triple_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the inputs
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x1, #16]",
+        // First do the multiplication by 3, getting z = [h; d3; ...; d0]
         "lsl x2, x3, #1",
         "adds x2, x2, x3",
         "extr x3, x4, x3, #63",
@@ -49,7 +51,11 @@ pub unsafe extern "C" fn bignum_triple_sm2(z: *mut u64, x: *const u64) {
         "adcs x5, x5, x6",
         "lsr x6, x6, #63",
         "adc x6, x6, xzr",
+        // For this limited range a simple quotient estimate of q = h + 1 works, where
+        // h = floor(z / 2^256). Then -p_sm2 <= z - q * p_sm2 < p_sm2, so we just need
+        // to subtract q * p_sm2 and then if that's negative, add back p_sm2.
         "add x6, x6, #1",
+        // Initial subtraction of z - q * p_sm2, with bitmask c for the carry
         "lsl x7, x6, #32",
         "sub x8, x7, x6",
         "adds x2, x2, x6",
@@ -57,12 +63,14 @@ pub unsafe extern "C" fn bignum_triple_sm2(z: *mut u64, x: *const u64) {
         "adcs x4, x4, xzr",
         "adcs x5, x5, x7",
         "csetm x6, cc",
+        // Use the bitmask c for final masked addition of p_sm2.
         "adds x2, x2, x6",
         "and x8, x6, #0xffffffff00000000",
         "adcs x3, x3, x8",
         "adcs x4, x4, x6",
         "and x7, x6, #0xfffffffeffffffff",
         "adc x5, x5, x7",
+        // Finally store the result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

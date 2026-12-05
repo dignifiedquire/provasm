@@ -32,8 +32,12 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_tomont_p256(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the input
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
+        // Do an initial reduction to make sure this is < p_256, using just
+        // a copy of the bignum_mod_p256_4 code. This is needed to set up the
+        // invariant "input < p_256" for the main modular reduction steps.
         "mov x1, #0xffffffffffffffff",
         "mov x7, #0x00000000ffffffff",
         "mov x9, #0xffffffff00000001",
@@ -45,6 +49,7 @@ pub unsafe extern "C" fn bignum_tomont_p256(z: *mut u64, x: *const u64) {
         "csel x3, x3, x7, cc",
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
+        // Successively multiply by 2^64 and reduce
         "subs xzr, xzr, xzr",
         "extr x9, x5, x4, #32",
         "adcs xzr, x4, x9",
@@ -153,6 +158,7 @@ pub unsafe extern "C" fn bignum_tomont_p256(z: *mut u64, x: *const u64) {
         "mov x7, #0xffffffff00000001",
         "and x7, x7, x2",
         "adc x6, x6, x7",
+        // Store the result and return
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",

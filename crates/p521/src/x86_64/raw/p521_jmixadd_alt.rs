@@ -55,6 +55,7 @@
 pub unsafe extern "sysv64" fn p521_jmixadd_alt(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and make room on stack for temporary variables
         "push rbx",
         "push rbp",
         "push r12",
@@ -62,7 +63,9 @@ pub unsafe extern "sysv64" fn p521_jmixadd_alt(p3: *mut u64, p1: *const u64, p2:
         "push r14",
         "push r15",
         "sub rsp, 72*7",
+        // Move the input arguments to stable places (two are already there)
         "mov rcx, rdx",
+        // Main code, just a sequence of basic field operations
         "mov rax, [rsi+(2*72)]",
         "mul rax",
         "mov [rsp+432], rax",
@@ -5101,6 +5104,7 @@ pub unsafe extern "sysv64" fn p521_jmixadd_alt(p3: *mut u64, p1: *const u64, p2:
         "sbb r14,0x0",
         "and r14,0x1ff",
         "mov [rsp+(72*4)+0x40],r14",
+        // Test if z_1 = 0 to decide if p1 = 0 (up to projective equivalence)
         "mov rax, [rsi+(2*72)]",
         "mov rbx, [rsi+(2*72)+8]",
         "mov rdx, [rsi+(2*72)+16]",
@@ -5113,6 +5117,9 @@ pub unsafe extern "sysv64" fn p521_jmixadd_alt(p3: *mut u64, p1: *const u64, p2:
         "or rdx, rbp",
         "or rax, [rsi+(2*72)+64]",
         "or rax, rdx",
+        // Multiplex: if p1 <> 0 just copy the computed result from the staging area.
+        // If p1 = 0 then return the point p2 augmented with an extra z = 1
+        // coordinate, hence giving 0 + p2 = p2 for the final result.
         "mov rax, [rsp+(72*0)]",
         "mov rbx, [rcx+0]",
         "cmovz rax, rbx",
@@ -5250,6 +5257,7 @@ pub unsafe extern "sysv64" fn p521_jmixadd_alt(p3: *mut u64, p1: *const u64, p2:
         "mov rax, [rsp+(72*5)+64]",
         "cmovz rax, rbx",
         "mov [rdi+(2*72)+64], rax",
+        // Restore stack and registers
         "add rsp, 72*7",
         "pop r15",
         "pop r14",

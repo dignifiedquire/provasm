@@ -83,12 +83,29 @@ macro_rules! table_offset {
 #[unsafe(naked)]
 pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *const u64, point: *const u64, bscalar: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room for temporaries
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "stp x25, x30, [sp, #-16]!",
         "sub sp, sp, #(45*32+0)",
+        // Move the output pointer to a stable place
         "mov x25, x0",
+        // Copy scalars while recoding all 4-bit nybbles except the top
+        // one (bits 252..255) into signed 4-bit digits. This is essentially
+        // done just by adding the recoding constant 0x0888..888, after
+        // which all digits except the first have an implicit bias of -8,
+        // so 0 -> -8, 1 -> -7, ... 7 -> -1, 8 -> 0, 9 -> 1, ... 15 -> 7.
+        // (We could literally create 2s complement signed nybbles by
+        // XORing with the same constant 0x0888..888 afterwards, but it
+        // doesn't seem to make the end usage any simpler.)
+        //
+        // In order to ensure that the unrecoded top nybble (bits 252..255)
+        // does not become > 8 as a result of carries lower down from the
+        // recoding, we first (conceptually) subtract the group order iff
+        // the top digit of the scalar is > 2^63. In the implementation the
+        // reduction and recoding are combined by optionally using the
+        // modified recoding constant 0x0888...888 + (2^256 - group_order).
         "movz x4, #0xe920",
         "movk x4, #0xa0d9, lsl #16",
         "movk x4, #0x6fb5, lsl #32",
@@ -128,6 +145,11 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "adc x13, x13, x17",
         "stp x10, x11, [sp, #(0*32)]",
         "stp x12, x13, [sp, #(0*32)+16]",
+        // Create table of multiples 1..8 of the general input point at "tab".
+        // Reduce the input coordinates x and y modulo 2^256 - 38 first, for the
+        // sake of definiteness; this is the reduction that will be maintained.
+        // We could slightly optimize the additions because we know the input
+        // point is affine (so Z = 1), but it doesn't seem worth the complication.
         "ldp x10, x11, [x2]",
         "ldp x12, x13, [x2, #16]",
         "adds x14, x10, #38",
@@ -330,33 +352,45 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "adc x10, x10, x3",
         "stp x7, x8, [x22, #0]",
         "stp x9, x10, [x22, #0+16]",
+        // Multiple 2
         "add x22, sp, #(13*32)+1*128",
         "add x23, sp, #(13*32)",
         "bl 5f",
+        // Multiple 3
         "add x22, sp, #(13*32)+2*128",
         "add x23, sp, #(13*32)",
         "add x24, sp, #(13*32)+1*128",
         "bl 7f",
+        // Multiple 4
         "add x22, sp, #(13*32)+3*128",
         "add x23, sp, #(13*32)+1*128",
         "bl 5f",
+        // Multiple 5
         "add x22, sp, #(13*32)+4*128",
         "add x23, sp, #(13*32)",
         "add x24, sp, #(13*32)+3*128",
         "bl 7f",
+        // Multiple 6
         "add x22, sp, #(13*32)+5*128",
         "add x23, sp, #(13*32)+2*128",
         "bl 5f",
+        // Multiple 7
         "add x22, sp, #(13*32)+6*128",
         "add x23, sp, #(13*32)",
         "add x24, sp, #(13*32)+5*128",
         "bl 7f",
+        // Multiple 8
         "add x22, sp, #(13*32)+7*128",
         "add x23, sp, #(13*32)+3*128",
         "bl 5f",
+        // Handle the initialization, starting the loop counter at i = 252
+        // and initializing acc to the sum of the table entries for the
+        // top nybbles of the scalars (the ones with no implicit -8 bias).
         "mov x19, #252",
+        // Index for btable entry...
         "ldr x0, [sp, #(1*32)+24]",
         "lsr x20, x0, #60",
+        // ...and constant-time indexing based on that index
         concat!("adrp x14, ", table_page!()),
         concat!("add x14, x14, ", table_offset!()),
         "mov x0, #1",
@@ -536,8 +570,10 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "stp x6, x7, [sp, #(2*32)+48]",
         "stp x8, x9, [sp, #(2*32)+64]",
         "stp x10, x11, [sp, #(2*32)+80]",
+        // Index for table entry...
         "ldr x0, [sp, #(0*32)+24]",
         "lsr x20, x0, #60",
+        // ...and constant-time indexing based on that index
         "add x22, sp, #(13*32)",
         "mov x0, xzr",
         "mov x1, xzr",
@@ -770,15 +806,20 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "stp x10, x11, [sp, #(9*32)+80]",
         "stp x12, x13, [sp, #(9*32)+96]",
         "stp x14, x15, [sp, #(9*32)+112]",
+        // Add those elements to initialize the accumulator for bit position 252
         "add x22, sp, #(5*32)",
         "add x23, sp, #(9*32)",
         "add x24, sp, #(2*32)",
         "bl 8f",
+        // Main loop with acc = [scalar/2^i] * point + [bscalar/2^i] * basepoint
+        // Start with i = 252 for bits 248..251 and go down four at a time to 3..0
         "2:",
         "sub x19, x19, #4",
+        // Double to acc' = 2 * acc
         "add x22, sp, #(5*32)",
         "add x23, sp, #(5*32)",
         "bl 6f",
+        // Get btable entry, first getting the adjusted bitfield...
         "lsr x0, x19, #6",
         "add x1, sp, #(1*32)",
         "ldr x2, [x1, x0, lsl #3]",
@@ -787,6 +828,7 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "subs x20, x0, #8",
         "cneg x20, x20, cc",
         "csetm x21, cc",
+        // ... then doing constant-time lookup with the appropriate index...
         concat!("adrp x14, ", table_page!()),
         concat!("add x14, x14, ", table_offset!()),
         "mov x0, #1",
@@ -960,6 +1002,19 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "ldp x12, x13, [x14, #80]",
         "csel x10, x10, x12, ne",
         "csel x11, x11, x13, ne",
+        // ... then optionally negating before storing. The table entry
+        // is in precomputed form and we currently have
+        //
+        // [x3;x2;x1;x0] = y - x
+        // [x7;x6;x5;x4] = x + y
+        // [x11;x10;x9;x8] = 2 * d * x * y
+        //
+        // Negation for Edwards curves is -(x,y) = (-x,y), which in this modified
+        // form amounts to swapping the first two fields and negating the third.
+        // The negation does not always fully reduce even mod 2^256-38 in the zero
+        // case, instead giving -0 = 2^256-38. But that is fine since the result is
+        // always fed to a multiplication inside the "pepadd" function below that
+        // handles any 256-bit input.
         "cmp x21, xzr",
         "csel x12, x0, x4, eq",
         "csel x4, x0, x4, ne",
@@ -985,6 +1040,7 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "stp x6, x7, [sp, #(2*32)+48]",
         "stp x8, x9, [sp, #(2*32)+64]",
         "stp x10, x11, [sp, #(2*32)+80]",
+        // Get table entry, first getting the adjusted bitfield...
         "lsr x0, x19, #6",
         "ldr x1, [sp, x0, lsl #3]",
         "lsr x2, x1, x19",
@@ -992,6 +1048,7 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "subs x20, x0, #8",
         "cneg x20, x20, cc",
         "csetm x21, cc",
+        // ... then getting the unadjusted table entry
         "add x22, sp, #(13*32)",
         "mov x0, xzr",
         "mov x1, xzr",
@@ -1216,6 +1273,18 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "ldp x16, x17, [x22, #112]",
         "csel x14, x14, x16, ne",
         "csel x15, x15, x17, ne",
+        // ... then optionally negating before storing. This time the table
+        // entry is extended-projective, and is in registers thus:
+        //
+        // [x3;x2;x1;x0] = X
+        // [x7;x6;x5;x4] = Y
+        // [x11;x10;x9;x8] = Z
+        // [x15;x14;x13;x12] = W
+        //
+        // This time we just need to negate the X and the W fields.
+        // The crude way negation is done can result in values of X or W
+        // (when initially zero before negation) being exactly equal to
+        // 2^256-38, but the "pepadd" function handles that correctly.
         "eor x0, x0, x21",
         "eor x1, x1, x21",
         "eor x2, x2, x21",
@@ -1242,26 +1311,39 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "stp x10, x11, [sp, #(9*32)+80]",
         "stp x12, x13, [sp, #(9*32)+96]",
         "stp x14, x15, [sp, #(9*32)+112]",
+        // Double to acc' = 4 * acc
         "add x22, sp, #(5*32)",
         "add x23, sp, #(5*32)",
         "bl 6f",
+        // Add tabent := tabent + btabent
         "add x22, sp, #(9*32)",
         "add x23, sp, #(9*32)",
         "add x24, sp, #(2*32)",
         "bl 8f",
+        // Double to acc' = 8 * acc
         "add x22, sp, #(5*32)",
         "add x23, sp, #(5*32)",
         "bl 6f",
+        // Double to acc' = 16 * acc
         "add x22, sp, #(5*32)",
         "add x23, sp, #(5*32)",
         "bl 5f",
+        // Add table entry, acc := acc + tabent
         "add x22, sp, #(5*32)",
         "add x23, sp, #(5*32)",
         "add x24, sp, #(9*32)",
         "bl 7f",
+        // Loop down
         "cbnz x19, 2b",
+        // Modular inverse setup
         "add x0, sp, #(9*32)",
         "add x1, sp, #(5*32)+64",
+        // Inline copy of bignum_inv_p25519, identical except for stripping out
+        // the prologue and epilogue saving and restoring registers and making
+        // and reclaiming room on the stack. For more details and explanations see
+        // "arm/curve25519/bignum_inv_p25519.S". Note that the stack it uses for
+        // its own temporaries is 128 bytes, so it has no effect on variables
+        // that are needed in the rest of our computation here: res, acc, tabent.
         "mov x20, x0",
         "mov x10, #0xffffffffffffffed",
         "mov x11, #0xffffffffffffffff",
@@ -2290,6 +2372,7 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "mov x4, x20",
         "stp x0, x1, [x4]",
         "stp x2, x5, [x4, #16]",
+        // Store result. Note that these are the only reductions mod 2^255-19
         "mov x22, x25",
         "add x23, sp, #(5*32)",
         "add x24, sp, #(9*32)",
@@ -2656,12 +2739,18 @@ pub unsafe extern "C" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *co
         "and x10, x10, #0x7fffffffffffffff",
         "stp x7, x8, [x22, #0]",
         "stp x9, x10, [x22, #0+16]",
+        // Restore stack and registers
         "add sp, sp, #(45*32+0)",
         "ldp x25, x30, [sp], #16",
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // ****************************************************************************
+        // Localized versions of subroutines.
+        // These are close to the standalone functions "edwards25519_epdouble" etc.,
+        // but are only maintaining reduction modulo 2^256 - 38, not 2^255 - 19.
+        // ****************************************************************************
         "5:",
         "sub sp, sp, #(5*32+0)",
         "ldp x3, x4, [x23, #0]",

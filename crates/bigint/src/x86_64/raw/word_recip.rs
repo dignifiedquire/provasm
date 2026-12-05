@@ -45,15 +45,23 @@
 pub unsafe extern "sysv64" fn word_recip(a: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Scale the input down: b overestimates a/2^16 with b <= 2^48 and
+        // x underestimates 2^64/b with b * x =~= 2^64, accurate to ~2 bits.
         "mov rsi, rdi",
         "mov rcx, 0x1FFFFFFFFFFFF",
         "shr rsi, 16",
         "xor rcx, rsi",
         "inc rsi",
         "shr rcx, 32",
+        // Suppose x = 2^64/b * (1 - e). and get scaled error d = 2^64 * e
         "mov rdx, rsi",
         "imul rdx, rcx",
         "neg rdx",
+        // Rescale to give c = 2^15 * e (so c <= 2^13) and compute
+        // e + e^2 + e^3 + e^4 = (1 + e^2) (e + e^2)
+        // = (2^30 + c^2) * (2^15 * c + c^2) / 2^60
+        // and then x * (1 + e + e^2 + e^3 + e^4)
+        // = (2^30 * x + x * (2^30 + c^2) * (2^30 * c + c^2) / 2^30) / 2^30
         "mov rax, rdx",
         "shr rax, 49",
         "imul rax, rax",
@@ -66,6 +74,8 @@ pub unsafe extern "sysv64" fn word_recip(a: u64) -> u64 {
         "shl rcx, 30",
         "add rcx, rax",
         "shr rcx, 30",
+        // Now b * x =~= 2^64, accurate to ~10 bits.
+        // Do a 64-bit Newton step, scaling up x by 16 bits in the process.
         "mov rdx, rsi",
         "imul rdx, rcx",
         "neg rdx",
@@ -74,6 +84,8 @@ pub unsafe extern "sysv64" fn word_recip(a: u64) -> u64 {
         "shl rcx, 16",
         "shr rdx, 24",
         "add rcx, rdx",
+        // Now b * x =~= 2^80, accurate to ~20 bits.
+        // Do a 64-bit Newton step, scaling up x by 31 bits in the process
         "mov rdx, rsi",
         "imul rdx, rcx",
         "neg rdx",
@@ -82,6 +94,11 @@ pub unsafe extern "sysv64" fn word_recip(a: u64) -> u64 {
         "shl rcx, 31",
         "shr rdx, 17",
         "add rcx, rdx",
+        // Now a * x =~= 2^127, accurate to ~40 bits. Do a Newton step at full size.
+        // Instead of literally negating the product (h,l) we complement bits in
+        // the extracted bitfield, which is close enough and a bit faster.
+        // At the end we also shift x one more bit left, losing the known-1 top bit
+        // so that a * (2^64 + x) =~= 2^128.
         "mov rax, rdi",
         "mul rcx",
         "shrd rax, rdx, 60",
@@ -92,12 +109,15 @@ pub unsafe extern "sysv64" fn word_recip(a: u64) -> u64 {
         "shl rcx, 1",
         "shr rax, 33",
         "add rcx, rax",
+        // Test if (x' + 1) * a < 2^128 where x' = 2^64 + x, catching the special
+        // case where x + 1 would wrap, corresponding to input a = 2^63.
         "add rcx, 1",
         "mov rax, rdi",
         "sbb rcx, 0",
         "mul rcx",
         "mov rax, rcx",
         "add rdx, rdi",
+        // Select either x or x + 1 accordingly as the final answer
         "sbb rax, 0",
         "ret",
     )

@@ -46,13 +46,18 @@
 pub unsafe extern "sysv64" fn bignum_sub(p: u64, z: *mut u64, m: u64, x: *const u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Zero the main index counter for both branches
         "xor r10, r10",
+        // First clamp the two input sizes m := min(p,m) and n := min(p,n) since
+        // we'll never need words past the p'th. Can now assume m <= p and n <= p.
+        // Then compare the modified m and n and branch accordingly
         "cmp rdi, rdx",
         "cmovc rdx, rdi",
         "cmp rdi, r8",
         "cmovc r8, rdi",
         "cmp rdx, r8",
         "jc 7f",
+        // The case where x is longer or of the same size (p >= m >= n)
         "sub rdi, rdx",
         "sub rdx, r8",
         "inc rdx",
@@ -85,6 +90,7 @@ pub unsafe extern "sysv64" fn bignum_sub(p: u64, z: *mut u64, m: u64, x: *const 
         "6:",
         "neg rax",
         "ret",
+        // The case where y is longer (p >= n > m)
         "7:",
         "sub rdi, r8",
         "sub r8, rdx",

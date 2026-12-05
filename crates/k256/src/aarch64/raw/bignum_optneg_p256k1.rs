@@ -36,15 +36,20 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_optneg_p256k1(z: *mut u64, p: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the 4 digits of x and let c be an OR of all the digits
         "ldp x3, x4, [x2]",
         "orr x7, x3, x4",
         "ldp x5, x6, [x2, #16]",
         "orr x7, x7, x5",
         "orr x7, x7, x6",
+        // Turn p into a strict bitmask. Force it to zero if the input is zero,
+        // to avoid giving -0 = p_256k1, which is not reduced though correct modulo.
         "cmp x1, xzr",
         "csetm x1, ne",
         "cmp x7, xzr",
         "csel x1, xzr, x1, eq",
+        // We want z := if p then (2^256 - 4294968273) - x else x
+        // which is: [if p then ~x else x] - [if p then 4294968272 else 0]
         "mov x7, #976",
         "orr x7, x7, #0x100000000",
         "and x7, x7, x1",
@@ -56,6 +61,7 @@ pub unsafe extern "C" fn bignum_optneg_p256k1(z: *mut u64, p: u64, x: *const u64
         "sbcs x5, x5, xzr",
         "eor x6, x6, x1",
         "sbc x6, x6, xzr",
+        // Write back result and return
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",

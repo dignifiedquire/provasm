@@ -36,14 +36,18 @@
 pub unsafe extern "sysv64" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Zero a register, which also makes sure we don't get a fake carry-in
         "xor ebp, ebp",
+        // Do the zeroth row, which is a bit different
         "mov rdx, [rcx]",
         "mulx r9, r8, [rsi]",
         "mulx r10, rax, [rsi+8]",
@@ -53,6 +57,7 @@ pub unsafe extern "sysv64" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *
         "mulx r12, rax, [rsi+24]",
         "adc r11, rax",
         "adc r12, rbp",
+        // Add row 1
         "xor ebp, ebp",
         "mov rdx, [rcx+8]",
         "mulx rbx, rax, [rsi]",
@@ -68,6 +73,7 @@ pub unsafe extern "sysv64" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *
         "adcx r12, rax",
         "adox r13, rbp",
         "adcx r13, rbp",
+        // Add row 2
         "xor ebp, ebp",
         "mov rdx, [rcx+16]",
         "mulx rbx, rax, [rsi]",
@@ -83,6 +89,7 @@ pub unsafe extern "sysv64" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *
         "adcx r13, rax",
         "adox r14, rbp",
         "adcx r14, rbp",
+        // Add row 3
         "xor ebp, ebp",
         "mov rdx, [rcx+24]",
         "mulx rbx, rax, [rsi]",
@@ -98,6 +105,9 @@ pub unsafe extern "sysv64" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *
         "adcx r14, rax",
         "adox r15, rbp",
         "adcx r15, rbp",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [r15,r14,r13,r12] and l = [r11,r10,r9,r8]
+        // and this is == 4294968273 * h + l (mod p_256k1)
         "mov rdx, 4294968273",
         "xor ebp, ebp",
         "mulx rbx, rax, r12",
@@ -113,21 +123,28 @@ pub unsafe extern "sysv64" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *
         "adcx r11, rax",
         "adox r12, rbp",
         "adcx r12, rbp",
+        // Now we have reduced to 5 digits, 2^256 * h + l = [r12,r11,r10,r9,r8]
+        // Use q = h + 1 as the initial quotient estimate, either right or 1 too big.
         "lea rax, [r12+1]",
         "mulx rbx, rax, rax",
         "add r8, rax",
         "adc r9, rbx",
         "adc r10, rbp",
         "adc r11, rbp",
+        // Now the effective answer is 2^256 * (CF - 1) + [r11,r10,r9,r8]
+        // So we correct if CF = 0 by subtracting 4294968273, i.e. by
+        // adding p_256k1 to the "full" answer
         "cmovc rdx, rbp",
         "sub r8, rdx",
         "sbb r9, rbp",
         "sbb r10, rbp",
         "sbb r11, rbp",
+        // Write everything back
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

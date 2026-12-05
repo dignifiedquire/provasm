@@ -43,6 +43,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn p384_montjadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room on stack for temporary variables
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
@@ -6419,6 +6420,7 @@ pub unsafe extern "C" fn p384_montjadd(p3: *mut u64, p1: *const u64, p2: *const 
         "stp x12, x13, [x27, #96]",
         "stp x14, x15, [x27, #112]",
         "stp x16, x17, [x27, #128]",
+        // Restore stack and registers
         "add sp, sp, #(48*8+0)",
         "ldp x27, xzr, [sp], #16",
         "ldp x25, x26, [sp], #16",

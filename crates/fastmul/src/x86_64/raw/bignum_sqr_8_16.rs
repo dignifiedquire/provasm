@@ -35,11 +35,13 @@
 pub unsafe extern "sysv64" fn bignum_sqr_8_16(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Do the multiplication
         "xor ebp, ebp",
         "mov rdx, [rsi]",
         "mulx rax, r9, [rsi+8]",
@@ -210,6 +212,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_8_16(z: *mut u64, x: *const u64) {
         "adcx r15, rbp",
         "adox r15, rbp",
         "mov [rdi+120], r15",
+        // Real epilog
         "pop r15",
         "pop r14",
         "pop r13",

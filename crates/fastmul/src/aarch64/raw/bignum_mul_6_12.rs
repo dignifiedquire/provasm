@@ -36,6 +36,7 @@
 pub unsafe extern "C" fn bignum_mul_6_12(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         "stp x19, x20, [sp, #-16]!",
+        // Multiply the low halves using ADK 3x3->6
         "ldp x3, x4, [x1]",
         "ldp x6, x7, [x2]",
         "ldr x5, [x1, #16]",
@@ -105,6 +106,7 @@ pub unsafe extern "C" fn bignum_mul_6_12(z: *mut u64, x: *const u64, y: *const u
         "stp x20, x15, [x0]",
         "stp x16, x17, [x0, #16]",
         "stp x19, x9, [x0, #32]",
+        // Multiply the high halves using ADK 3x3->6
         "ldp x3, x4, [x1,#24]",
         "ldp x6, x7, [x2,#24]",
         "ldr x5, [x1, #40]",
@@ -182,6 +184,9 @@ pub unsafe extern "C" fn bignum_mul_6_12(z: *mut u64, x: *const u64, y: *const u
         "stp x20, x15, [x0, #48]",
         "stp x16, x17, [x0, #64]",
         "stp x19, x9, [x0, #80]",
+        // Compute t,[a2,a1,a0] = x_hi - x_lo
+        // and s,[b2,b1,b0] = y_lo - y_hi
+        // sign-magnitude differences
         "ldr x13, [x1]",
         "subs x3, x3, x13",
         "ldr x13, [x1,#8]",
@@ -208,7 +213,9 @@ pub unsafe extern "C" fn bignum_mul_6_12(z: *mut u64, x: *const u64, y: *const u
         "sbcs x7, x7, x1",
         "eor x8, x8, x1",
         "sbc x8, x8, x1",
+        // Save the correct sign for the sub-product
         "eor x1, x1, x13",
+        // Now yet another 3x3->6 ADK core, but not writing back, keeping s0..s5
         "mul x20, x3, x6",
         "mul x10, x4, x7",
         "mul x11, x5, x8",
@@ -271,6 +278,7 @@ pub unsafe extern "C" fn bignum_mul_6_12(z: *mut u64, x: *const u64, y: *const u
         "eor x11, x11, x10",
         "adcs x19, x19, x11",
         "adc x9, x9, x10",
+        // Now accumulate the positive mid-terms as [u5,u4,u3,u2,u1,u0]
         "ldp x3, x4, [x0]",
         "ldp x6, x7, [x0,#48]",
         "adds x3, x3, x6",
@@ -282,8 +290,13 @@ pub unsafe extern "C" fn bignum_mul_6_12(z: *mut u64, x: *const u64, y: *const u
         "ldp x11, x12, [x0,#80]",
         "adcs x7, x7, x11",
         "adcs x8, x8, x12",
+        // Stop the carry here so we can reintroduce it, taking into account the
+        // effective addition of s from sign-extension below. Note that we get
+        // a duplicated word c+carry beyond the first one, so this upper part is
+        // of the form [d,d,t].
         "adcs x13, x1, xzr",
         "adc x2, x1, xzr",
+        // Add in the sign-adjusted complex term
         "adds xzr, x1, #1",
         "eor x20, x20, x1",
         "adcs x3, x20, x3",
@@ -300,11 +313,13 @@ pub unsafe extern "C" fn bignum_mul_6_12(z: *mut u64, x: *const u64, y: *const u
         "adcs x10, x10, x13",
         "adcs x11, x11, x2",
         "adc x12, x12, x2",
+        // Store it back
         "str x3, [x0,#24]",
         "stp x4, x5, [x0,#32]",
         "stp x6, x7, [x0,#48]",
         "stp x8, x10, [x0,#64]",
         "stp x11, x12, [x0,#80]",
+        // Restore regs and return
         "ldp x19, x20, [sp], #16",
         "ret",
     )

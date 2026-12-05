@@ -44,12 +44,15 @@
 pub unsafe extern "sysv64" fn bignum_mux16(k: u64, z: *mut u64, xs: *const u64, i: u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Copy size into decrementable counter, or skip everything if k = 0
         "test rdi, rdi",
         "jz 3f",
         "mov r10, rdi",
+        // Multiply i by k so we can compare pointer offsets directly with it
         "mov rax, rcx",
         "mov rcx, rdx",
         "mul rdi",
+        // Main loop
         "2:",
         "mov rdx, [rcx]",
         "mov r9, rdi",

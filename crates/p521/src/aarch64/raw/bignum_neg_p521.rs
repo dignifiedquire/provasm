@@ -34,6 +34,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_neg_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the 9 digits of x and generate p = the OR of them all
         "ldp x3, x4, [x1]",
         "orr x9, x3, x4",
         "ldp x5, x6, [x1, #16]",
@@ -47,8 +48,12 @@ pub unsafe extern "C" fn bignum_neg_p521(z: *mut u64, x: *const u64) {
         "orr x2, x2, x11",
         "ldr x11, [x1, #64]",
         "orr x2, x2, x11",
+        // Turn p into a bitmask for "input is nonzero", so that we avoid doing
+        // -0 = p_521 and hence maintain strict modular reduction
         "cmp x2, #0",
         "csetm x2, ne",
+        // Since p_521 is all 1s, the subtraction is just an exclusive-or with p
+        // to give an optional inversion, with a slight fiddle for the top digit.
         "eor x3, x3, x2",
         "eor x4, x4, x2",
         "eor x5, x5, x2",
@@ -59,6 +64,7 @@ pub unsafe extern "C" fn bignum_neg_p521(z: *mut u64, x: *const u64) {
         "eor x10, x10, x2",
         "and x2, x2, #0x1FF",
         "eor x11, x11, x2",
+        // Write back the result and return
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "stp x7, x8, [x0, #32]",

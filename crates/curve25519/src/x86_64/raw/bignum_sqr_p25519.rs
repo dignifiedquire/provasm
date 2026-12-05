@@ -34,18 +34,24 @@
 pub unsafe extern "sysv64" fn bignum_sqr_p25519(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Compute [r15;r8] = [00] which we use later, but mainly
+        // set up an initial window [r14;...;r9] = [23;03;01]
         "mov rdx, [rsi]",
         "mulx r15, r8, rdx",
         "mulx r10, r9, [rsi+8]",
         "mulx r12, r11, [rsi+24]",
         "mov rdx, [rsi+16]",
         "mulx r14, r13, [rsi+24]",
+        // Clear our zero register, and also initialize the flags for the carry chain
         "xor ebx, ebx",
+        // Chain in the addition of 02 + 12 + 13 to that window (no carry-out possible)
+        // This gives all the "heterogeneous" terms of the squaring ready to double
         "mulx rcx, rax, [rsi]",
         "adcx r10, rax",
         "adox r11, rcx",
@@ -59,6 +65,8 @@ pub unsafe extern "sysv64" fn bignum_sqr_p25519(z: *mut u64, x: *const u64) {
         "adcx r13, rbx",
         "adox r14, rbx",
         "adc r14, rbx",
+        // Double and add to the 00 + 11 + 22 + 33 terms, while also
+        // pre-estimating the quotient from early results.
         "xor ebx, ebx",
         "adcx r9, r9",
         "adox r9, r15",
@@ -87,6 +95,11 @@ pub unsafe extern "sysv64" fn bignum_sqr_p25519(z: *mut u64, x: *const u64) {
         "shld rcx, rdx, 1",
         "lea rbx, [rcx+1]",
         "imul rbx, 19",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [r15,r14,r13,r12] and l = [r11,r10,r9,r8]
+        // and this is == 38 * h + l (mod p_25519)
+        // We add in the precalculated 19 * q as well.
+        // This is kept in 4 words since we have enough information there.
         "xor eax, eax",
         "adox r8, rbx",
         "mov edx, 38",
@@ -101,20 +114,29 @@ pub unsafe extern "sysv64" fn bignum_sqr_p25519(z: *mut u64, x: *const u64) {
         "adox r11, rcx",
         "mulx rcx, rax, r15",
         "adc r11, rax",
+        // We still haven't made the -2^255 * q contribution yet. Since we
+        // are now safely in 4 words we just need a single bit of q, and we
+        // can actually use the LSB of rcx = 19 * q since 19 is odd. And we
+        // don't literally need to subtract, just to see whether we would
+        // have a top 1 bit if we did, meaning we need to correct in the
+        // last step by adding 2^255 - 19.
         "xor ecx, ecx",
         "shl rbx, 63",
         "cmp r11, rbx",
         "mov eax, 19",
         "cmovns rax, rcx",
+        // Now make that possible correction and finally mask to 255 bits
         "sub r8, rax",
         "sbb r9, rcx",
         "sbb r10, rcx",
         "sbb r11, rcx",
         "btr r11, 63",
+        // Write everything back
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

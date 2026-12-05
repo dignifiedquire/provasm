@@ -63,11 +63,18 @@ macro_rules! table_offset {
 #[unsafe(naked)]
 pub unsafe extern "C" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room for temporaries
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "sub sp, sp, #(14*32+0)",
+        // Move the output pointer to a stable place
         "mov x23, x0",
+        // Copy the input scalar x to its local variable while reducing it
+        // modulo 2^252 + m where m = 27742317777372353535851937790883648493;
+        // this is the order of the basepoint so this doesn't change the result.
+        // First do q = floor(x/2^252) and x' = x - q * (2^252 + m), which gives
+        // an initial result -15 * m <= x' < 2^252
         "ldp x10, x11, [x1]",
         "ldp x12, x13, [x1, #16]",
         "lsr x9, x13, #60",
@@ -90,6 +97,11 @@ pub unsafe extern "C" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *cons
         "sbcs x11, x11, x3",
         "sbcs x12, x12, x4",
         "sbcs x13, x13, x5",
+        // If x' < 0 then just directly negate it; this makes sure the
+        // reduced argument is strictly 0 <= x' < 2^252, but now we need
+        // to record (done via bit 255 of the reduced scalar, which is
+        // ignored in the main loop) when we negated so we can flip
+        // the sign of the eventual point to compensate.
         "csetm x9, cc",
         "adds xzr, x9, x9",
         "eor x10, x10, x9",
@@ -102,10 +114,20 @@ pub unsafe extern "C" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *cons
         "adc x13, x13, xzr",
         "and x9, x9, #0x8000000000000000",
         "orr x13, x13, x9",
+        // And before we store the scalar, test and reset bit 251 to
+        // initialize the main loop just below.
         "stp x10, x11, [sp, #(0*32)]",
         "tst x13, #0x0800000000000000",
         "bic x13, x13, #0x0800000000000000",
         "stp x12, x13, [sp, #(0*32)+16]",
+        // The main part of the computation is in extended-projective coordinates
+        // (X,Y,Z,T), representing an affine point on the edwards25519 curve
+        // (x,y) via x = X/Z, y = Y/Z and x * y = T/Z (so X * Y = T * Z).
+        // In comments B means the standard basepoint (x,4/5) =
+        // (0x216....f25d51a,0x6666..666658).
+        //
+        // Initialize accumulator "acc" to either 0 or 2^251 * B depending on
+        // bit 251 of the (reduced) scalar. That leaves bits 0..250 to handle.
         concat!("adrp x19, ", table_page!()),
         concat!("add x19, x19, ", table_offset!()),
         "ldp x0, x1, [x19]",
@@ -141,10 +163,26 @@ pub unsafe extern "C" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *cons
         "csel x0, x0, x2, eq",
         "csel x1, x1, x3, eq",
         "stp x0, x1, [sp, #(4*32)+7*16]",
+        // The counter "i" tracks the bit position for which the scalar has
+        // already been absorbed, starting at 0 and going up in chunks of 4.
+        //
+        // The pointer "tab" points at the current block of the table for
+        // multiples (2^i * j) * B at the current bit position i; 1 <= j <= 8.
+        //
+        // The bias is always either 0 and 1 and needs to be added to the
+        // partially processed scalar implicitly. This is used to absorb 4 bits
+        // of scalar per iteration from 3-bit table indexing by exploiting
+        // negation: (16 * h + l) * B = (16 * (h + 1) - (16 - l)) * B is used
+        // when l >= 9. Note that we can't have any bias left over at the
+        // end because we made sure bit 251 is clear in the reduced scalar.
         "mov x20, 0",
         "add x19, x19, #192",
         "mov x21, xzr",
+        // Start of the main loop, repeated 63 times for i = 0, 4, 8, ..., 248
         "2:",
+        // Look at the next 4-bit field "bf", adding the previous bias as well.
+        // Choose the table index "ix" as bf when bf <= 8 and 16 - bf for bf >= 9,
+        // setting the bias to 1 for the next iteration in the latter case.
         "lsr x0, x20, #6",
         "ldr x2, [sp, x0, lsl #3]",
         "lsr x2, x2, x20",
@@ -156,6 +194,10 @@ pub unsafe extern "C" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *cons
         "sub x0, x0, x22",
         "cmp x21, xzr",
         "csel x22, x0, x22, ne",
+        // Perform constant-time lookup in the table to get element number "ix".
+        // The table entry for the affine point (x,y) is actually a triple
+        // (y - x,x + y,2 * d * x * y) to precompute parts of the addition.
+        // Note that "ix" can be 0, so we set up the appropriate identity first.
         "mov x0, #1",
         "mov x1, xzr",
         "mov x2, xzr",
@@ -328,6 +370,22 @@ pub unsafe extern "C" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *cons
         "csel x10, x10, x12, ne",
         "csel x11, x11, x13, ne",
         "add x19, x19, #96",
+        // We now have the triple from the table in registers as follows
+        //
+        // [x3;x2;x1;x0] = y - x
+        // [x7;x6;x5;x4] = x + y
+        // [x11;x10;x9;x8] = 2 * d * x * y
+        //
+        // In case bias = 1 we need to negate this. For Edwards curves
+        // -(x,y) = (-x,y), i.e. we need to negate the x coordinate.
+        // In this processed encoding, that amounts to swapping the
+        // first two fields and negating the third.
+        //
+        // The optional negation here also pretends bias = 0 whenever
+        // ix = 0 so that it doesn't need to handle the case of zero
+        // inputs, since no non-trivial table entries are zero. Note
+        // that in the zero case the whole negation is trivial, and
+        // so indeed is the swapping.
         "cmp x21, #0",
         "csel x12, x0, x4, eq",
         "csel x13, x1, x5, eq",
@@ -356,6 +414,12 @@ pub unsafe extern "C" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *cons
         "csel x2, x2, x10, ne",
         "csel x3, x3, x11, ne",
         "stp x2, x3, [sp, #(1*32)+80]",
+        // Extended-projective and precomputed mixed addition.
+        // This is effectively the same as calling the standalone
+        // function edwards25519_pepadd_alt(acc,acc,tabent), but we
+        // only retain slightly weaker normalization < 2 * p_25519
+        // throughout the inner loop, so the computation is
+        // slightly different, and faster overall.
         "ldp x3, x4, [sp, #(6*32)]",
         "adds x3, x3, x3",
         "adcs x4, x4, x4",
@@ -1670,9 +1734,16 @@ pub unsafe extern "C" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *cons
         "adc x10, x10, x3",
         "stp x7, x8, [sp, #(7*32)]",
         "stp x9, x10, [sp, #(7*32)+16]",
+        // End of the main loop; move on by 4 bits.
         "add x20, x20, 4",
         "cmp x20, 252",
         "bcc 2b",
+        // Insert the optional negation of the projective X coordinate, and
+        // so by extension the final affine x coordinate x = X/Z and thus
+        // the point P = (x,y). We only know X < 2 * p_25519, so we do the
+        // negation as 2 * p_25519 - X to keep it nonnegative. From this
+        // point on we don't need any normalization of the coordinates
+        // except for making sure that they fit in 4 digits.
         "ldp x0, x1, [sp, #(4*32)]",
         "ldp x2, x3, [sp, #(4*32)+16]",
         "mov x4, #0xffffffffffffffda",
@@ -1689,8 +1760,18 @@ pub unsafe extern "C" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *cons
         "csel x3, x7, x3, ne",
         "stp x0, x1, [sp, #(4*32)]",
         "stp x2, x3, [sp, #(4*32)+16]",
+        // Now we need to map out of the extended-projective representation
+        // (X,Y,Z,W) back to the affine form (x,y) = (X/Z,Y/Z). This means
+        // first calling the modular inverse to get w_3 = 1/z_3.
         "add x0, sp, #(7*32)",
         "add x1, sp, #(6*32)",
+        // Inline copy of bignum_inv_p25519, identical except for stripping out
+        // the prologue and epilogue saving and restoring registers and making
+        // and reclaiming room on the stack. For more details and explanations see
+        // "arm/curve25519/bignum_inv_p25519.S". Note that the stack it uses for
+        // its own temporaries is 128 bytes, so it has no effect on variables
+        // that are needed in the rest of our computation here: res, w_3, x_3
+        // and y_3.
         "mov x20, x0",
         "mov x10, #0xffffffffffffffed",
         "mov x11, #0xffffffffffffffff",
@@ -2719,6 +2800,10 @@ pub unsafe extern "C" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *cons
         "mov x4, x20",
         "stp x0, x1, [x4]",
         "stp x2, x5, [x4, #16]",
+        // The final result is x = X * inv(Z), y = Y * inv(Z).
+        // These are the only operations in the whole computation that
+        // fully reduce modulo p_25519 since now we want the canonical
+        // answer as output.
         "ldp x3, x4, [sp, #(4*32)]",
         "ldp x5, x6, [sp, #(7*32)]",
         "umull x7, w3, w5",
@@ -3079,6 +3164,7 @@ pub unsafe extern "C" fn edwards25519_scalarmulbase(res: *mut u64, scalar: *cons
         "and x10, x10, #0x7fffffffffffffff",
         "stp x7, x8, [x23, #(1*32)]",
         "stp x9, x10, [x23, #(1*32)+16]",
+        // Restore stack and registers
         "add sp, sp, #(14*32+0)",
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",

@@ -67,6 +67,9 @@
 pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // The Windows version literally calls the standard ABI version.
+        // This simplifies the proofs since subroutine offsets are fixed.
+        // Real start of the standard ABI code.
         "push r15",
         "push r14",
         "push r13",
@@ -74,7 +77,10 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "push rbp",
         "push rbx",
         "sub rsp, 56*48",
+        // Preserve the "res" input argument; others get processed early.
         "mov [rsp+(55*48)], rdi",
+        // Reduce the input scalar mod n_384, i.e. conditionally subtract n_384.
+        // Store it to "scalarb".
         "mov r8, [rsi]",
         "mov rax, 0xecec196accc52973",
         "sub r8, rax",
@@ -103,6 +109,7 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "mov [rsp+(0*48)+24], r11",
         "mov [rsp+(0*48)+32], r12",
         "mov [rsp+(0*48)+40], r13",
+        // Set the tab[0] table entry to the input point = 1 * P
         "mov rax, [rdx]",
         "mov [rsp+(7*48)], rax",
         "mov rax, [rdx+8]",
@@ -139,6 +146,7 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "mov [rsp+(7*48)+128], rax",
         "mov rax, [rdx+136]",
         "mov [rsp+(7*48)+136], rax",
+        // Compute and record tab[1] = 2 * p, ..., tab[15] = 16 * P
         "lea rdi, [rsp+(7*48)+(3*48)*1]",
         "lea rsi, [rsp+(7*48)]",
         "call 4f",
@@ -191,6 +199,16 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "lea rdi, [rsp+(7*48)+(3*48)*15]",
         "lea rsi, [rsp+(7*48)+(3*48)*7]",
         "call 4f",
+        // Add the recoding constant sum_i(16 * 32^i) to the scalar to allow signed
+        // digits. The digits of the constant, in lowest-to-highest order, are as
+        // follows; they are generated dynamically to use fewer large constant loads.
+        //
+        // 0x0842108421084210
+        // 0x1084210842108421
+        // 0x2108421084210842
+        // 0x4210842108421084
+        // 0x8421084210842108
+        // 0x0842108421084210
         "mov rax, 0x1084210842108421",
         "mov rcx, rax",
         "shr rax, 1",
@@ -211,6 +229,8 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "adc r13, rax",
         "sbb rdi, rdi",
         "neg rdi",
+        // Record the top bitfield in rdi then shift the whole scalar left 4 bits
+        // to align the top of the next bitfield with the MSB (bits 379..383).
         "shld rdi, r13, 4",
         "shld r13, r12, 4",
         "shld r12, r11, 4",
@@ -224,6 +244,12 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "mov [rsp+(0*48)+24], r11",
         "mov [rsp+(0*48)+32], r12",
         "mov [rsp+(0*48)+40], r13",
+        // Initialize the accumulator to the corresponding entry using constant-time
+        // lookup in the table. This top digit, uniquely, is not recoded so there is
+        // no sign adjustment to make. On the x86 integer side we don't have enough
+        // registers to hold all the fields; this could be better done with SIMD
+        // registers anyway. So we do x and z coordinates in one sweep, y in another
+        // (this is a rehearsal for below where we might need to negate the y).
         "xor eax, eax",
         "xor ebx, ebx",
         "xor ecx, ecx",
@@ -580,6 +606,9 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "mov [rsp+(1*48)+72], rdx",
         "mov [rsp+(1*48)+80], r8",
         "mov [rsp+(1*48)+88], r9",
+        // Main loop over size-5 bitfields: double 5 times then add signed digit
+        // At each stage we shift the scalar left by 5 bits so we can simply pick
+        // the top 5 bits as the bitfield, saving some fiddle over indexing.
         "mov ebp, 380",
         "2:",
         "sub rbp, 5",
@@ -598,6 +627,7 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "lea rsi, [rsp+(1*48)]",
         "lea rdi, [rsp+(1*48)]",
         "call 4f",
+        // Choose the bitfield and adjust it to sign and magnitude
         "mov r8, [rsp+(0*48)]",
         "mov r9, [rsp+(0*48)+8]",
         "mov r10, [rsp+(0*48)+16]",
@@ -622,6 +652,8 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "sbb rsi, rsi",
         "xor rdi, rsi",
         "sub rdi, rsi",
+        // Conditionally select the table entry tab[i-1] = i * P in constant time
+        // Again, this is done in two sweeps, first doing x and z then y.
         "xor eax, eax",
         "xor ebx, ebx",
         "xor ecx, ecx",
@@ -972,6 +1004,11 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "cmovz rdx, [rsp+(7*48)+(3*48)*(16-1)+72]",
         "cmovz r8, [rsp+(7*48)+(3*48)*(16-1)+80]",
         "cmovz r9, [rsp+(7*48)+(3*48)*(16-1)+88]",
+        // Store it to "tabent" with the y coordinate optionally negated.
+        // This is done carefully to give coordinates < p_384 even in
+        // the degenerate case y = 0 (when z = 0 for points on the curve).
+        // The digits of the prime p_384 are generated dynamically from
+        // the zeroth via not/lea to reduce the number of constant loads.
         "mov r10, rax",
         "or r10, rbx",
         "mov r11, rcx",
@@ -1007,12 +1044,15 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "mov [rsp+(4*48)+72], rdx",
         "mov [rsp+(4*48)+80], r8",
         "mov [rsp+(4*48)+88], r9",
+        // Add to the accumulator
         "lea rdx, [rsp+(4*48)]",
         "lea rsi, [rsp+(1*48)]",
         "lea rdi, [rsp+(1*48)]",
         "call 3f",
         "test rbp, rbp",
         "jne 2b",
+        // That's the end of the main loop, and we just need to copy the
+        // result in "acc" to the output.
         "mov rdi, [rsp+(55*48)]",
         "mov rax, [rsp+(1*48)]",
         "mov [rdi], rax",
@@ -1050,6 +1090,7 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "mov [rdi+128], rax",
         "mov rax, [rsp+(1*48)+136]",
         "mov [rdi+136], rax",
+        // Restore stack and registers and return
         "add rsp, 56*48",
         "pop rbx",
         "pop rbp",
@@ -1058,6 +1099,7 @@ pub unsafe extern "sysv64" fn p384_montjscalarmul(res: *mut u64, scalar: *const 
         "pop r14",
         "pop r15",
         "ret",
+        // Local copies of subroutines, complete clones at the moment
         "3:",
         "push rbx",
         "push rbp",

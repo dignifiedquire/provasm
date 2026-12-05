@@ -43,14 +43,17 @@
 pub unsafe extern "sysv64" fn bignum_demont_p384_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push r12",
         "push r13",
+        // Set up an initial window [r13,r12,r11,r10,r9,r8] = x
         "mov r8, [rsi]",
         "mov r9, [rsi+8]",
         "mov r10, [rsi+16]",
         "mov r11, [rsi+24]",
         "mov r12, [rsi+32]",
         "mov r13, [rsi+40]",
+        // Montgomery reduce window 0
         "mov rcx, r8",
         "shl rcx, 32",
         "add rcx, r8",
@@ -70,6 +73,7 @@ pub unsafe extern "sysv64" fn bignum_demont_p384_alt(z: *mut u64, x: *const u64)
         "sbb r13, 0",
         "mov r8, rcx",
         "sbb r8, 0",
+        // Montgomery reduce window 1
         "mov rcx, r9",
         "shl rcx, 32",
         "add rcx, r9",
@@ -89,6 +93,7 @@ pub unsafe extern "sysv64" fn bignum_demont_p384_alt(z: *mut u64, x: *const u64)
         "sbb r8, 0",
         "mov r9, rcx",
         "sbb r9, 0",
+        // Montgomery reduce window 2
         "mov rcx, r10",
         "shl rcx, 32",
         "add rcx, r10",
@@ -108,6 +113,7 @@ pub unsafe extern "sysv64" fn bignum_demont_p384_alt(z: *mut u64, x: *const u64)
         "sbb r9, 0",
         "mov r10, rcx",
         "sbb r10, 0",
+        // Montgomery reduce window 3
         "mov rcx, r11",
         "shl rcx, 32",
         "add rcx, r11",
@@ -127,6 +133,7 @@ pub unsafe extern "sysv64" fn bignum_demont_p384_alt(z: *mut u64, x: *const u64)
         "sbb r10, 0",
         "mov r11, rcx",
         "sbb r11, 0",
+        // Montgomery reduce window 4
         "mov rcx, r12",
         "shl rcx, 32",
         "add rcx, r12",
@@ -146,6 +153,7 @@ pub unsafe extern "sysv64" fn bignum_demont_p384_alt(z: *mut u64, x: *const u64)
         "sbb r11, 0",
         "mov r12, rcx",
         "sbb r12, 0",
+        // Montgomery reduce window 5
         "mov rcx, r13",
         "shl rcx, 32",
         "add rcx, r13",
@@ -165,12 +173,14 @@ pub unsafe extern "sysv64" fn bignum_demont_p384_alt(z: *mut u64, x: *const u64)
         "sbb r12, 0",
         "mov r13, rcx",
         "sbb r13, 0",
+        // Write back the result
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
         "mov [rdi+32], r12",
         "mov [rdi+40], r13",
+        // Restore registers and return
         "pop r13",
         "pop r12",
         "ret",

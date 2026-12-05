@@ -68,6 +68,9 @@
 pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, blocksize: u64, table: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // The Windows version literally calls the standard ABI version.
+        // This simplifies the proofs since subroutine offsets are fixed.
+        // Real start of the standard ABI code.
         "push r15",
         "push r14",
         "push r13",
@@ -75,13 +78,19 @@ pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u
         "push rbp",
         "push rbx",
         "sub rsp, 11*32",
+        // Preserve the input arguments except the scalar, since that gets absorbed
+        // immediately. The "table" value subsequently gets shifted up each iteration
+        // of the loop, while "res" and "blocksize" are static throughout.
         "mov [rsp+(9*32)], rdi",
         "mov [rsp+(9*32+8)], rdx",
         "mov [rsp+(9*32+16)], rcx",
+        // Load the digits of group order n_256 = [r15;r14;r13;r12]
         "mov r12, 0xf3b9cac2fc632551",
         "mov r13, 0xbce6faada7179e84",
         "mov r14, 0xffffffffffffffff",
         "mov r15, 0xffffffff00000000",
+        // First, reduce the input scalar mod n_256, i.e. conditionally subtract n_256
+        // Store it to "rscalar" (reduced scalar)
         "mov r8, [rsi]",
         "sub r8, r12",
         "mov r9, [rsi+8]",
@@ -98,6 +107,7 @@ pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u
         "mov [rsp+(0*32)+8], r9",
         "mov [rsp+(0*32)+16], r10",
         "mov [rsp+(0*32)+24], r11",
+        // Initialize the accumulator to all zeros and the "carry flag" cf to 0
         "xor eax, eax",
         "mov [rsp+(1*32)], rax",
         "mov [rsp+(1*32)+8], rax",
@@ -112,8 +122,13 @@ pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u
         "mov [rsp+(1*32)+80], rax",
         "mov [rsp+(1*32)+88], rax",
         "mov [rsp+(9*32+40)], rax",
+        // Main loop over {i >= 0 | blocksize * i <= 256}. Note the non-strict
+        // inequality, to allow top carry for any choices of blocksize.
         "mov [rsp+(9*32+24)], rax",
         "2:",
+        // The next raw bitfield is bf = bitfield(blocksize * i,blocksize) + cf,
+        // adding in the deferred carry cf. We then shift the whole scalar right
+        // by blocksize so we can keep picking bitfield(0,blocksize).
         "mov r8, [rsp+(0*32)]",
         "mov r9, [rsp+(0*32)+8]",
         "mov r10, [rsp+(0*32)+16]",
@@ -133,6 +148,10 @@ pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u
         "mov [rsp+(0*32)+8], r9",
         "mov [rsp+(0*32)+16], r10",
         "mov [rsp+(0*32)+24], r11",
+        // Now if bf <= B we just select entry j, unnegated and set cf = 0.
+        // If bf > B we set j = 2 * B - bf and negate the j'th entry, setting cf = 1.
+        // In either case we ultimately add bf, in the latter case with deferred
+        // carry as 2 * B - (2 * B - bf) = bf.
         "mov eax, 1",
         "mov rcx, [rsp+(9*32+8)]",
         "shl rax, cl",
@@ -145,6 +164,7 @@ pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u
         "mov [rsp+(9*32+48)], rbx",
         "neg rax",
         "mov [rsp+(9*32+40)], rax",
+        // Load table entry j - 1 for nonzero j in constant-time style.
         "mov rcx, [rsp+(9*32+8)]",
         "dec rcx",
         "mov esi, 1",
@@ -165,6 +185,7 @@ pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u
         "dec rsi",
         "jnz 3b",
         "mov [rsp+(9*32+16)], rbp",
+        // Before storing back, optionally negate the y coordinate of the table entry
         "xor r14d, r14d",
         "lea r12, [r14-1]",
         "mov r15, 0x00000000ffffffff",
@@ -188,10 +209,14 @@ pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u
         "mov [rsp+(7*32)+40], r9",
         "mov [rsp+(7*32)+48], r10",
         "mov [rsp+(7*32)+56], r11",
+        // Add the adjusted table point to the accumulator
         "lea rdi, [rsp+(4*32)]",
         "lea rsi, [rsp+(1*32)]",
         "lea rdx, [rsp+(7*32)]",
         "call 12f",
+        // However, only commit that update to the accumulator if j is nonzero,
+        // because the mixed addition function does not handle this case directly,
+        // and in any case we didn't choose the table entry appropriately.
         "mov rax, [rsp+(9*32+48)]",
         "test rax, rax",
         "mov rax, [rsp+(1*32)]",
@@ -230,12 +255,16 @@ pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u
         "mov rax, [rsp+(1*32)+88]",
         "cmovnz rax, [rsp+(4*32)+88]",
         "mov [rsp+(1*32)+88],rax",
+        // Loop while blocksize * i <= 256
         "mov rax, [rsp+(9*32+24)]",
         "inc rax",
         "mov [rsp+(9*32+24)], rax",
         "imul rax, [rsp+(9*32+8)]",
         "cmp rax, 257",
         "jc 2b",
+        // That's the end of the main loop, and we just need to translate
+        // back from the Jacobian representation to affine. First of all,
+        // let z2 = 1/z^2 and z3 = 1/z^3, both without Montgomery form
         "lea rdi, [rsp+(4*32)]",
         "lea rsi, [rsp+(1*32)+64]",
         "call 9f",
@@ -253,6 +282,7 @@ pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u
         "lea rsi, [rsp+(1*32)+64]",
         "lea rdx, [rsp+(5*32)]",
         "call 8f",
+        // Convert back from Jacobian (X, Y, Z) |-> (X/Z^2, Y/Z^3)
         "mov rdi, [rsp+(9*32)]",
         "lea rsi, [rsp+(1*32)]",
         "lea rdx, [rsp+(4*32)]",
@@ -262,6 +292,7 @@ pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u
         "lea rsi, [rsp+(1*32)+32]",
         "lea rdx, [rsp+(5*32)]",
         "call 8f",
+        // Restore stack and registers and return
         "add rsp, 11*32",
         "pop rbx",
         "pop rbp",
@@ -270,6 +301,7 @@ pub unsafe extern "sysv64" fn p256_scalarmulbase(res: *mut u64, scalar: *const u
         "pop r14",
         "pop r15",
         "ret",
+        // Local copies of subroutines, complete clones at the moment
         "4:",
         "push rbx",
         "mov r8, [rsi]",

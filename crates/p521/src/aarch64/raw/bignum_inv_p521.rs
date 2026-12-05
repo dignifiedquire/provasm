@@ -39,10 +39,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Save registers and make room for temporaries
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "sub sp, sp, #(36*8+0)",
+        // Save the return pointer for the end so we can overwrite x0 later
         "mov x20, x0",
+        // Copy the prime p_521 = 2^521 - 1 into the f variable
         "mov x10, #0xFFFFFFFFFFFFFFFF",
         "stp x10, x10, [sp, #0]",
         "stp x10, x10, [sp, #0+16]",
@@ -50,6 +53,9 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "stp x10, x10, [sp, #0+48]",
         "mov x11, #0x1FF",
         "str x11, [sp, #0+64]",
+        // Copy the input into the g variable, but reduce it strictly mod p_521
+        // so that g <= f as assumed in the bound proof. This code fragment is
+        // very similar to bignum_mod_p521_9 complete with carry condensation.
         "ldr x8, [x1, #64]",
         "lsr x9, x8, #9",
         "subs xzr, xzr, xzr",
@@ -82,6 +88,19 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "stp x14, x15, [sp, #(9*8)+32]",
         "stp x16, x17, [sp, #(9*8)+48]",
         "str x8, [sp, #(9*8)+64]",
+        // Also maintain weakly reduced < 2*p_521 vector [u,v] such that
+        // [f,g] == x * 2^{1239-59*i} * [u,v] (mod p_521)
+        // starting with [p_521,x] == x * 2^{1239-59*0} * [0,2^-1239] (mod p_521)
+        // Note that because (2^{a+521} == 2^a) (mod p_521) we simply have
+        // (2^-1239 == 2^324) (mod p_521) so the constant initializer is simple.
+        //
+        // Based on the standard divstep bound, for inputs <= 2^b we need at least
+        // n >= (9437 * b + 1) / 4096. Since b is 521, that means 1201 iterations.
+        // Since we package divstep in multiples of 59 bits, we do 21 blocks of 59
+        // making *1239* total. (With a bit more effort we could avoid the full 59
+        // divsteps and use a shorter tail computation, but we keep it simple.)
+        // Hence, after the 21st iteration we have [f,g] == x * [u,v] and since
+        // |f| = 1 we get the modular inverse from u by flipping its sign with f.
         "stp xzr, xzr, [sp, #(18*8)]",
         "stp xzr, xzr, [sp, #(18*8)+16]",
         "stp xzr, xzr, [sp, #(18*8)+32]",
@@ -93,10 +112,14 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "stp xzr, x10, [sp, #(27*8)+32]",
         "stp xzr, xzr, [sp, #(27*8)+48]",
         "str xzr, [sp, #(27*8)+64]",
+        // Start of main loop. We jump into the middle so that the divstep
+        // portion is common to the special 21st iteration after a uniform
+        // first 20.
         "mov x21, #21",
         "mov x22, #1",
         "b 3f",
         "2:",
+        // Separate the matrix elements into sign-magnitude pairs
         "cmp x10, xzr",
         "csetm x14, mi",
         "cneg x10, x10, mi",
@@ -109,12 +132,21 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "cmp x13, xzr",
         "csetm x17, mi",
         "cneg x13, x13, mi",
+        // Adjust the initial values to allow for complement instead of negation
+        // This initial offset is the same for [f,g] and [u,v] compositions.
+        // Save it in stable registers for the [u,v] part and do [f,g] first.
         "and x0, x10, x14",
         "and x1, x11, x15",
         "add x9, x0, x1",
         "and x0, x12, x16",
         "and x1, x13, x17",
         "add x19, x0, x1",
+        // Now the computation of the updated f and g values. This maintains a
+        // 2-word carry between stages so we can conveniently insert the shift
+        // right by 59 before storing back, and not overwrite digits we need
+        // again of the old f and g values.
+        //
+        // Digit 0 of [f,g]
         "ldr x7, [sp, #0]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -137,6 +169,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x13",
         "adds x5, x5, x0",
         "adc x3, x3, x1",
+        // Digit 1 of [f,g]
         "ldr x7, [sp, #0+8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -163,6 +196,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc x4, x4, x1",
         "extr x5, x3, x5, #59",
         "str x5, [sp, #(9*8)]",
+        // Digit 2 of [f,g]
         "ldr x7, [sp, #0+2*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -189,6 +223,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc x2, x2, x1",
         "extr x3, x4, x3, #59",
         "str x3, [sp, #(9*8)+8]",
+        // Digit 3 of [f,g]
         "ldr x7, [sp, #0+3*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -215,6 +250,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc x6, x6, x1",
         "extr x4, x2, x4, #59",
         "str x4, [sp, #(9*8)+2*8]",
+        // Digit 4 of [f,g]
         "ldr x7, [sp, #0+4*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -241,6 +277,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc x5, x5, x1",
         "extr x2, x6, x2, #59",
         "str x2, [sp, #(9*8)+3*8]",
+        // Digit 5 of [f,g]
         "ldr x7, [sp, #0+5*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -267,6 +304,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc x3, x3, x1",
         "extr x6, x5, x6, #59",
         "str x6, [sp, #(9*8)+4*8]",
+        // Digit 6 of [f,g]
         "ldr x7, [sp, #0+6*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -293,6 +331,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc x4, x4, x1",
         "extr x5, x3, x5, #59",
         "str x5, [sp, #(9*8)+5*8]",
+        // Digit 7 of [f,g]
         "ldr x7, [sp, #0+7*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -319,6 +358,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc x2, x2, x1",
         "extr x3, x4, x3, #59",
         "str x3, [sp, #(9*8)+6*8]",
+        // Digits 8 and 9 of [f,g]
         "ldr x7, [sp, #0+8*8]",
         "eor x1, x7, x14",
         "asr x3, x1, #63",
@@ -361,6 +401,11 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "str x4, [sp, #(9*8)+7*8]",
         "extr x2, x5, x2, #59",
         "str x2, [sp, #(9*8)+8*8]",
+        // Now the computation of the updated u and v values and their
+        // modular reductions. A very similar accumulation except that
+        // the top words of u and v are unsigned and we don't shift.
+        //
+        // Digit 0 of [u,v]
         "ldr x7, [sp, #(18*8)]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -385,6 +430,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x5, x5, x0",
         "str x5, [sp, #(27*8)]",
         "adc x3, x3, x1",
+        // Digit 1 of [u,v]
         "ldr x7, [sp, #(18*8)+8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -409,6 +455,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x3, x3, x0",
         "str x3, [sp, #(27*8)+8]",
         "adc x4, x4, x1",
+        // Digit 2 of [u,v]
         "ldr x7, [sp, #(18*8)+2*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -433,6 +480,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x4, x4, x0",
         "str x4, [sp, #(27*8)+2*8]",
         "adc x2, x2, x1",
+        // Digit 3 of [u,v]
         "ldr x7, [sp, #(18*8)+3*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -457,6 +505,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x2, x2, x0",
         "str x2, [sp, #(27*8)+3*8]",
         "adc x6, x6, x1",
+        // Digit 4 of [u,v]
         "ldr x7, [sp, #(18*8)+4*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -481,6 +530,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x6, x6, x0",
         "str x6, [sp, #(27*8)+4*8]",
         "adc x5, x5, x1",
+        // Digit 5 of [u,v]
         "ldr x7, [sp, #(18*8)+5*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -505,6 +555,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x5, x5, x0",
         "str x5, [sp, #(27*8)+5*8]",
         "adc x3, x3, x1",
+        // Digit 6 of [u,v]
         "ldr x7, [sp, #(18*8)+6*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -529,6 +580,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x3, x3, x0",
         "str x3, [sp, #(27*8)+6*8]",
         "adc x4, x4, x1",
+        // Digit 7 of [u,v]
         "ldr x7, [sp, #(18*8)+7*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -553,6 +605,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x4, x4, x0",
         "str x4, [sp, #(27*8)+7*8]",
         "adc x2, x2, x1",
+        // Digits 8 and 9 of u (top is unsigned)
         "ldr x7, [sp, #(18*8)+8*8]",
         "eor x1, x7, x14",
         "and x3, x14, x10",
@@ -569,6 +622,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x11",
         "adds x5, x5, x0",
         "adc x3, x3, x1",
+        // Modular reduction of u, reloading as needed from u[0],...,u[7],x5,x3
         "extr x6, x3, x5, #9",
         "ldp x0, x1, [sp, #(18*8)]",
         "add x6, x6, x3, asr #63",
@@ -591,6 +645,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "stp x0, x1, [sp, #(18*8)+48]",
         "adc x5, x5, x6",
         "str x5, [sp, #(18*8)+64]",
+        // Digits 8 and 9 of v (top is unsigned)
         "eor x1, x7, x16",
         "and x5, x16, x12",
         "neg x5, x5",
@@ -605,6 +660,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x13",
         "adds x2, x2, x0",
         "adc x5, x5, x1",
+        // Modular reduction of v, reloading as needed from v[0],...,v[7],x2,x5
         "extr x6, x5, x2, #9",
         "ldp x0, x1, [sp, #(27*8)]",
         "add x6, x6, x5, asr #63",
@@ -1237,13 +1293,28 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "msub x12, x15, x16, x4",
         "msub x13, x15, x17, x5",
         "mov x22, x1",
+        // Next iteration
         "subs x21, x21, #1",
         "bne 2b",
+        // The 21st and last iteration does not need anything except the
+        // u value and the sign of f; the latter can be obtained from the
+        // lowest word of f. So it's done differently from the main loop.
+        // Find the sign of the new f. For this we just need one digit
+        // since we know (for in-scope cases) that f is either +1 or -1.
+        // We don't explicitly shift right by 59 either, but looking at
+        // bit 63 (or any bit >= 60) of the unshifted result is enough
+        // to distinguish -1 from +1; this is then made into a mask.
         "ldr x0, [sp, #0]",
         "ldr x1, [sp, #(9*8)]",
         "mul x0, x0, x10",
         "madd x1, x1, x11, x0",
         "asr x0, x1, #63",
+        // Now separate out the matrix into sign-magnitude pairs
+        // and adjust each one based on the sign of f.
+        //
+        // Note that at this point we expect |f|=1 and we got its
+        // sign above, so then since [f,0] == x * [u,v] (mod p_521)
+        // we want to flip the sign of u according to that of f.
         "cmp x10, xzr",
         "csetm x14, mi",
         "cneg x10, x10, mi",
@@ -1260,9 +1331,11 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "csetm x17, mi",
         "cneg x13, x13, mi",
         "eor x17, x17, x0",
+        // Adjust the initial value to allow for complement instead of negation
         "and x0, x10, x14",
         "and x1, x11, x15",
         "add x9, x0, x1",
+        // Digit 0 of [u]
         "ldr x7, [sp, #(18*8)]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1276,6 +1349,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x4, x4, x0",
         "str x4, [sp, #(18*8)]",
         "adc x2, x2, x1",
+        // Digit 1 of [u]
         "ldr x7, [sp, #(18*8)+8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1289,6 +1363,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x2, x2, x0",
         "str x2, [sp, #(18*8)+8]",
         "adc x6, x6, x1",
+        // Digit 2 of [u]
         "ldr x7, [sp, #(18*8)+2*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1302,6 +1377,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x6, x6, x0",
         "str x6, [sp, #(18*8)+2*8]",
         "adc x5, x5, x1",
+        // Digit 3 of [u]
         "ldr x7, [sp, #(18*8)+3*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1315,6 +1391,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x5, x5, x0",
         "str x5, [sp, #(18*8)+3*8]",
         "adc x3, x3, x1",
+        // Digit 4 of [u]
         "ldr x7, [sp, #(18*8)+4*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1328,6 +1405,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x3, x3, x0",
         "str x3, [sp, #(18*8)+4*8]",
         "adc x4, x4, x1",
+        // Digit 5 of [u]
         "ldr x7, [sp, #(18*8)+5*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1341,6 +1419,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x4, x4, x0",
         "str x4, [sp, #(18*8)+5*8]",
         "adc x2, x2, x1",
+        // Digit 6 of [u]
         "ldr x7, [sp, #(18*8)+6*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1354,6 +1433,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x2, x2, x0",
         "str x2, [sp, #(18*8)+6*8]",
         "adc x6, x6, x1",
+        // Digit 7 of [u]
         "ldr x7, [sp, #(18*8)+7*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1367,6 +1447,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adds x6, x6, x0",
         "str x6, [sp, #(18*8)+7*8]",
         "adc x5, x5, x1",
+        // Digits 8 and 9 of u (top is unsigned)
         "ldr x7, [sp, #(18*8)+8*8]",
         "eor x1, x7, x14",
         "and x3, x14, x10",
@@ -1383,6 +1464,7 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x11",
         "adds x5, x5, x0",
         "adc x3, x3, x1",
+        // Modular reduction of u, reloading as needed from u[0],...,u[7],x5,x3
         "extr x6, x3, x5, #9",
         "ldp x10, x11, [sp, #(18*8)]",
         "add x6, x6, x3, asr #63",
@@ -1400,6 +1482,8 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adcs x16, x16, x6",
         "adcs x17, x17, x6",
         "adc x19, x5, x6",
+        // Further strict reduction ready for the output, which just means
+        // a conditional subtraction of p_521
         "subs x0, x10, #-1",
         "adcs x1, x11, xzr",
         "adcs x2, x12, xzr",
@@ -1419,11 +1503,13 @@ pub unsafe extern "C" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "csel x6, x6, x16, cs",
         "csel x7, x7, x17, cs",
         "csel x8, x8, x19, cs",
+        // Store it back to the final output
         "stp x0, x1, [x20]",
         "stp x2, x3, [x20, #16]",
         "stp x4, x5, [x20, #32]",
         "stp x6, x7, [x20, #48]",
         "str x8, [x20, #64]",
+        // Restore stack and registers
         "add sp, sp, #(36*8+0)",
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",

@@ -49,11 +49,14 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn edwards25519_pepadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room for temporaries
         "stp x19, x20, [sp, #-16]!",
         "sub sp, sp, #(6*32+0)",
+        // Move the input arguments to stable places
         "mov x17, x0",
         "mov x19, x1",
         "mov x20, x2",
+        // Main sequence
         "ldp x0, x1, [x19, #(2*32)]",
         "adds x0, x0, x0",
         "adcs x1, x1, x1",
@@ -1388,6 +1391,7 @@ pub unsafe extern "C" fn edwards25519_pepadd(p3: *mut u64, p1: *const u64, p2: *
         "and x10, x10, #0x7fffffffffffffff",
         "stp x7, x8, [x17, #(3*32)]",
         "stp x9, x10, [x17, #(3*32)+16]",
+        // Restore stack and registers
         "add sp, sp, #(6*32+0)",
         "ldp x19, x20, [sp], #16",
         "ret",

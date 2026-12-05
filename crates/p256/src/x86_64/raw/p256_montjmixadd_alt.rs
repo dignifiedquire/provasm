@@ -49,6 +49,8 @@
 pub unsafe extern "sysv64" fn p256_montjmixadd_alt(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and make room on stack for temporary variables
+        // Put the input y in rbp where it lasts as long as it's needed.
         "push rbx",
         "push rbp",
         "push r12",
@@ -57,6 +59,8 @@ pub unsafe extern "sysv64" fn p256_montjmixadd_alt(p3: *mut u64, p1: *const u64,
         "push r15",
         "sub rsp, 32*6",
         "mov rbp, rdx",
+        // Main code, just a sequence of basic field operations
+        // 8 * multiply + 3 * square + 7 * subtract
         "mov rax, [rsi+(2*32)]",
         "mov rbx, rax",
         "mul rax",
@@ -1943,11 +1947,16 @@ pub unsafe extern "sysv64" fn p256_montjmixadd_alt(p3: *mut u64, p1: *const u64,
         "mov [rsp+(32*4)+0x10],r8",
         "adc r9,rdx",
         "mov [rsp+(32*4)+0x18],r9",
+        // Test if z_1 = 0 to decide if p1 = 0 (up to projective equivalence)
         "mov rax, [rsi+(2*32)]",
         "mov rdx, [rsi+(2*32)+8]",
         "or rax, [rsi+(2*32)+16]",
         "or rdx, [rsi+(2*32)+24]",
         "or rax, rdx",
+        // Multiplex: if p1 <> 0 just copy the computed result from the staging area.
+        // If p1 = 0 then return the point p2 augmented with a z = 1 coordinate (in
+        // Montgomery form so not the simple constant 1 but rather 2^256 - p_256),
+        // hence giving 0 + p2 = p2 for the final result.
         "mov r8, [rsp+(32*0)]",
         "mov rax, [rbp+0]",
         "cmovz r8, rax",
@@ -1996,6 +2005,7 @@ pub unsafe extern "sysv64" fn p256_montjmixadd_alt(p3: *mut u64, p1: *const u64,
         "mov [rdi+(2*32)+8], r9",
         "mov [rdi+(2*32)+16], r10",
         "mov [rdi+(2*32)+24], r11",
+        // Restore stack and registers
         "add rsp, 32*6",
         "pop r15",
         "pop r14",

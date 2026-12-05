@@ -40,41 +40,60 @@
 pub unsafe extern "sysv64" fn bignum_mod_m25519(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save extra registers
         "push rbx",
         "push rbp",
         "push r12",
+        // If the input is already <= 3 words long, go to a trivial "copy" path
         "cmp rsi, 4",
         "jc 3f",
+        // Otherwise load the top 4 digits (top-down) and reduce k by 4
+        // This [m3;m2;m1;m0] is the initial x where we begin reduction.
         "sub rsi, 4",
         "mov r11, [rdx+8*rsi+24]",
         "mov r10, [rdx+8*rsi+16]",
         "mov r9, [rdx+8*rsi+8]",
         "mov r8, [rdx+8*rsi]",
+        // Move x into another register to leave rdx free for multiplies
         "mov rcx, rdx",
+        // Load a set of registers [rbx; 0; rdx; rax] = m_25519
         "mov rax, 0xc09318d2e7ae9f68",
         "mov rdx, 0xa6f7cef517bce6b2",
         "mov rbx, 0x8000000000000000",
+        // Do the subtraction; since m_25519 > 2^255 we only need either
+        // subtraction of m_25519 or nothing to reduce it modulo.
         "sub r8, rax",
         "sbb r9, rdx",
         "sbb r10, 0",
         "sbb r11, rbx",
+        // Now CF is set iff x < m_25519. Create a mask for that condition and mask
+        // the three nontrivial digits ready to undo the previous subtraction with
+        // a compensating addition
         "sbb rbx, rbx",
         "and rax, rbx",
         "and rdx, rbx",
         "shl rbx, 63",
+        // Now add mask * m_25519 again
         "add r8, rax",
         "adc r9, rdx",
         "adc r10, 0",
         "adc r11, rbx",
+        // Now do (k-4) iterations of 5->4 word modular reduction. Each one
+        // is similar to the sequence above except for the more refined quotient
+        // estimation process.
         "test rsi, rsi",
         "jz 4f",
         "2:",
+        // Assume that the new 5-digit x is 2^64 * previous_x + next_digit.
+        // Get the quotient estimate q = max (floor(x/2^255)) (2^64 - 1)
+        // and first compute x' = x - 2^255 * q.
         "mov rbx, r11",
         "shld rbx, r10, 1",
         "shr r11, 63",
         "sub rbx, r11",
         "shl r10, 1",
         "shrd r10, r11, 1",
+        // Let [rdx;m3;rbp] = q * (m_25519 - 2^255)
         "mov rax, 0xc09318d2e7ae9f68",
         "mul rbx",
         "mov rbp, rax",
@@ -83,11 +102,16 @@ pub unsafe extern "sysv64" fn bignum_mod_m25519(z: *mut u64, k: u64, x: *const u
         "mul rbx",
         "add r11, rax",
         "adc rdx, 0",
+        // Load the next digit
         "mov r12, [rcx+8*rsi-8]",
+        // Subtract to get x' - q * (m_25519 - 2^255) = x - q * m_25519
         "sub r12, rbp",
         "sbb r8, r11",
         "sbb r9, rdx",
         "sbb r10, 0",
+        // Get a bitmask for the borrow and create a masked version of
+        // non-trivial digits of [rbx;0;rdx;rax] = m_25519, then add it.
+        // The masked n3 digit exploits the fact that bit 63 of n0 is set.
         "sbb rbx, rbx",
         "mov rax, 0xc09318d2e7ae9f68",
         "and rax, rbx",
@@ -99,6 +123,7 @@ pub unsafe extern "sysv64" fn bignum_mod_m25519(z: *mut u64, k: u64, x: *const u
         "adc r8, rdx",
         "adc r9, 0",
         "adc r10, rbx",
+        // Now shuffle registers up and loop
         "mov r11, r10",
         "mov r10, r9",
         "mov r9, r8",
@@ -120,11 +145,13 @@ pub unsafe extern "sysv64" fn bignum_mod_m25519(z: *mut u64, k: u64, x: *const u
         "dec rsi",
         "jz 4f",
         "mov r10, [rdx + 16]",
+        // Write back
         "4:",
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r12",
         "pop rbp",
         "pop rbx",

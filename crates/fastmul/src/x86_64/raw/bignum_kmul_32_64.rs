@@ -54,6 +54,9 @@
 pub unsafe extern "sysv64" fn bignum_kmul_32_64(z: *mut u64, x: *const u64, y: *const u64, t: *mut u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save callee-saved registers and also push t onto the stack; we'll
+        // use this space to back up both t and later z. Then move the y variable
+        // into its longer-term home for the first few stages.
         "push rbx",
         "push rbp",
         "push r12",
@@ -62,14 +65,18 @@ pub unsafe extern "sysv64" fn bignum_kmul_32_64(z: *mut u64, x: *const u64, y: *
         "push r15",
         "push rcx",
         "mov rcx, rdx",
+        // Multiply the low halves
         "call 2f",
+        // Multiply the high halves
         "lea rdi,[rdi+16*16-0x40]",
         "lea rsi,[rsi+8*16-0x40]",
         "lea rcx,[rcx+8*16]",
         "call 2f",
+        // Establish r8 as the t pointer and use the cell to back up z now
         "mov r8, [rsp]",
         "sub rdi, 16*16+0x40",
         "mov [rsp], rdi",
+        // Form |x_lo - x_hi| starting at t
         "mov rax, [rsi-8*16-0x40]",
         "sub rax, [rsi-8*16-0x40+8*16]",
         "mov [r8], rax",
@@ -216,6 +223,7 @@ pub unsafe extern "sysv64" fn bignum_kmul_32_64(z: *mut u64, x: *const u64, y: *
         "cmovz rdx, rax",
         "adcx rdx, rbx",
         "mov [r8+8*15], rdx",
+        // Form |y_hi - y_lo| (note opposite order) starting at t[K]
         "mov rax, [rcx-8*16+8*16]",
         "sub rax, [rcx-8*16]",
         "mov [r8+8*16], rax",
@@ -362,13 +370,19 @@ pub unsafe extern "sysv64" fn bignum_kmul_32_64(z: *mut u64, x: *const u64, y: *
         "cmovz rdx, rax",
         "adcx rdx, rbx",
         "mov [r8+8*16+8*15], rdx",
+        // Stash the final sign with which to add things at t[4*K]
         "xor r9, rbp",
         "mov [r8+32*16], r9",
+        // Multiply the absolute differences, putting the result at t[2*K]
+        // This has the side-effect of putting t in the "right" register rcx
+        // so after the load of z, we have both z and t pointers straight.
         "mov rcx, r8",
         "lea rsi, [r8+8*16]",
         "lea rdi, [r8+16*16]",
         "call 2f",
         "mov rdi, [rsp]",
+        // Compose the middle parts [2,1] + [1,0] + [3,2], saving carry in rbx.
+        // Put the sum at t, overwriting the absolute differences we no longer need.
         "xor ebx, ebx",
         "mov rax, [rdi+8*16+8*0]",
         "adcx rax, [rdi+8*0]",
@@ -500,6 +514,9 @@ pub unsafe extern "sysv64" fn bignum_kmul_32_64(z: *mut u64, x: *const u64, y: *
         "mov [rcx+8*31], rax",
         "adox rbx, rbx",
         "adc rbx, 0",
+        // Sign-aware addition or subtraction of the complicated term.
+        // We double-negate it to set CF/ZF while not spoiling its
+        // actual form: note that we eventually adcx to it below.
         "mov r9, [rcx+32*16]",
         "neg r9",
         "neg r9",
@@ -695,7 +712,10 @@ pub unsafe extern "sysv64" fn bignum_kmul_32_64(z: *mut u64, x: *const u64, y: *
         "cmovz rdx, rax",
         "adcx rdx, [rcx+8*31]",
         "mov [rdi+8*16+8*31], rdx",
+        // Bump the accumulated carry. This must end up >= 0 because it's the top
+        // word of a value of the form ... + h * h' + l * l' - (h - l) * (h' - l') >= 0
         "adcx rbx, r9",
+        // Finally propagate the carry to the top part
         "xor eax, eax",
         "add [rdi+24*16],rbx",
         "adc [rdi+24*16+8*1], rax",
@@ -713,6 +733,8 @@ pub unsafe extern "sysv64" fn bignum_kmul_32_64(z: *mut u64, x: *const u64, y: *
         "adc [rdi+24*16+8*13], rax",
         "adc [rdi+24*16+8*14], rax",
         "adc [rdi+24*16+8*15], rax",
+        // Restore and return. The first pop is not needed for the ABI but
+        // we need to adjust the stack anyway so it seems reasonable.
         "pop rcx",
         "pop r15",
         "pop r14",
@@ -721,6 +743,10 @@ pub unsafe extern "sysv64" fn bignum_kmul_32_64(z: *mut u64, x: *const u64, y: *
         "pop rbp",
         "pop rbx",
         "ret",
+        // Local copy of half-length subroutine. This has a slightly different
+        // interface, expecting y argument in rcx directly, and not doing any
+        // save-restore of the other registers. It naturally moves z and x on by
+        // 0x40, which we compensate for when it is called by adjusting offsets.
         "2:",
         "mov rdx, [rcx]",
         "xor ebp, ebp",

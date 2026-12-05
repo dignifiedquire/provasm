@@ -52,6 +52,7 @@
 pub unsafe extern "sysv64" fn mldsa_poly_use_hint_32(a: *mut i32, h: *const i32) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up broadcast constants used by the Barrett high-bits sequence.
         "mov ecx, 0x7f",
         "mov r8d, 0x401",
         "vmovd xmm8, r8d",

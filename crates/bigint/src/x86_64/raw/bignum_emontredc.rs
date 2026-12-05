@@ -59,14 +59,19 @@
 pub unsafe extern "sysv64" fn bignum_emontredc(k: u64, z: *mut u64, m: *const u64, w: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
+        // Initialize top carry to zero immediately to catch the k = 0 case
         "xor r14, r14",
+        // If k = 0 the whole operation is trivial
         "test rdi, rdi",
         "jz 5f",
+        // Move m into its permanent home since we need RDX for muls
         "mov r8, rdx",
+        // Launch into the outer loop
         "xor r9, r9",
         "2:",
         "mov r12, [rsi]",
@@ -82,6 +87,7 @@ pub unsafe extern "sysv64" fn bignum_emontredc(k: u64, z: *mut u64, m: *const u6
         "dec r13",
         "jz 4f",
         ".byte 0x66,0x90",
+        // back-edge does not straddle a 32-byte boundary at 0-mod-32 entry
         "3:",
         "adc r11, [rsi+8*r10]",
         "sbb r12, r12",
@@ -102,11 +108,13 @@ pub unsafe extern "sysv64" fn bignum_emontredc(k: u64, z: *mut u64, m: *const u6
         "add rax, r11",
         "mov [rsi+8*rdi], rax",
         "adc r14, 0",
+        // End of outer loop.
         "add rsi, 8",
         "inc r9",
         "cmp r9, rdi",
         "jc 2b",
         "5:",
+        // Put the top carry in the expected place, restore registers and return
         "mov rax, r14",
         "pop r14",
         "pop r13",

@@ -42,6 +42,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_demont_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load input and set up constants c = 4294968273 so p_256k1 = 2^256 - c,
+        // and w the negated multiplicative inverse p_256k1 * w == -1 (mod 2^64).
         "ldp x2, x3, [x1]",
         "movz x7, #0x3531",
         "movk x7, #0xd225, lsl #16",
@@ -50,6 +52,7 @@ pub unsafe extern "C" fn bignum_demont_p256k1(z: *mut u64, x: *const u64) {
         "movk x7, #0xd838, lsl #48",
         "mov x8, #977",
         "orr x8, x8, #0x100000000",
+        // Four stages of Montgomery reduction, rotating the register window
         "mul x2, x7, x2",
         "umulh x6, x2, x8",
         "subs x3, x3, x6",
@@ -65,6 +68,7 @@ pub unsafe extern "C" fn bignum_demont_p256k1(z: *mut u64, x: *const u64) {
         "sbcs x3, x3, xzr",
         "sbcs x4, x4, xzr",
         "sbc x5, x5, xzr",
+        // Write back result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

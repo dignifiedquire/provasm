@@ -31,6 +31,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sqr_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // First just a near-clone of bignum_sqr_4_8 to get the square, using
+        // different registers to collect full product without writeback.
         "ldp x10, x11, [x1]",
         "ldp x12, x13, [x1, #16]",
         "umull x2, w10, w10",
@@ -121,6 +123,12 @@ pub unsafe extern "C" fn bignum_sqr_p256k1(z: *mut u64, x: *const u64) {
         "sbcs x7, x7, x14",
         "adcs x8, x8, x16",
         "adc x9, x9, x16",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [u7,u6,u5,u4] and l = [u3,u2,u1,u0]
+        // and this is == 4294968273 * h + l (mod p_256k1)
+        // Some of the word products are done straightforwardly using mul + umulh
+        // while others are broken down in a more complicated way as
+        // (2^32 + 977) * (2^32 * h + l) = 2^64 * h + 2^32 * (d * h + l) + d * l
         "mov x17, #977",
         "orr x16, x17, #0x100000000",
         "mul x10, x16, x6",
@@ -150,6 +158,9 @@ pub unsafe extern "C" fn bignum_sqr_p256k1(z: *mut u64, x: *const u64) {
         "adcs x4, x4, x14",
         "adcs x5, x5, x8",
         "adc x6, x6, x15",
+        // Now we have reduced to 5 digits, 2^256 * h + l = [u4,u3,u2,u1,u0]
+        // Use q = h + 1 as the initial quotient estimate, either right or 1 too big.
+        // Since q <= 2^33 we do 4294968273 * q = (q<<32) + 977 * q to avoid umulh
         "add x6, x6, #1",
         "mul x10, x17, x6",
         "lsr x11, x6, #32",
@@ -159,11 +170,15 @@ pub unsafe extern "C" fn bignum_sqr_p256k1(z: *mut u64, x: *const u64) {
         "adcs x3, x3, x11",
         "adcs x4, x4, xzr",
         "adcs x5, x5, xzr",
+        // Now the effective answer is 2^256 * (CF - 1) + [u3,u2,u1,u0]
+        // So we correct if CF = 0 by subtracting 4294968273, i.e. by
+        // adding p_256k1 to the "full" answer
         "csel x16, x16, xzr, cc",
         "subs x2, x2, x16",
         "sbcs x3, x3, xzr",
         "sbcs x4, x4, xzr",
         "sbc x5, x5, xzr",
+        // Write back
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

@@ -32,9 +32,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the inputs
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "ldp x6, x7, [x1, #32]",
+        // Do an initial reduction to make sure this is < p_384, using just
+        // a copy of the bignum_mod_p384_6 code. This is needed to set up the
+        // invariant "input < p_384" for the main modular reduction steps.
         "mov x8, #0x00000000ffffffff",
         "mov x9, #0xffffffff00000000",
         "mov x10, #0xfffffffffffffffe",
@@ -50,6 +54,7 @@ pub unsafe extern "C" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "csel x5, x5, x11, cc",
         "csel x6, x6, x12, cc",
         "csel x7, x7, x1, cc",
+        // Successively multiply by 2^64 and reduce
         "adds x7, x7, #1",
         "csetm x11, cs",
         "add x7, x7, x11",
@@ -230,6 +235,7 @@ pub unsafe extern "C" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "adcs x6, x6, x11",
         "adcs x7, x7, x11",
         "adc x8, x8, x11",
+        // Store the result and return
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "stp x7, x8, [x0, #32]",

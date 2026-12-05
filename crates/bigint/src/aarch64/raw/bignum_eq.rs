@@ -33,9 +33,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_eq(m: u64, x: *const u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // Initialize the accumulated OR of differences to zero
         "mov x5, xzr",
+        // If m >= n jump into the m > n loop at the final equality test
+        // This will drop through for m = n
         "cmp x0, x2",
         "bcs 4f",
+        // Toploop for the case n > m
         "2:",
         "sub x2, x2, #1",
         "ldr x4, [x3, x2, lsl #3]",
@@ -43,6 +47,7 @@ pub unsafe extern "C" fn bignum_eq(m: u64, x: *const u64, n: u64, y: *const u64)
         "cmp x0, x2",
         "bne 2b",
         "b 5f",
+        // Toploop for the case m > n (or n = m which enters at "mtest")
         "3:",
         "sub x0, x0, #1",
         "ldr x4, [x1, x0, lsl #3]",
@@ -50,6 +55,7 @@ pub unsafe extern "C" fn bignum_eq(m: u64, x: *const u64, n: u64, y: *const u64)
         "cmp x0, x2",
         "4:",
         "bne 3b",
+        // Combined main loop for the min(m,n) lower words
         "5:",
         "cbz x0, 7f",
         "6:",

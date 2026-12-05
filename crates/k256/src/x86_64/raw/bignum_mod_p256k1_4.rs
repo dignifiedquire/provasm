@@ -34,6 +34,8 @@
 pub unsafe extern "sysv64" fn bignum_mod_p256k1_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the inputs as [d3;d2;d1;d0] and let d be an AND of [d3;d2;d1] to
+        // condense the comparison below.
         "mov rdx, [rsi]",
         "mov rcx, [rsi+8]",
         "mov rax, rcx",
@@ -41,9 +43,14 @@ pub unsafe extern "sysv64" fn bignum_mod_p256k1_4(z: *mut u64, x: *const u64) {
         "and rax, r8",
         "mov r9, [rsi+24]",
         "and rax, r9",
+        // Compare x >= p_256k1 = 2^256 - 4294968273 using condensed carry:
+        // we get a carry from the lowest digit and all other digits are 1.
+        // We end up with c and d as adjusted digits for x - p_256k1 if so.
         "mov r10, 4294968273",
         "add r10, rdx",
         "adc rax, 0",
+        // If indeed x >= p_256k1 then x := x - p_256k1, using c and d
+        // Either way, write back to z
         "cmovc rdx, r10",
         "mov [rdi], rdx",
         "cmovc rcx, rax",

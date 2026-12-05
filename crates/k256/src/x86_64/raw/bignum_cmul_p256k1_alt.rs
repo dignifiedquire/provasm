@@ -38,7 +38,9 @@
 pub unsafe extern "sysv64" fn bignum_cmul_p256k1_alt(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Shuffle inputs (since we want rdx for the high parts of products)
         "mov rcx, rdx",
+        // Multiply, accumulating the result as 2^256 * h + [d3;d2;d1;d0]
         "mov rax, [rcx]",
         "mul rsi",
         "mov r8, rax",
@@ -57,6 +59,9 @@ pub unsafe extern "sysv64" fn bignum_cmul_p256k1_alt(z: *mut u64, c: u64, x: *co
         "mul rsi",
         "add rcx, rax",
         "adc rdx, 0",
+        // Now the quotient estimate is q = h + 1, and then we do the reduction,
+        // writing z = [d3;d2;d1;d0], as z' = (2^256 * h + z) - q * p_256k1 =
+        // (2^256 * h + z) - q * (2^256 - 4294968273) = -2^256 + (z + 4294968273 * q)
         "lea rax, [rdx+1]",
         "mov rsi, 4294968273",
         "mul rsi",
@@ -64,6 +69,8 @@ pub unsafe extern "sysv64" fn bignum_cmul_p256k1_alt(z: *mut u64, c: u64, x: *co
         "adc r9, rdx",
         "adc r10, 0",
         "adc rcx, 0",
+        // Because of the implicit -2^256, CF means >= 0 so z' is the answer; ~CF
+        // means z' < 0 so we add p_256k1, which in 4 digits means subtracting c.
         "mov rax, 0",
         "cmovc rsi, rax",
         "sub r8, rsi",

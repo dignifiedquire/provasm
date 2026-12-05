@@ -63,22 +63,34 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_pointwise(r: *mut i32, a: *const i32, b: *const i32) {
     core::arch::naked_asm!(
+        // This matches the code in the mldsa-native repository
+        // Load Q = 8380417 = 0x7fe001 into v0.4s
+        // This is the MLDSA prime modulus
         "mov w3, #0xe001",
         "movk w3, #0x7f, lsl #16",
         "dup v0.4s, w3",
+        // Load QINV = 58728449 = 0x3802001 into v1.4s
+        // This is the negative inverse of Q modulo 2^32
         "mov w3, #0x2001",
         "movk w3, #0x380, lsl #16",
         "dup v1.4s, w3",
+        // Loop counter: 64 iterations, processing 4 coefficients per iteration
+        // 64 * 4 = 256 total coefficients
         "mov x3, #0x40",
         "2:",
+        // Load 16 coefficients (4 vectors of 4 int32s) from a
         "ldr q17, [x1, #0x10]",
         "ldr q18, [x1, #0x20]",
         "ldr q19, [x1, #0x30]",
         "ldr q16, [x1], #0x40",
+        // Load 16 coefficients (4 vectors of 4 int32s) from b
         "ldr q21, [x2, #0x10]",
         "ldr q22, [x2, #0x20]",
         "ldr q23, [x2, #0x30]",
         "ldr q20, [x2], #0x40",
+        // Multiply a[i] * b[i] to get 64-bit products
+        // smull extends 32-bit to 64-bit signed multiply (lower half)
+        // smull2 extends 32-bit to 64-bit signed multiply (upper half)
         "smull v24.2d, v16.2s, v20.2s",
         "smull2 v25.2d, v16.4s, v20.4s",
         "smull v26.2d, v17.2s, v21.2s",
@@ -87,30 +99,39 @@ pub unsafe extern "C" fn mldsa_pointwise(r: *mut i32, a: *const i32, b: *const i
         "smull2 v29.2d, v18.4s, v22.4s",
         "smull v30.2d, v19.2s, v23.2s",
         "smull2 v31.2d, v19.4s, v23.4s",
+        // Montgomery reduction for v16/v24-v25
+        // Extract lower 32 bits, multiply by QINV
         "uzp1 v16.4s, v24.4s, v25.4s",
         "mul v16.4s, v16.4s, v1.4s",
+        // Subtract (lower_bits * QINV) * Q from 64-bit product
         "smlsl v24.2d, v16.2s, v0.2s",
         "smlsl2 v25.2d, v16.4s, v0.4s",
+        // Extract upper 32 bits (the reduced result)
         "uzp2 v16.4s, v24.4s, v25.4s",
+        // Montgomery reduction for v17/v26-v27
         "uzp1 v17.4s, v26.4s, v27.4s",
         "mul v17.4s, v17.4s, v1.4s",
         "smlsl v26.2d, v17.2s, v0.2s",
         "smlsl2 v27.2d, v17.4s, v0.4s",
         "uzp2 v17.4s, v26.4s, v27.4s",
+        // Montgomery reduction for v18/v28-v29
         "uzp1 v18.4s, v28.4s, v29.4s",
         "mul v18.4s, v18.4s, v1.4s",
         "smlsl v28.2d, v18.2s, v0.2s",
         "smlsl2 v29.2d, v18.4s, v0.4s",
         "uzp2 v18.4s, v28.4s, v29.4s",
+        // Montgomery reduction for v19/v30-v31
         "uzp1 v19.4s, v30.4s, v31.4s",
         "mul v19.4s, v19.4s, v1.4s",
         "smlsl v30.2d, v19.2s, v0.2s",
         "smlsl2 v31.2d, v19.4s, v0.4s",
         "uzp2 v19.4s, v30.4s, v31.4s",
+        // Store 16 reduced coefficients to output
         "str q17, [x0, #0x10]",
         "str q18, [x0, #0x20]",
         "str q19, [x0, #0x30]",
         "str q16, [x0], #0x40",
+        // Decrement loop counter and continue if not zero
         "subs x3, x3, #0x4",
         "cbnz x3, 2b",
         "ret",

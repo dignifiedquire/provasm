@@ -34,6 +34,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_neg_p25519(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the digits of x and compute [d3;d2;d1;d0] = (2^255 - 19) - x
+        // while also computing c = the OR of the digits of x
         "ldp x2, x3, [x1]",
         "mov x7, #-19",
         "orr x6, x2, x3",
@@ -46,11 +48,13 @@ pub unsafe extern "C" fn bignum_neg_p25519(z: *mut u64, x: *const u64) {
         "mov x7, #0x7FFFFFFFFFFFFFFF",
         "orr x6, x6, x5",
         "sbc x5, x7, x5",
+        // If in fact c = 0 then the result is zero, otherwise the main result
         "cmp x6, xzr",
         "csel x2, x2, xzr, ne",
         "csel x3, x3, xzr, ne",
         "csel x4, x4, xzr, ne",
         "csel x5, x5, xzr, ne",
+        // Write back result and return
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

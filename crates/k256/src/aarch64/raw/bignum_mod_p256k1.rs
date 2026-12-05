@@ -32,15 +32,19 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_p256k1(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // If the input is already <= 3 words long, go to a trivial "copy" path
         "cmp x1, #4",
         "bcc 4f",
+        // Otherwise load the top 4 digits (top-down) and reduce k by 4
         "sub x1, x1, #4",
         "lsl x7, x1, #3",
         "add x7, x7, x2",
         "ldp x5, x6, [x7, #16]",
         "ldp x3, x4, [x7]",
+        // Load the constant c = 4294968273, i.e. p_256k1 = 2^256 - c
         "mov x12, #977",
         "orr x12, x12, #0x100000000",
+        // Reduce the top 4 digits mod p_256k1 (a conditional subtraction of p_256k1)
         "adds x7, x3, x12",
         "adcs x8, x4, xzr",
         "adcs x9, x5, xzr",
@@ -49,30 +53,44 @@ pub unsafe extern "C" fn bignum_mod_p256k1(z: *mut u64, k: u64, x: *const u64) {
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
         "csel x6, x6, x10, cc",
+        // Now do (k-4) iterations of 5->4 word modular reduction
         "cbz x1, 3f",
         "2:",
+        // Writing the input as z = 2^256 * m3 + rest, our quotient approximation is
+        // q = min(m3 + 1, 2^64 - 1). This is accurate because p_256k1 = 2^256 - c
+        // with c only 33 bits, so the true quotient is m3 or m3 + 1.
         "adds x13, x6, #1",
         "csinv x13, x13, xzr, cc",
+        // Now the quotient estimate is q, and then we do the reduction, writing
+        // z = [m3;m2;m1;m0], as z' = (2^256 * m3 + z) - q * p_256k1 =
+        // (2^256 * (m3 - q) + z) + q * c
         "mul x7, x13, x12",
         "umulh x8, x13, x12",
+        // Compensate for 2^256 * q
         "sub x6, x6, x13",
+        // Decrement k and load the next digit (note d aliases q)
         "sub x1, x1, #1",
         "ldr x13, [x2, x1, lsl #3]",
+        // [t4;t3;t2;t1;t0] = [m3;m2;m1;m0;d] - q * p_256k1
         "adds x7, x13, x7",
         "adcs x8, x3, x8",
         "adcs x9, x4, xzr",
         "adcs x10, x5, xzr",
         "adc x11, x6, xzr",
+        // Now our top word t4 is either zero or all 1s. Use it for a masked
+        // addition of p_256k1, which we can do by a *subtraction* of c.
         "and x13, x11, x12",
         "subs x3, x7, x13",
         "sbcs x4, x8, xzr",
         "sbcs x5, x9, xzr",
         "sbc x6, x10, xzr",
         "cbnz x1, 2b",
+        // Finally write back [m3;m2;m1;m0] and return
         "3:",
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",
+        // Short case: just copy the input with zero-padding
         "4:",
         "mov x3, xzr",
         "mov x4, xzr",

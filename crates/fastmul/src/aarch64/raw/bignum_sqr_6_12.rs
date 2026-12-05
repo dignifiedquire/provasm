@@ -31,9 +31,11 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sqr_6_12(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load in all words of the input
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "ldp x6, x7, [x1, #32]",
+        // Square the low half
         "mul x14, x2, x3",
         "mul x15, x2, x4",
         "mul x16, x3, x4",
@@ -65,6 +67,7 @@ pub unsafe extern "C" fn bignum_sqr_6_12(z: *mut u64, x: *const u64) {
         "str x12, [x0,#32]",
         "adc x13, x13, xzr",
         "str x13, [x0,#40]",
+        // Square the high half
         "mul x14, x5, x6",
         "mul x15, x5, x7",
         "mul x16, x6, x7",
@@ -96,6 +99,7 @@ pub unsafe extern "C" fn bignum_sqr_6_12(z: *mut u64, x: *const u64) {
         "str x12, [x0,#80]",
         "adc x13, x13, xzr",
         "str x13, [x0,#88]",
+        // Compute product of the cross-term with ADK 3x3->6 multiplier
         "mul x8, x2, x5",
         "mul x14, x3, x6",
         "mul x15, x4, x7",
@@ -158,6 +162,7 @@ pub unsafe extern "C" fn bignum_sqr_6_12(z: *mut u64, x: *const u64) {
         "adcs x11, x11, x16",
         "adcs x12, x12, x15",
         "adc x13, x13, x14",
+        // Double it, catching the carry
         "adds x8, x8, x8",
         "adcs x9, x9, x9",
         "adcs x10, x10, x10",
@@ -165,6 +170,7 @@ pub unsafe extern "C" fn bignum_sqr_6_12(z: *mut u64, x: *const u64) {
         "adcs x12, x12, x12",
         "adcs x13, x13, x13",
         "adc x17, xzr, xzr",
+        // Finally, add it into the term
         "ldr x2, [x0, #24]",
         "adds x2, x2, x8",
         "str x2, [x0, #24]",

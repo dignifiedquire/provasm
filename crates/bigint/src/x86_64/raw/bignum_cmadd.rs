@@ -53,14 +53,21 @@
 pub unsafe extern "sysv64" fn bignum_cmadd(k: u64, z: *mut u64, c: u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Seems hard to avoid one more register
         "push rbx",
+        // First clamp the input size n := min(p,n) since we can never need to read
+        // past the p'th term of the input to generate p-digit output.
+        // Subtract p := p - min(n,p) so it holds the size of the extra tail needed
         "cmp rdi, rcx",
         "cmovc rcx, rdi",
         "sub rdi, rcx",
+        // Initialize high part h = 0; if n = 0 do nothing but return that zero
         "xor r11, r11",
         "test rcx, rcx",
         "jz 7f",
+        // Move c into a safer register as multiplies overwrite rdx
         "mov r9, rdx",
+        // Initialization of the loop: 2^64 * CF + [h,z_0'] = z_0 + c * x_0
         "mov rax, [r8]",
         "mul r9",
         "add [rsi], rax",
@@ -68,6 +75,7 @@ pub unsafe extern "sysv64" fn bignum_cmadd(k: u64, z: *mut u64, c: u64, n: u64, 
         "mov r10d, 1",
         "dec rcx",
         "jz 3f",
+        // Main loop, where we always have CF + previous high part h to add in
         "2:",
         "adc r11, [rsi+8*r10]",
         "sbb rbx, rbx",
@@ -82,6 +90,7 @@ pub unsafe extern "sysv64" fn bignum_cmadd(k: u64, z: *mut u64, c: u64, n: u64, 
         "jnz 2b",
         "3:",
         "adc r11, 0",
+        // Propagate the carry all the way to the end with h as extra carry word
         "4:",
         "test rdi, rdi",
         "jz 7f",
@@ -97,6 +106,7 @@ pub unsafe extern "sysv64" fn bignum_cmadd(k: u64, z: *mut u64, c: u64, n: u64, 
         "jnz 5b",
         "6:",
         "adc r11, 0",
+        // Return the high/carry word
         "7:",
         "mov rax, r11",
         "pop rbx",

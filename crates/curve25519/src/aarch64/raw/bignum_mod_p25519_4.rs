@@ -32,22 +32,30 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_p25519_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the inputs as [d3;d2;d1;d0]
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
+        // Letting x = 2^255 * h + l where h is the top bit, the provisional quotient
+        // is q = h + 1, which is either correct or 1 too high.
         "mov x7, #19",
         "lsr x6, x5, #63",
         "madd x6, x7, x6, x7",
+        // Writing the provisional remainder as r = x - (2^255 - 19) * q we
+        // compute r' = (2^255 + l) + 19 * q = r + 2^256
         "adds x2, x2, x6",
         "adcs x3, x3, xzr",
         "adcs x4, x4, xzr",
         "orr x5, x5, #0x8000000000000000",
         "adcs x5, x5, xzr",
+        // Now r < 0 <=> r' < 2^256 <=> ~CF and in this case we correct by adding
+        // 2^255 - 19, or in fact subtracting 19 and masking to 255 bits.
         "csel x6, x7, xzr, cc",
         "subs x2, x2, x6",
         "sbcs x3, x3, xzr",
         "sbcs x4, x4, xzr",
         "sbc x5, x5, xzr",
         "and x5, x5, #~0x8000000000000000",
+        // Store the end result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

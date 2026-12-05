@@ -45,6 +45,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cdiv(k: u64, z: *mut u64, n: u64, x: *const u64, m: u64) -> u64 {
     core::arch::naked_asm!(
+        // Effectively the same dataflow as bignum_cmod, with some basic
+        // variable changes (using n for the size not k, returning r, etc.)
+        // and using the i counter instead of modifying the size as a loop
+        // counter.
         "mov x14, xzr",
         "cbz x2, 3f",
         "clz x10, x4",
@@ -129,14 +133,23 @@ pub unsafe extern "C" fn bignum_cdiv(k: u64, z: *mut u64, n: u64, x: *const u64,
         "subs x14, x12, x4",
         "csel x14, x14, x12, cs",
         "3:",
+        // If k = 0 then there's no more to be done
         "cbz x0, 6f",
+        // Let e be the number of trailing zeros in m. This implementation uses
+        // 63 - clz(-m & m) which is a bit slicker than the main word_ctz function
+        // but fails for m = 0. We don't have to worry about that case here.
         "neg x10, x4",
         "and x10, x10, x4",
         "clz x10, x10",
         "eor x10, x10, #63",
+        // Also generate a corresponding bitmask f for selecting bottom 64 - e bits.
         "mov x11, #-1",
         "lsr x11, x11, x10",
+        // Now just shift m right by e bits. So hereafter we can assume m is odd
+        // but we first need to shift the input right by e bits then divide by m.
         "lsr x4, x4, x10",
+        // Compute the negated modular inverse w with w * m + 1 == 0 (mod 2^64)
+        // This is essentially the same as word_negmodinv.
         "sub x5, x4, x4, lsl #2",
         "eor x5, x5, #2",
         "mov x6, #1",
@@ -148,15 +161,39 @@ pub unsafe extern "C" fn bignum_cdiv(k: u64, z: *mut u64, n: u64, x: *const u64,
         "mul x7, x6, x6",
         "madd x5, x6, x5, x5",
         "madd x5, x7, x5, x5",
+        // We have the remainder r, so now x = m * y + r for some quotient y
+        // to be computed. Consider x' = x + (m - r) = m * (y + 1) and do a
+        // Montgomery reduction, keeping the cofactor z. This gives us
+        // x' + m * z = 2^{64k} * c where c <= m. Thus since x' = m * (y + 1)
+        // we have
+        //
+        // m * (y + z + 1) = 2^{64k} * c
+        //
+        // This means m * (y + z + 1) == 0 (mod 2^{64k}), even when we truncate
+        // x to k digits (if in fact k < n). Since m is odd, it's coprime to
+        // 2^{64k} so we can cancel and get y + z + 1 == 0 (mod 2^{64k}), and
+        // hence using logical complement y == ~z (mod 2^{64k}). Thus we can
+        // write back the logical complements of the cofactor as the answer.
+        // Start with carry word c = m - r/2^e to make the initial tweak
+        // x' = x + (m - r); since we've shifted everything initially by e
+        // we need to shift the remainder too before subtracting from the
+        // shifted m.
         "lsr x8, x14, x10",
         "sub x8, x4, x8",
         "mov x6, xzr",
+        // Unless n = 0, preload the zeroth digit shifted right e places and bump
+        // up the x pointer by 8 and n down by 1, to ease indexing and comparison
+        // using the same variable i in the main loop. When n = 0 we leave it alone,
+        // as the comparison i < n will always fail and the x pointer is unused.
         "mov x9, xzr",
         "cbz x2, 4f",
         "ldr x9, [x3], #8",
         "lsr x9, x9, x10",
         "sub x2, x2, 1",
         "4:",
+        // Load the next digit up to get [l,d] then shift right e places,
+        // eventually setting d back to the other part of the newly loaded digit
+        // ready for the next time round the loop.
         "mov x12, xzr",
         "cmp x6, x2",
         "bcs 5f",
@@ -166,6 +203,8 @@ pub unsafe extern "C" fn bignum_cdiv(k: u64, z: *mut u64, n: u64, x: *const u64,
         "bic x7, x12, x11",
         "orr x7, x9, x7",
         "and x9, x12, x11",
+        // Now a is the next digit after shifting right by e places, c the carry-in.
+        // Do the main Montgomery step with the (odd) m, writing back ~q.
         "adds x7, x7, x8",
         "mul x13, x7, x5",
         "cset x8, cs",
@@ -178,6 +217,7 @@ pub unsafe extern "C" fn bignum_cdiv(k: u64, z: *mut u64, n: u64, x: *const u64,
         "add x6, x6, #1",
         "cmp x6, x0",
         "bcc 4b",
+        // And return the remainder
         "6:",
         "mov x0, x14",
         "ret",

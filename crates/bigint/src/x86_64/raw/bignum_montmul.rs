@@ -48,6 +48,7 @@
 pub unsafe extern "sysv64" fn bignum_montmul(k: u64, z: *mut u64, x: *const u64, y: *const u64, m: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and allocate space on stack for non-register variable w
         "push rbx",
         "push rbp",
         "push r12",
@@ -55,9 +56,12 @@ pub unsafe extern "sysv64" fn bignum_montmul(k: u64, z: *mut u64, x: *const u64,
         "push r14",
         "push r15",
         "sub rsp, 8",
+        // If k = 0 the whole operation is trivial
         "test rdi, rdi",
         "jz 9f",
+        // Move x input into its permanent home, since we need rdx for multiplications
         "mov r9, rdx",
+        // Compute word-level negated modular inverse w for m == m[0].
         "mov rax, [r8]",
         "mov rdx, rax",
         "mov rbx, rax",
@@ -83,6 +87,9 @@ pub unsafe extern "sysv64" fn bignum_montmul(k: u64, z: *mut u64, x: *const u64,
         "add rax, rdx",
         "imul rbx, rax",
         "mov QWORD PTR [rsp], rbx",
+        // Initialize the output c0::z to zero so we can then consistently add rows.
+        // It would be a bit more efficient to special-case the zeroth row, but
+        // this keeps the code slightly simpler.
         "xor r13, r13",
         "xor rbx, rbx",
         "2:",
@@ -91,7 +98,11 @@ pub unsafe extern "sysv64" fn bignum_montmul(k: u64, z: *mut u64, x: *const u64,
         "cmp rbx, rdi",
         "jc 2b",
         "xor r14, r14",
+        // Outer loop pulling down digits d=x[i], multiplying by y and reducing
         "3:",
+        // Multiply-add loop where we always have CF + previous high part h to add in.
+        // Note that in general we do need yet one more carry in this phase and hence
+        // initialize c1 with the top carry.
         "mov rbp, [r9+8*r13]",
         "xor rbx, rbx",
         "xor r10, r10",
@@ -111,6 +122,7 @@ pub unsafe extern "sysv64" fn bignum_montmul(k: u64, z: *mut u64, x: *const u64,
         "jnz 4b",
         "adc r14, r10",
         "adc r15, r15",
+        // Montgomery reduction loop, similar but offsetting writebacks
         "mov r11, [rsi]",
         "mov rbp, QWORD PTR [rsp]",
         "imul rbp, r11",
@@ -139,9 +151,12 @@ pub unsafe extern "sysv64" fn bignum_montmul(k: u64, z: *mut u64, x: *const u64,
         "adc r15, 0",
         "mov r14, r15",
         "mov [rsi+8*rbx-8], r10",
+        // End of outer loop.
         "inc r13",
         "cmp r13, rdi",
         "jc 3b",
+        // Now do a comparison of (c0::z) with (0::m) to set a final correction mask
+        // indicating that (c0::z) >= m and so we need to subtract m.
         "xor rbx, rbx",
         "mov r12, rdi",
         "7:",
@@ -153,6 +168,7 @@ pub unsafe extern "sysv64" fn bignum_montmul(k: u64, z: *mut u64, x: *const u64,
         "sbb r14, 0",
         "sbb rbp, rbp",
         "not rbp",
+        // Now do a masked subtraction of m for the final reduced result.
         "xor r11, r11",
         "xor rbx, rbx",
         "8:",

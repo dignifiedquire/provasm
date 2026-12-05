@@ -32,9 +32,12 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_copy(k: u64, z: *mut u64, n: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Replace n with min(k,n) so we are definitely safe copying those
+        // Initialize the element counter to 0
         "cmp x0, x2",
         "csel x2, x0, x2, cc",
         "mov x4, #0",
+        // If min(k,n) = 0 jump to the padding stage
         "cbz x2, 3f",
         "2:",
         "ldr x5, [x3, x4, lsl #3]",

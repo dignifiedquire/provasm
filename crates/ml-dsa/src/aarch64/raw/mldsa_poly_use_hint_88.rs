@@ -62,41 +62,64 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_poly_use_hint_88(b: *mut i32, a: *const i32, h: *const i32) {
     core::arch::naked_asm!(
+        // This matches the code in the mldsa-native repository
+        // Load constants into SIMD registers
+        // v20 = Q = 8380417 = 0x7fe001
         "mov w4, #0xe001",
         "movk w4, #0x7f, lsl #16",
         "dup v20.4s, w4",
+        // v21 = 87*GAMMA2 = 8285184 = 0x7e6c00 (wraparound threshold)
         "mov w5, #0x6c00",
         "movk w5, #0x7e, lsl #16",
         "dup v21.4s, w5",
+        // v22 = 2*GAMMA2 = 190464 = 0x2e800 (decompose multiplier)
         "mov w7, #0xe800",
         "movk w7, #0x2, lsl #16",
         "dup v22.4s, w7",
+        // v23 = Barrett constant = 0x58160581 = 1477837185
+        // Used for SQDMULH-based Barrett reduction: a1 ~= (2*a*c) >> 48
         "mov w11, #0x0581",
         "movk w11, #0x5816, lsl #16",
         "dup v23.4s, w11",
+        // v24 = 43 = 0x0000002b (for clamping with umin)
         "movi v24.4s, #0x2b",
+        // Loop counter: 16 iterations, processing 16 coefficients per iteration
+        // 16 * 16 = 256 total coefficients
         "mov x3, #0x10",
         "2:",
+        // Load 16 coefficients from a (4 vectors of 4 int32s)
         "ldr q1, [x1, #0x10]",
         "ldr q2, [x1, #0x20]",
         "ldr q3, [x1, #0x30]",
         "ldr q0, [x1], #0x40",
+        // Load 16 hint bits from h (4 vectors of 4 int32s)
         "ldr q5, [x2, #0x10]",
         "ldr q6, [x2, #0x20]",
         "ldr q7, [x2, #0x30]",
         "ldr q4, [x2], #0x40",
+        // --- Process v1 (coefficients at offset +16) ---
+        // Decompose: a1 = sqdmulh(a, barrett_const) >> 17
         "sqdmulh v17.4s, v1.4s, v23.4s",
         "srshr v17.4s, v17.4s, #0x11",
+        // Check wraparound: mask = (a > 87*GAMMA2) ? all_ones : 0
         "cmgt v25.4s, v1.4s, v21.4s",
+        // a0 = a - a1 * 2*GAMMA2
         "mls v1.4s, v17.4s, v22.4s",
+        // If wraparound: a1 = 0 (clear a1 where mask is set)
         "bic v17.16b, v17.16b, v25.16b",
+        // If wraparound: a0 -= 1 (add all_ones = -1)
         "add v1.4s, v1.4s, v25.4s",
+        // delta = (a0 <= 0) ? all_ones : 0
         "cmle v1.4s, v1.4s, #0",
+        // delta = (a0 <= 0) ? -1 : 1 (set bit 0)
         "orr v1.4s, #0x1",
+        // b = a1 + delta * hint
         "mla v17.4s, v1.4s, v5.4s",
+        // Clamp to [0, 43]: clear if > 43, then min with 43
         "cmgt v25.4s, v17.4s, v24.4s",
         "bic v17.16b, v17.16b, v25.16b",
         "umin v17.4s, v17.4s, v24.4s",
+        // --- Process v2 (coefficients at offset +32) ---
         "sqdmulh v18.4s, v2.4s, v23.4s",
         "srshr v18.4s, v18.4s, #0x11",
         "cmgt v25.4s, v2.4s, v21.4s",
@@ -109,6 +132,7 @@ pub unsafe extern "C" fn mldsa_poly_use_hint_88(b: *mut i32, a: *const i32, h: *
         "cmgt v25.4s, v18.4s, v24.4s",
         "bic v18.16b, v18.16b, v25.16b",
         "umin v18.4s, v18.4s, v24.4s",
+        // --- Process v3 (coefficients at offset +48) ---
         "sqdmulh v19.4s, v3.4s, v23.4s",
         "srshr v19.4s, v19.4s, #0x11",
         "cmgt v25.4s, v3.4s, v21.4s",
@@ -121,6 +145,7 @@ pub unsafe extern "C" fn mldsa_poly_use_hint_88(b: *mut i32, a: *const i32, h: *
         "cmgt v25.4s, v19.4s, v24.4s",
         "bic v19.16b, v19.16b, v25.16b",
         "umin v19.4s, v19.4s, v24.4s",
+        // --- Process v0 (coefficients at offset +0, loaded last for post-increment) ---
         "sqdmulh v16.4s, v0.4s, v23.4s",
         "srshr v16.4s, v16.4s, #0x11",
         "cmgt v25.4s, v0.4s, v21.4s",
@@ -133,10 +158,12 @@ pub unsafe extern "C" fn mldsa_poly_use_hint_88(b: *mut i32, a: *const i32, h: *
         "cmgt v25.4s, v16.4s, v24.4s",
         "bic v16.16b, v16.16b, v25.16b",
         "umin v16.4s, v16.4s, v24.4s",
+        // Store 16 output coefficients
         "str q17, [x0, #0x10]",
         "str q18, [x0, #0x20]",
         "str q19, [x0, #0x30]",
         "str q16, [x0], #0x40",
+        // Decrement loop counter and branch
         "subs x3, x3, #0x1",
         "b.ne 2b",
         "ret",

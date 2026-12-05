@@ -41,8 +41,11 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montsqr_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load in all words of the input
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
+        // Square the low half, getting a result in [s3;s2;s1;s0]
+        // This uses 32x32->64 multiplications to reduce the number of UMULHs
         "umull x15, w2, w2",
         "lsr x11, x2, #32",
         "umull x16, w11, w11",
@@ -65,6 +68,8 @@ pub unsafe extern "C" fn bignum_montsqr_sm2(z: *mut u64, x: *const u64) {
         "adds x16, x16, x12",
         "adcs x17, x17, x13",
         "adc x1, x1, xzr",
+        // Perform two "short" Montgomery steps on the low square
+        // This shifts it to an offset compatible with middle product
         "lsl x12, x15, #32",
         "lsr x11, x15, #32",
         "subs x14, x12, x15",
@@ -81,6 +86,7 @@ pub unsafe extern "C" fn bignum_montsqr_sm2(z: *mut u64, x: *const u64) {
         "sbcs x1, x1, x13",
         "sbcs x15, x15, x12",
         "sbc x16, x16, x11",
+        // Compute cross-product with ADK 2x2->4 multiplier as [c3;c2;c1;c0]
         "mul x6, x2, x4",
         "mul x14, x3, x5",
         "umulh x8, x2, x4",
@@ -106,6 +112,7 @@ pub unsafe extern "C" fn bignum_montsqr_sm2(z: *mut u64, x: *const u64) {
         "adcs x7, x7, x11",
         "adcs x8, x8, x12",
         "adc x9, x9, x13",
+        // Double it and add the Montgomerified low square
         "adds x6, x6, x6",
         "adcs x7, x7, x7",
         "adcs x8, x8, x8",
@@ -116,6 +123,7 @@ pub unsafe extern "C" fn bignum_montsqr_sm2(z: *mut u64, x: *const u64) {
         "adcs x8, x8, x15",
         "adcs x9, x9, x16",
         "adc x10, x10, xzr",
+        // Montgomery-reduce the combined low and middle term another twice
         "lsl x12, x6, #32",
         "lsr x11, x6, #32",
         "subs x14, x12, x6",
@@ -136,6 +144,10 @@ pub unsafe extern "C" fn bignum_montsqr_sm2(z: *mut u64, x: *const u64) {
         "sbc x14, x7, x11",
         "adds x6, x6, x14",
         "adc x7, xzr, xzr",
+        // Our sum so far is in [c1,c0,c4,c3,c2]; choose more intuitive names
+        // Remind ourselves what else we can't destroy
+        // So we can have these as temps
+        // Add in the pure squares 22 + 33
         "mul x11, x4, x4",
         "adds x8, x8, x11",
         "mul x12, x5, x5",
@@ -145,6 +157,7 @@ pub unsafe extern "C" fn bignum_montsqr_sm2(z: *mut u64, x: *const u64) {
         "umulh x12, x5, x5",
         "adcs x6, x6, x12",
         "adc x7, x7, xzr",
+        // Construct the 23 term, double and add it in
         "mul x11, x4, x5",
         "umulh x12, x4, x5",
         "adds x11, x11, x11",
@@ -154,6 +167,13 @@ pub unsafe extern "C" fn bignum_montsqr_sm2(z: *mut u64, x: *const u64) {
         "adcs x10, x10, x12",
         "adcs x6, x6, x13",
         "adcs x7, x7, xzr",
+        // We know, writing B = 2^{4*64} that the full implicit result is
+        // B^2 c <= z + (B - 1) * p < B * p + (B - 1) * p < 2 * B * p,
+        // so the top half is certainly < 2 * p. If c = 1 already, we know
+        // subtracting p will give the reduced modulus. But now we do a
+        // subtraction-comparison to catch cases where the residue is >= p.
+        // The constants are such that [t3;0;t1;-1] = p_sm2.
+        // Set CF (because of inversion) iff (0,p_sm2) <= (c,r3,r2,r1,r0)
         "mov x11, #0xffffffff00000000",
         "subs x5, x8, #-1",
         "sbcs x11, x9, x11",
@@ -161,10 +181,12 @@ pub unsafe extern "C" fn bignum_montsqr_sm2(z: *mut u64, x: *const u64) {
         "adcs x12, x10, xzr",
         "sbcs x13, x6, x13",
         "sbcs xzr, x7, xzr",
+        // Select final output accordingly
         "csel x8, x5, x8, cs",
         "csel x9, x11, x9, cs",
         "csel x10, x12, x10, cs",
         "csel x6, x13, x6, cs",
+        // Store things back in place
         "stp x8, x9, [x0]",
         "stp x10, x6, [x0, #16]",
         "ret",

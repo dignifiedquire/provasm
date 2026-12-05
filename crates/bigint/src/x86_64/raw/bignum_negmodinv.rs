@@ -51,9 +51,12 @@ pub unsafe extern "sysv64" fn bignum_negmodinv(k: u64, z: *mut u64, x: *const u6
         ".byte 0xf3,0x0f,0x1e,0xfa",
         "push rbx",
         "push r12",
+        // If k = 0 do nothing (actually we could have avoiding the pushes and pops)
         "test rdi, rdi",
         "jz 6f",
+        // Move the x pointer into its permanent home (rdx is needed for muls)
         "mov rcx, rdx",
+        // Compute word-level negated modular inverse w for x[0].
         "mov rax, [rcx]",
         "mov rdx, rax",
         "mov r11, rax",
@@ -78,9 +81,11 @@ pub unsafe extern "sysv64" fn bignum_negmodinv(k: u64, z: *mut u64, x: *const u6
         "mov eax, 1",
         "add rax, rdx",
         "imul r11, rax",
+        // Write that as lowest word of the output, then if k = 1 we're finished
         "mov [rsi], r11",
         "cmp rdi, 1",
         "jz 6f",
+        // Otherwise compute and write the other digits (1..k-1) of w * x + 1
         "mov rax, [rcx]",
         "xor r10, r10",
         "mul r11",
@@ -97,6 +102,16 @@ pub unsafe extern "sysv64" fn bignum_negmodinv(k: u64, z: *mut u64, x: *const u6
         "inc r8",
         "cmp r8, rdi",
         "jc 2b",
+        // For simpler indexing, z := z + 8 and k := k - 1 per outer iteration
+        // Then we can use the same index for x and for z and effective size k.
+        //
+        // But we also offset k by 1 so the "real" size is k + 1; after doing
+        // the special zeroth bit we count with t through k more digits, so
+        // getting k + 1 total as required.
+        //
+        // This lets us avoid some special cases inside the loop at the cost
+        // of needing the additional "finale" tail for the final iteration
+        // since we do one outer loop iteration too few.
         "sub rdi, 2",
         "jz 5f",
         "3:",
@@ -113,6 +128,7 @@ pub unsafe extern "sysv64" fn bignum_negmodinv(k: u64, z: *mut u64, x: *const u6
         "mov r8d, 1",
         "mov r12, rdi",
         ".byte 0x0f,0x1f,0x40,0x00",
+        // back-edge does not straddle a 32-byte boundary at 0-mod-32 entry
         "4:",
         "adc r10, [rsi+8*r8]",
         "sbb rbx, rbx",

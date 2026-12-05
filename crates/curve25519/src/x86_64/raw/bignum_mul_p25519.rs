@@ -36,14 +36,18 @@
 pub unsafe extern "sysv64" fn bignum_mul_p25519(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Zero a register, which also makes sure we don't get a fake carry-in
         "xor ebp, ebp",
+        // Do the zeroth row, which is a bit different
         "mov rdx, [rcx]",
         "mulx r9, r8, [rsi]",
         "mulx r10, rax, [rsi+8]",
@@ -53,6 +57,7 @@ pub unsafe extern "sysv64" fn bignum_mul_p25519(z: *mut u64, x: *const u64, y: *
         "mulx r12, rax, [rsi+24]",
         "adc r11, rax",
         "adc r12, rbp",
+        // Add row 1
         "xor ebp, ebp",
         "mov rdx, [rcx+8]",
         "mulx rbx, rax, [rsi]",
@@ -68,6 +73,7 @@ pub unsafe extern "sysv64" fn bignum_mul_p25519(z: *mut u64, x: *const u64, y: *
         "adcx r12, rax",
         "adox r13, rbp",
         "adc r13, rbp",
+        // Add row 2
         "xor ebp, ebp",
         "mov rdx, [rcx+16]",
         "mulx rbx, rax, [rsi]",
@@ -83,6 +89,9 @@ pub unsafe extern "sysv64" fn bignum_mul_p25519(z: *mut u64, x: *const u64, y: *
         "adcx r13, rax",
         "adox r14, rbp",
         "adc r14, rbp",
+        // Add row 3; also use an early 38*r15+r11 to get a quotient estimate q
+        // and then squeeze in a 19 * q computation to inject into the next
+        // double-carry chain. At the end rcx = q and rax = 19 * q.
         "xor ebp, ebp",
         "mov rdx, [rcx+24]",
         "mulx rbx, rax, [rsi]",
@@ -106,6 +115,11 @@ pub unsafe extern "sysv64" fn bignum_mul_p25519(z: *mut u64, x: *const u64, y: *
         "adc rbx, rbx",
         "lea rcx, [rbx+1]",
         "imul rcx, 19",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [r15,r14,r13,r12] and l = [r11,r10,r9,r8]
+        // and this is == 38 * h + l (mod p_25519)
+        // We add in the precalculated 19 * q as well.
+        // This is kept in 4 words since we have enough information there.
         "xor ebp, ebp",
         "adox r8, rcx",
         "mulx rbx, rax, r12",
@@ -119,19 +133,28 @@ pub unsafe extern "sysv64" fn bignum_mul_p25519(z: *mut u64, x: *const u64, y: *
         "adox r11, rbx",
         "mulx rbx, rax, r15",
         "adc r11, rax",
+        // We still haven't made the -2^255 * q contribution yet. Since we
+        // are now safely in 4 words we just need a single bit of q, and we
+        // can actually use the LSB of rcx = 19 * q since 19 is odd. And we
+        // don't literally need to subtract, just to see whether we would
+        // have a top 1 bit if we did, meaning we need to correct in the
+        // last step by adding 2^255 - 19.
         "shl rcx, 63",
         "cmp r11, rcx",
         "mov eax, 19",
         "cmovns rax, rbp",
+        // Now make that possible correction and finally mask to 255 bits
         "sub r8, rax",
         "sbb r9, rbp",
         "sbb r10, rbp",
         "sbb r11, rbp",
         "btr r11, 63",
+        // Write everything back
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

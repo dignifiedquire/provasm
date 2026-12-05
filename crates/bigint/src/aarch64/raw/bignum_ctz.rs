@@ -42,7 +42,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_ctz(k: u64, x: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // If the bignum is zero-length, x0 is already the right answer of 0
         "cbz x0, 3f",
+        // Use w = a[i] to store nonzero words in a top-down sweep
+        // Set the initial default to be as if we had a 1 word directly above
         "mov x2, x0",
         "mov x3, #1",
         "2:",
@@ -52,6 +55,13 @@ pub unsafe extern "C" fn bignum_ctz(k: u64, x: *const u64) -> u64 {
         "csel x2, x0, x2, ne",
         "csel x3, x4, x3, ne",
         "cbnz x0, 2b",
+        // Now w = a[i] is the lowest nonzero word, or in the zero case the
+        // default of the "extra" 1 = a[k]. We now want 64*i + ctz(w).
+        //
+        // ARM doesn't have a direct word ctz instruction, so we emulate it via
+        // ctz(w) = 64 - clz(~w & (w-1)). This is depending, for cases of the form
+        // ctz(....1), on the behavior clz(0) = 64, which is guaranteed according
+        // to the ARM manual.
         "mvn x4, x3",
         "sub x3, x3, #1",
         "add x2, x2, #1",

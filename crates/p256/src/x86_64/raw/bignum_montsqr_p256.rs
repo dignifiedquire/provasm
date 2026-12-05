@@ -44,19 +44,25 @@
 pub unsafe extern "sysv64" fn bignum_montsqr_p256(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Compute [r15;r8] = [00] which we use later, but mainly
+        // set up an initial window [r14;...;r9] = [23;03;01]
         "mov rdx, [rsi]",
         "mulx r15, r8, rdx",
         "mulx r10, r9, [rsi+8]",
         "mulx r12, r11, [rsi+24]",
         "mov rdx, [rsi+16]",
         "mulx r14, r13, [rsi+24]",
+        // Clear our zero register, and also initialize the flags for the carry chain
         "xor ebp, ebp",
+        // Chain in the addition of 02 + 12 + 13 to that window (no carry-out possible)
+        // This gives all the "heterogeneous" terms of the squaring ready to double
         "mulx rbx, rax, [rsi]",
         "adcx r10, rax",
         "adox r11, rbx",
@@ -70,6 +76,7 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p256(z: *mut u64, x: *const u64) {
         "adcx r13, rbp",
         "adox r14, rbp",
         "adc r14, rbp",
+        // Double and add to the 00 + 11 + 22 + 33 terms
         "xor ebp, ebp",
         "adcx r9, r9",
         "adox r9, r15",
@@ -91,6 +98,8 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p256(z: *mut u64, x: *const u64) {
         "adox r14, rax",
         "adcx r15, rbp",
         "adox r15, rbp",
+        // First two waves of Montgomery reduction. Consolidate the double carries
+        // in r9 and propagate up to the top in r8, which is no longer needed otherwise.
         "xor ebp, ebp",
         "mov rdx, 0x0000000100000000",
         "mulx rbx, rax, r8",
@@ -114,6 +123,7 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p256(z: *mut u64, x: *const u64) {
         "adc r15, rbp",
         "mov r8d, ebp",
         "adc r8, rbp",
+        // Now two more steps of Montgomery reduction, again with r8 = top carry
         "xor ebp, ebp",
         "mov rdx, 0x0000000100000000",
         "mulx rbx, rax, r10",
@@ -132,6 +142,8 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p256(z: *mut u64, x: *const u64) {
         "adcx r15, rbp",
         "adox r8, rbp",
         "adc r8, rbp",
+        // Load [rax;r11;rbp;rdx;rcx] = 2^320 - p_256, re-using earlier numbers a bit
+        // Do [rax;r11;rbp;rdx;rcx] = [r8;r15;r14;r13;r12] + (2^320 - p_256)
         "mov ecx, 1",
         "add rcx, r12",
         "lea rdx, [rdx-1]",
@@ -142,14 +154,19 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p256(z: *mut u64, x: *const u64) {
         "mov r11d, 0x00000000fffffffe",
         "adc r11, r15",
         "adc rax, r8",
+        // Now carry is set if r + (2^320 - p_256) >= 2^320, i.e. r >= p_256
+        // where r is the pre-reduced form. So conditionally select the
+        // output accordingly.
         "cmovc r12, rcx",
         "cmovc r13, rdx",
         "cmovc r14, rbp",
         "cmovc r15, r11",
+        // Write back reduced value
         "mov [rdi], r12",
         "mov [rdi+8], r13",
         "mov [rdi+16], r14",
         "mov [rdi+24], r15",
+        // Restore saved registers and return
         "pop r15",
         "pop r14",
         "pop r13",

@@ -41,6 +41,8 @@
 pub unsafe extern "sysv64" fn bignum_triple_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // First do the multiplication by 3, getting z = [h; d3; ...; d0]
+        // but immediately form the quotient estimate q = h + 1
         "xor eax, eax",
         "mov rdx, [rsi]",
         "mov r8, rdx",
@@ -58,9 +60,12 @@ pub unsafe extern "sysv64" fn bignum_triple_p256k1(z: *mut u64, x: *const u64) {
         "mov r11, rdx",
         "adcx rdx, rdx",
         "adox r11, rdx",
+        // For this limited range a simple quotient estimate of q = h + 1 works, where
+        // h = floor(z / 2^256). Then -p_256k1 <= z - q * p_256k1 < p_256k1.
         "mov edx, 1",
         "adcx rdx, rax",
         "adox rdx, rax",
+        // Initial subtraction of z - q * p_256k1, actually by adding q * 4294968273.
         "mov rcx, 4294968273",
         "xor rax, rax",
         "imul rdx, rcx",
@@ -68,6 +73,10 @@ pub unsafe extern "sysv64" fn bignum_triple_p256k1(z: *mut u64, x: *const u64) {
         "adc r9, rax",
         "adc r10, rax",
         "adc r11, rax",
+        // With z = 2^256 * h + l, the underlying result z' is actually
+        // (2^256 * h + l) - q * (2^256 - 4294968273) = (l + q * 4294968273) - 2^256
+        // so carry-clear <=> z' is negative. Correct by subtracting in that case.
+        // In any case, write final result to z as we go.
         "cmovc rcx, rax",
         "sub r8, rcx",
         "mov [rdi], r8",

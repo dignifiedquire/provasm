@@ -35,12 +35,19 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_half_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the 4 digits of x
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
+        // Let b be the LSB of the input (i.e. whether it is odd).
+        // Create c = 4294968273 * b
         "mov x6, #977",
         "orr x6, x6, #0x100000000",
         "tst x2, #1",
         "csel x6, x6, xzr, ne",
+        // We want (x + b * p_256k1) / 2 where b is that LSB, in {0,1}.
+        // That amounts to (2^256 * b + x - 4294968273 * b) / 2, and
+        // modulo 4 words that's the same as ([2^256 * c + x] - c) / 2.
+        // So do that subtraction and shift a place right as we go.
         "subs x2, x2, x6",
         "sbcs x3, x3, xzr",
         "extr x2, x3, x2, #1",
@@ -50,6 +57,7 @@ pub unsafe extern "C" fn bignum_half_p256k1(z: *mut u64, x: *const u64) {
         "extr x4, x5, x4, #1",
         "sbc x6, x6, xzr",
         "extr x5, x6, x5, #1",
+        // Store back and return
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

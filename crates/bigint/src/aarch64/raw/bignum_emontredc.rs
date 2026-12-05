@@ -57,7 +57,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_emontredc(k: u64, z: *mut u64, m: *const u64, w: u64) -> u64 {
     core::arch::naked_asm!(
+        // If k = 0 the whole operation is trivial; note we also get a return of c = 0
         "cbz x0, 5f",
+        // Initialize top carry to zero, and launch into the outer loop
         "mov x7, xzr",
         "mov x4, xzr",
         "2:",
@@ -90,10 +92,12 @@ pub unsafe extern "C" fn bignum_emontredc(k: u64, z: *mut u64, m: *const u64, w:
         "adds x8, x8, x11",
         "adc x7, x7, xzr",
         "str x8, [x1, x0, lsl #3]",
+        // End of outer loop
         "add x1, x1, #8",
         "add x4, x4, #1",
         "cmp x4, x0",
         "bcc 2b",
+        // Return c in X0
         "mov x0, x7",
         "5:",
         "ret",

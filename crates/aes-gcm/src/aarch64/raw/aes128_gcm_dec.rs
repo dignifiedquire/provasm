@@ -903,9 +903,12 @@ pub unsafe extern "C" fn aes128_gcm_dec(r#in: *const u8, len_bits: u64, out: *mu
         "sub x16, x16, 1",
         "cbnz x16, 12b",
         "13:",
+        // Return number of bytes processed
         "mov x0, x15",
+        // Store new authentication tag
         "rev64 v30.16b, v30.16b",
         "str q30, [x3]",
+        // Store updated counter
         "rev w14, w13",
         "str w14, [x4, #12]",
         "ldp d8, d9, [sp, #(96+0)]",

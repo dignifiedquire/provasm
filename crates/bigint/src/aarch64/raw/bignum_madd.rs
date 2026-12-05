@@ -47,27 +47,40 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_madd(k: u64, z: *mut u64, m: u64, x: *const u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // If p = 0 the result is trivial and nothing needs doing
+        // Note that fortuitously our "carry/remainder" term is still right!
+        // As it's a multiply-add, could also do this if either argument is trivial
         "cbz x0, 5f",
+        // initialize (h,l) = 0, saving c = 0 for inside the loop
         "mov x6, xzr",
         "mov x7, xzr",
+        // Iterate outer loop from k = 0 ... k = p - 1 producing result digits
         "mov x9, xzr",
         "2:",
+        // Add the existing z[k] and (h,l) to get initial (c,h,l) combination
         "ldr x8, [x1, x9, lsl #3]",
         "adds x6, x6, x8",
         "adcs x7, x7, xzr",
         "adc x8, xzr, xzr",
+        // First let a = MAX 0 (k + 1 - n) and b = MIN (k + 1) m
+        // We want to accumulate all x[i] * y[k - i] for a <= i < b
         "add x11, x9, #1",
         "cmp x11, x2",
         "csel x12, x11, x2, cc",
         "subs x11, x11, x4",
         "csel x11, x11, xzr, cs",
+        // Set loop count i = b - a, and skip everything if it's <= 0
         "subs x10, x12, x11",
         "bls 4f",
+        // Use temporary pointers xx = x + 8 * a and yy = y + 8 * (k - b)
+        // Increment xx per iteration but just use loop counter with yy
+        // So we start with [xx] = x[a] and [yy] = y[(k - b) + (b - a)] = y[k - a]
         "lsl x14, x11, #3",
         "add x14, x14, x3",
         "sub x15, x9, x12",
         "lsl x15, x15, #3",
         "add x15, x15, x5",
+        // And index using the loop counter i = b - a, ..., i = 1
         "3:",
         "ldr x11, [x14], #8",
         "ldr x12, [x15, x10, lsl #3]",
@@ -85,6 +98,7 @@ pub unsafe extern "C" fn bignum_madd(k: u64, z: *mut u64, m: u64, x: *const u64,
         "add x9, x9, #1",
         "cmp x9, x0",
         "bcc 2b",
+        // Return the "carry/remainder" term
         "mov x0, x6",
         "5:",
         "ret",

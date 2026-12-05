@@ -38,25 +38,37 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sqr(k: u64, z: *mut u64, n: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // If p = 0 the result is trivial and nothing needs doing
         "cbz x0, 6f",
+        // initialize (hh,ll) = 0
         "mov x15, xzr",
         "mov x14, xzr",
+        // Iterate outer loop from k = 0 ... k = p - 1 producing result digits
         "mov x7, xzr",
         "2:",
+        // First let bot = MAX 0 (k + 1 - n) and top = MIN (k + 1) n
+        // We want to accumulate all x[i] * x[k - i] for bot <= i < top
+        // For the optimization of squaring we avoid duplication and do
+        // 2 * x[i] * x[k - i] for i < htop, where htop = MIN ((k+1)/2) n
+        // Initialize i = bot; in fact just compute bot as i directly.
         "add x8, x7, #1",
         "lsr x13, x8, #1",
         "cmp x13, x2",
         "csel x13, x13, x2, cc",
         "subs x8, x8, x2",
         "csel x8, x8, xzr, cs",
+        // Initialize the three-part local sum (c,h,l)
         "mov x4, xzr",
         "mov x5, xzr",
         "mov x6, xzr",
+        // If htop <= bot then main doubled part of the sum is empty
         "cmp x13, x8",
         "bls 4f",
+        // Use a moving pointer for [y] = x[k-i] for the cofactor
         "sub x12, x7, x8",
         "lsl x12, x12, #3",
         "add x12, x3, x12",
+        // Do the main part of the sum x[i] * x[k - i] for 2 * i < k
         "3:",
         "ldr x9, [x3, x8, lsl #3]",
         "ldr x10, [x12], #-8",
@@ -68,9 +80,11 @@ pub unsafe extern "C" fn bignum_sqr(k: u64, z: *mut u64, n: u64, x: *const u64) 
         "add x8, x8, #1",
         "cmp x8, x13",
         "bne 3b",
+        // Now double it
         "adds x4, x4, x4",
         "adcs x5, x5, x5",
         "adc x6, x6, x6",
+        // If k is even (which means 2 * i = k) and i < n add the extra x[i]^2 term
         "4:",
         "ands xzr, x7, #1",
         "bne 5f",
@@ -82,6 +96,7 @@ pub unsafe extern "C" fn bignum_sqr(k: u64, z: *mut u64, n: u64, x: *const u64) 
         "adds x15, x15, x11",
         "adcs x14, x14, x9",
         "adc x6, x6, xzr",
+        // Now add the local sum into the global sum, store and shift
         "5:",
         "adds x4, x4, x15",
         "str x4, [x1, x7, lsl #3]",

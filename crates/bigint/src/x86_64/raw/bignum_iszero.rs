@@ -40,6 +40,7 @@ pub unsafe extern "sysv64" fn bignum_iszero(k: u64, x: *const u64) -> u64 {
         "or rax, [rsi+8*rdi-8]",
         "dec rdi",
         "jnz 2b",
+        // Set a standard C condition based on whether a is nonzero
         "neg rax",
         "sbb rax, rax",
         "3:",

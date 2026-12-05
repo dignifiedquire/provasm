@@ -43,6 +43,9 @@
 pub unsafe extern "sysv64" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and make room on stack for temporary variables
+        // Save the output pointer rdi which gets overwritten in earlier
+        // operations before it is used.
         "push rbx",
         "push rbp",
         "push r12",
@@ -51,6 +54,9 @@ pub unsafe extern "sysv64" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64)
         "push r15",
         "sub rsp, 344",
         "mov [rsp+(48*7)], rdi",
+        // Main code, just a sequence of basic field operations
+        // z2 = z^2
+        // y2 = y^2
         "mov rbx, [rsi+(2*48)]",
         "mov rax, [rsi+(2*48)+0x8]",
         "mul rbx",
@@ -619,6 +625,7 @@ pub unsafe extern "sysv64" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64)
         "mov [rsp+(48*1)+0x18], rbx",
         "mov [rsp+(48*1)+0x20], rbp",
         "mov [rsp+(48*1)+0x28], rdi",
+        // x2p = x^2 - z^4 = (x + z^2) * (x - z^2)
         "mov rax,[rsi+0]",
         "add rax,[rsp+(48*0)]",
         "mov rcx,[rsi+0+0x8]",
@@ -1043,6 +1050,9 @@ pub unsafe extern "sysv64" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64)
         "mov [rsp+(48*2)+0x18], r9",
         "mov [rsp+(48*2)+0x20], r10",
         "mov [rsp+(48*2)+0x28], r11",
+        // t1 = y + z
+        // x4p = x2p^2
+        // xy2 = x * y^2
         "mov rax,[rsi+48]",
         "add rax,[rsi+(2*48)]",
         "mov rcx,[rsi+48+0x8]",
@@ -1728,6 +1738,7 @@ pub unsafe extern "sysv64" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64)
         "mov [rsp+(48*3)+0x18], r9",
         "mov [rsp+(48*3)+0x20], r10",
         "mov [rsp+(48*3)+0x28], r11",
+        // t2 = (y + z)^2
         "mov rbx, [rsp+(48*5)]",
         "mov rax, [rsp+(48*5)+0x8]",
         "mul rbx",
@@ -2012,6 +2023,8 @@ pub unsafe extern "sysv64" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64)
         "mov [rsp+(48*4)+0x18], rbx",
         "mov [rsp+(48*4)+0x20], rbp",
         "mov [rsp+(48*4)+0x28], rdi",
+        // d = 12 * xy2 - 9 * x4p
+        // t1 = y^2 + 2 * y * z
         "mov r9, 0x00000000ffffffff",
         "sub r9, [rsp+(48*6)]",
         "mov r10, 0xffffffff00000000",
@@ -2155,6 +2168,7 @@ pub unsafe extern "sysv64" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64)
         "mov [rsp+(48*5)+0x20],r10",
         "sbb r11,0x0",
         "mov [rsp+(48*5)+0x28],r11",
+        // y4 = y^4
         "mov rbx, [rsp+(48*1)]",
         "mov rax, [rsp+(48*1)+0x8]",
         "mul rbx",
@@ -2439,7 +2453,10 @@ pub unsafe extern "sysv64" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64)
         "mov [rsp+(48*4)+0x18], rbx",
         "mov [rsp+(48*4)+0x20], rbp",
         "mov [rsp+(48*4)+0x28], rdi",
+        // Restore the output pointer to write to x_3, y_3 and z_3.
         "mov rdi, [rsp+(48*7)]",
+        // z_3' = 2 * y * z
+        // dx2 = d * x2p
         "mov rax,[rsp+(48*5)]",
         "sub rax,[rsp+(48*1)]",
         "mov rdx,[rsp+(48*5)+0x8]",
@@ -2833,6 +2850,7 @@ pub unsafe extern "sysv64" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64)
         "mov [rsp+(48*5)+0x18], r9",
         "mov [rsp+(48*5)+0x20], r10",
         "mov [rsp+(48*5)+0x28], r11",
+        // x' = 4 * xy2 - d
         "mov rcx, [rsp+(48*3)+40]",
         "mov r13, rcx",
         "shr rcx, 62",
@@ -2889,6 +2907,7 @@ pub unsafe extern "sysv64" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64)
         "mov [rdi+0+0x20],r12",
         "sbb r13,0x0",
         "mov [rdi+0+0x28],r13",
+        // y' = 3 * dx2 - 8 * y4
         "mov r8, 0x00000000ffffffff",
         "sub r8, [rsp+(48*4)]",
         "mov r9, 0xffffffff00000000",
@@ -2979,6 +2998,7 @@ pub unsafe extern "sysv64" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64)
         "mov [rdi+48+0x20],r12",
         "sbb r13,0x0",
         "mov [rdi+48+0x28],r13",
+        // Restore stack and registers
         "add rsp, 344",
         "pop r15",
         "pop r14",

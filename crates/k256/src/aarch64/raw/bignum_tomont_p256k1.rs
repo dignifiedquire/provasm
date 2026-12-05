@@ -32,8 +32,14 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_tomont_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Since 2^256 == 4294968273 (mod p_256k1) we more or less just set
+        // m = 4294968273 then devolve to a near-clone of bignum_cmul_p256k1;
+        // the logic that q = h + 1 < 2^64 and hence doesn't wrap still holds
+        // since the multiplier 4294968273 is known to be much less than 2^64.
+        // We can also re-use the initial constant m instead of re-creating it.
         "mov x2, #977",
         "orr x2, x2, #0x100000000",
+        // First do the multiply, straightforwardly to get [h;d3;d2;d1;d0]
         "ldp x7, x8, [x1]",
         "ldp x9, x10, [x1, #16]",
         "mul x3, x2, x7",
@@ -48,6 +54,9 @@ pub unsafe extern "C" fn bignum_tomont_p256k1(z: *mut u64, x: *const u64) {
         "adcs x5, x5, x8",
         "adcs x6, x6, x9",
         "adcs x10, x10, xzr",
+        // Now the quotient estimate is q = h + 1, and then we do the reduction,
+        // writing z = [d3;d2;d1;d0], as z' = (2^256 * h + z) - q * p_256k1 =
+        // (2^256 * h + z) - q * (2^256 - 4294968273) = -2^256 + (z + 4294968273 * q)
         "add x10, x10, #1",
         "mul x7, x10, x2",
         "umulh x8, x10, x2",
@@ -55,11 +64,14 @@ pub unsafe extern "C" fn bignum_tomont_p256k1(z: *mut u64, x: *const u64) {
         "adcs x4, x4, x8",
         "adcs x5, x5, xzr",
         "adcs x6, x6, xzr",
+        // Because of the implicit -2^256, CF means >= 0 so z' is the answer; ~CF
+        // means z' < 0 so we add p_256k1, which in 4 digits means subtracting m.
         "csel x2, x2, xzr, cc",
         "subs x3, x3, x2",
         "sbcs x4, x4, xzr",
         "sbcs x5, x5, xzr",
         "sbcs x6, x6, xzr",
+        // Finally store the result
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",

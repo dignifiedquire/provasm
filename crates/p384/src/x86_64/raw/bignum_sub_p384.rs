@@ -38,6 +38,8 @@
 pub unsafe extern "sysv64" fn bignum_sub_p384(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Subtract the inputs as [d5;d4;d3;d2;d1;d0] = x - y (modulo 2^384)
+        // Capture the top carry as a bitmask for the condition x < y
         "mov rax, [rsi]",
         "sub rax, [rdx]",
         "mov rcx, [rsi+8]",
@@ -51,17 +53,25 @@ pub unsafe extern "sysv64" fn bignum_sub_p384(z: *mut u64, x: *const u64, y: *co
         "mov r11, [rsi+40]",
         "sbb r11, [rdx+40]",
         "sbb rdx, rdx",
+        // Use mask to make r' = mask * (2^384 - p_384) for a compensating subtraction
+        // of r_384 = 2^384 - p_384, equivalent to an addition of p_384.
+        // We don't quite have enough ABI-modifiable registers to create all three
+        // nonzero digits of r while maintaining d0..d5, but make the first two now.
         "mov esi, 0x00000000ffffffff",
         "and rdx, rsi",
         "xor rsi, rsi",
         "sub rsi, rdx",
+        // Do the first two digits of addition and writeback
         "sub rax, rsi",
         "mov [rdi], rax",
         "sbb rcx, rdx",
         "mov [rdi+8], rcx",
+        // Preserve the carry chain while creating the extra masked digit since
+        // the logical operation will clear CF
         "sbb rax, rax",
         "and rdx, rsi",
         "neg rax",
+        // Do the rest of the addition and writeback
         "sbb r8, rdx",
         "mov [rdi+16], r8",
         "sbb r9, 0",

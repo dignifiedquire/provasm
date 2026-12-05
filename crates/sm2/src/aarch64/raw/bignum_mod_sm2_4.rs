@@ -31,18 +31,24 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_sm2_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the non-trivial words of p_sm2 = [n3;-1;n2;-1]
         "mov x3, #0xffffffff00000000",
         "mov x5, #0xfffffffeffffffff",
+        // Load the input number
         "ldp x6, x7, [x1]",
         "ldp x8, x9, [x1, #16]",
+        // Do the subtraction.
         "subs x2, x6, #-1",
         "sbcs x3, x7, x3",
         "adcs x4, x8, xzr",
         "sbcs x5, x9, x5",
+        // Now if the carry is *clear* (inversion at work) the subtraction carried
+        // and hence we should have done nothing, so we reset each n_i = d_i
         "csel x2, x6, x2, cc",
         "csel x3, x7, x3, cc",
         "csel x4, x8, x4, cc",
         "csel x5, x9, x5, cc",
+        // Store the end result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

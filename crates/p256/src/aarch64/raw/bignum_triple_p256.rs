@@ -38,8 +38,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_triple_p256(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the inputs
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x1, #16]",
+        // First do the multiplication by 3, getting z = [h; d3; ...; d0]
         "lsl x2, x3, #1",
         "adds x2, x2, x3",
         "extr x3, x4, x3, #63",
@@ -50,7 +52,11 @@ pub unsafe extern "C" fn bignum_triple_p256(z: *mut u64, x: *const u64) {
         "adcs x5, x5, x6",
         "lsr x6, x6, #63",
         "adc x6, x6, xzr",
+        // For this limited range a simple quotient estimate of q = h + 1 works, where
+        // h = floor(z / 2^256). Then -p_256 <= z - q * p_256 < p_256, so we just need
+        // to subtract q * p_256 and then if that's negative, add back p_256.
         "add x7, x6, #1",
+        // Initial subtraction of z - q * p_256, with bitmask c for the carry
         "lsl x9, x7, #32",
         "adds x5, x5, x9",
         "adc x6, x6, xzr",
@@ -61,6 +67,7 @@ pub unsafe extern "C" fn bignum_triple_p256(z: *mut u64, x: *const u64) {
         "sbcs x4, x4, xzr",
         "sbcs x5, x5, x7",
         "sbc x7, x6, x7",
+        // Use the bitmask c for final masked addition of p_256.
         "adds x2, x2, x7",
         "mov x8, #0x00000000ffffffff",
         "and x8, x8, x7",
@@ -68,6 +75,7 @@ pub unsafe extern "C" fn bignum_triple_p256(z: *mut u64, x: *const u64) {
         "adcs x4, x4, xzr",
         "neg x9, x8",
         "adc x5, x5, x9",
+        // Finally store the result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

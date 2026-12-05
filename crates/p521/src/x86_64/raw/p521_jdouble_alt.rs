@@ -45,6 +45,7 @@
 pub unsafe extern "sysv64" fn p521_jdouble_alt(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and make room on stack for temporary variables
         "push rbx",
         "push rbp",
         "push r12",
@@ -52,6 +53,9 @@ pub unsafe extern "sysv64" fn p521_jdouble_alt(p3: *mut u64, p1: *const u64) {
         "push r14",
         "push r15",
         "sub rsp, 576",
+        // Main code, just a sequence of basic field operations
+        // z2 = z^2
+        // y2 = y^2
         "mov rax, [rsi+(2*72)]",
         "mul rax",
         "mov [rsp+504], rax",
@@ -758,6 +762,7 @@ pub unsafe extern "sysv64" fn p521_jdouble_alt(p3: *mut u64, p1: *const u64) {
         "sbb rdx, 0x0",
         "and rdx, 0x1ff",
         "mov [rsp+(72*1)+0x40], rdx",
+        // x2p = x^2 - z^4 = (x + z^2) * (x - z^2)
         "stc",
         "mov rax,[rsi+0]",
         "adc rax,[rsp+(72*0)]",
@@ -1300,6 +1305,9 @@ pub unsafe extern "sysv64" fn p521_jdouble_alt(p3: *mut u64, p1: *const u64) {
         "sbb rdx, 0x0",
         "and rdx, 0x1ff",
         "mov [rsp+(72*2)+0x40], rdx",
+        // t1 = y + z
+        // x4p = x2p^2
+        // xy2 = x * y^2
         "stc",
         "mov rax,[rsi+72]",
         "adc rax,[rsi+(2*72)]",
@@ -2146,6 +2154,7 @@ pub unsafe extern "sysv64" fn p521_jdouble_alt(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(72*3)+0x30], r14",
         "mov [rsp+(72*3)+0x38], r15",
         "mov [rsp+(72*3)+0x40], rdx",
+        // t2 = (y + z)^2
         "mov rax, [rsp+(72*5)]",
         "mul rax",
         "mov [rsp+504], rax",
@@ -2499,6 +2508,8 @@ pub unsafe extern "sysv64" fn p521_jdouble_alt(p3: *mut u64, p1: *const u64) {
         "sbb rdx, 0x0",
         "and rdx, 0x1ff",
         "mov [rsp+(72*4)+0x40], rdx",
+        // d = 12 * xy2 - 9 * x4p
+        // t1 = y^2 + 2 * y * z
         "mov rcx, 9",
         "mov rax, [rsp+(72*6)]",
         "not rax",
@@ -2674,6 +2685,7 @@ pub unsafe extern "sysv64" fn p521_jdouble_alt(p3: *mut u64, p1: *const u64) {
         "sbb r14,0x0",
         "and r14,0x1ff",
         "mov [rsp+(72*5)+0x40],r14",
+        // y4 = y^4
         "mov rax, [rsp+(72*1)]",
         "mul rax",
         "mov [rsp+504], rax",
@@ -3027,6 +3039,8 @@ pub unsafe extern "sysv64" fn p521_jdouble_alt(p3: *mut u64, p1: *const u64) {
         "sbb rdx, 0x0",
         "and rdx, 0x1ff",
         "mov [rsp+(72*4)+0x40], rdx",
+        // z_3' = 2 * y * z
+        // dx2 = d * x2p
         "mov rax,[rsp+(72*5)]",
         "sub rax,[rsp+(72*1)]",
         "mov rdx,[rsp+(72*5)+0x8]",
@@ -3517,6 +3531,7 @@ pub unsafe extern "sysv64" fn p521_jdouble_alt(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(72*5)+0x30], r14",
         "mov [rsp+(72*5)+0x38], r15",
         "mov [rsp+(72*5)+0x40], rdx",
+        // x' = 4 * xy2 - d
         "mov rbx, [rsp+(72*3)+64]",
         "mov r15, [rsp+(72*3)+56]",
         "shld rbx, r15, 2",
@@ -3597,6 +3612,7 @@ pub unsafe extern "sysv64" fn p521_jdouble_alt(p3: *mut u64, p1: *const u64) {
         "adc rbx, rcx",
         "and rbx, 0x1FF",
         "mov [rdi+0+64], rbx",
+        // y' = 3 * dx2 - 8 * y4
         "mov rbx, [rsp+(72*4)+64]",
         "xor rbx, 0x1FF",
         "mov r15, [rsp+(72*4)+56]",
@@ -3709,6 +3725,7 @@ pub unsafe extern "sysv64" fn p521_jdouble_alt(p3: *mut u64, p1: *const u64) {
         "adc rbx, rcx",
         "and rbx, 0x1FF",
         "mov [rdi+72+64], rbx",
+        // Restore stack and registers
         "add rsp, 576",
         "pop r15",
         "pop r14",

@@ -31,7 +31,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_divmod10(k: u64, z: *mut u64) -> u64 {
     core::arch::naked_asm!(
+        // If k = 0 then return; the return in x0 is indeed 0 mod 10 = 0
         "cbz x0, 3f",
+        // Straightforward top-down loop doing 10 * q + r' := 2^64 * r + d
         "mov x4, xzr",
         "mov x5, 0x3333333333333333",
         "add x6, x5, 1",
@@ -39,6 +41,8 @@ pub unsafe extern "C" fn bignum_divmod10(k: u64, z: *mut u64) -> u64 {
         "2:",
         "sub x0, x0, 1",
         "ldr x2, [x1, x0, lsl #3]",
+        // First re-split and shift so 2^28 * h + l = (2^64 * r + d) / 2
+        // Then (2^64 * r + d) / 10 = [(2^28 - 1) / 5] * h + (h + l) / 5
         "extr x3, x4, x2, 29",
         "ubfx x4, x2, 1, 28",
         "add x4, x3, x4",
@@ -46,9 +50,12 @@ pub unsafe extern "C" fn bignum_divmod10(k: u64, z: *mut u64) -> u64 {
         "umulh x4, x4, x6",
         "add x3, x3, x4",
         "str x3, [x1, x0, lsl #3]",
+        // Generate the new remainder r = d - 10 * q
+        // Since r <= 9 we only need the low part computation ignoring carries
         "add x3, x3, x3, lsl #2",
         "sub x4, x2, x3, lsl #1",
         "cbnz x0, 2b",
+        // Return the final remainder
         "mov x0, x4",
         "3:",
         "ret",

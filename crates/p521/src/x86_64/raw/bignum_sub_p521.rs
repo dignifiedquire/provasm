@@ -38,8 +38,10 @@
 pub unsafe extern "sysv64" fn bignum_sub_p521(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push r12",
+        // First just subtract the numbers as [d8;d7;d6;d5;d4;d3;d2;d1;d0] = x - y
         "mov rax, [rsi]",
         "sub rax, [rdx]",
         "mov rcx, [rsi+8]",
@@ -58,6 +60,10 @@ pub unsafe extern "sysv64" fn bignum_sub_p521(z: *mut u64, x: *const u64, y: *co
         "sbb rbx, [rdx+56]",
         "mov rsi, [rsi+64]",
         "sbb rsi, [rdx+64]",
+        // Now if x < y we want (x - y) + p_521 == (x - y) - 1 (mod 2^521)
+        // Otherwise we just want the existing x - y result. So subtract
+        // 1 iff the initial subtraction carried, then mask to 521 bits.
+        // Write back the results as generated.
         "sbb rax, 0",
         "mov [rdi], rax",
         "sbb rcx, 0",
@@ -77,6 +83,7 @@ pub unsafe extern "sysv64" fn bignum_sub_p521(z: *mut u64, x: *const u64, y: *co
         "sbb rsi, 0",
         "and rsi, 0x1FF",
         "mov [rdi+64], rsi",
+        // Restore registers and return
         "pop r12",
         "pop rbx",
         "ret",

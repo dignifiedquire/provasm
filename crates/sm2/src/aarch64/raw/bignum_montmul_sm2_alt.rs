@@ -45,6 +45,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Load operands and set up row 0 = [u4;...;u0] = a0 * [b3;...;b0]
         "ldp x3, x4, [x1]",
         "ldp x7, x8, [x2]",
         "mul x12, x3, x7",
@@ -61,6 +62,7 @@ pub unsafe extern "C" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64, y: *
         "adcs x15, x15, x11",
         "adc x16, x16, xzr",
         "ldp x5, x6, [x1, #16]",
+        // Row 1 = [u5;...;u0] = [a1;a0] * [b3;...;b0]
         "mul x11, x4, x7",
         "adds x13, x13, x11",
         "mul x11, x4, x8",
@@ -78,6 +80,7 @@ pub unsafe extern "C" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64, y: *
         "umulh x11, x4, x9",
         "adcs x16, x16, x11",
         "adc x3, x3, xzr",
+        // Row 2 = [u6;...;u0] = [a2;a1;a0] * [b3;...;b0]
         "mul x11, x5, x7",
         "adds x14, x14, x11",
         "mul x11, x5, x8",
@@ -95,6 +98,7 @@ pub unsafe extern "C" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64, y: *
         "umulh x11, x5, x9",
         "adcs x3, x3, x11",
         "adc x4, x4, xzr",
+        // Row 3 = [u7;...;u0] = [a3;...a0] * [b3;...;b0]
         "mul x11, x6, x7",
         "adds x15, x15, x11",
         "mul x11, x6, x8",
@@ -112,6 +116,7 @@ pub unsafe extern "C" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64, y: *
         "umulh x11, x6, x9",
         "adcs x4, x4, x11",
         "adc x5, x5, xzr",
+        // Perform 4 Montgomery steps to rotate the lower half
         "lsl x11, x12, #32",
         "lsr x6, x12, #32",
         "subs x8, x11, x12",
@@ -144,11 +149,13 @@ pub unsafe extern "C" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64, y: *
         "sbcs x13, x13, x7",
         "sbcs x14, x14, x11",
         "sbc x15, x15, x6",
+        // Add high and low parts, catching carry in b1
         "adds x12, x12, x16",
         "adcs x13, x13, x3",
         "adcs x14, x14, x4",
         "adcs x15, x15, x5",
         "cset x8, cs",
+        // Set [h;-1;l;-1] = p_sm2 and form [u7,u6,u5,u4] = [b1;u3;u2;u1;u0] - p_sm2
         "mov x11, #0xffffffff00000000",
         "mov x6, #0xfffffffeffffffff",
         "subs x16, x12, #-1",
@@ -156,10 +163,13 @@ pub unsafe extern "C" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64, y: *
         "adcs x4, x14, xzr",
         "sbcs x5, x15, x6",
         "sbcs xzr, x8, xzr",
+        // Now CF is clear if the comparison carried so the original was fine
+        // Otherwise take the form with p_sm2 subtracted.
         "csel x12, x12, x16, cc",
         "csel x13, x13, x3, cc",
         "csel x14, x14, x4, cc",
         "csel x15, x15, x5, cc",
+        // Store back final result
         "stp x12, x13, [x0]",
         "stp x14, x15, [x0, #16]",
         "ret",

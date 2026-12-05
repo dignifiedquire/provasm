@@ -48,12 +48,18 @@
 pub unsafe extern "sysv64" fn bignum_madd_n25519(z: *mut u64, x: *const u64, y: *const u64, c: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save some additional registers for use
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // First compute [r15;r14;r13;r12;r11;r10;r9;r8] = x * y + c. This is
+        // a multiply-add variant of an ADCX/ADOX-based schoolbook multiplier,
+        // starting the accumulation with the c term and doing the zeroth row
+        // in the same uniform fashion, otherwise similar to the start of
+        // bignum_mul_p256k1.
         "mov r8, [rcx]",
         "mov r9, [rcx+8]",
         "mov r10, [rcx+16]",
@@ -119,6 +125,7 @@ pub unsafe extern "sysv64" fn bignum_madd_n25519(z: *mut u64, x: *const u64, y: 
         "adcx r14, rax",
         "adox r15, rbp",
         "adcx r15, rbp",
+        // Now do the modular reduction and write back
         "mov rbx, r15",
         "shr rbx, 60",
         "shl r15, 4",
@@ -266,6 +273,7 @@ pub unsafe extern "sysv64" fn bignum_madd_n25519(z: *mut u64, x: *const u64, y: 
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

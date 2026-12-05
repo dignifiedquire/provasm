@@ -68,11 +68,18 @@
 pub unsafe extern "C" fn sha3_keccak2_f1600(a: *mut u64, rc: *const u64) {
     core::arch::naked_asm!(
         ".arch armv8.4-a+sha3",
+        // This is similar to the code in the mlkem-native repository here:
+        //
+        // mlkem/fips202/native/aarch64/src/keccak_f1600_x2_v84a_asm.S
+        //
+        // The main difference is the avoidance of ld2/st2 in favour of explicit
+        // transposition operations and conventional loads and stores.
         "sub sp, sp, #(64+0)",
         "stp d8, d9, [sp, #(0+0)]",
         "stp d10, d11, [sp, #(16+0)]",
         "stp d12, d13, [sp, #(32+0)]",
         "stp d14, d15, [sp, #(48+0)]",
+        // Load the Keccak initial state into upper and lower parts of Q0..Q24
         "add x2, x0, #0xc8",
         "ldp q24, q25, [x0]",
         "ldp q26, q27, [x2]",
@@ -113,6 +120,7 @@ pub unsafe extern "C" fn sha3_keccak2_f1600(a: *mut u64, rc: *const u64) {
         "ldr d24, [x0, #0xc0]",
         "ldr d25, [x2, #0xc0]",
         "trn1 v24.2d, v24.2d, v25.2d",
+        // Now 24 rounds of the iteration
         "mov x2, #24",
         "2:",
         "eor3 v30.16b, v0.16b, v5.16b, v10.16b",
@@ -184,6 +192,7 @@ pub unsafe extern "C" fn sha3_keccak2_f1600(a: *mut u64, rc: *const u64) {
         "eor v0.16b, v0.16b, v31.16b",
         "sub x2, x2, #0x1",
         "cbnz x2, 2b",
+        // Store back the state
         "add x2, x0, #0xc8",
         "trn1 v25.2d, v0.2d, v1.2d",
         "trn1 v26.2d, v2.2d, v3.2d",
@@ -224,6 +233,7 @@ pub unsafe extern "C" fn sha3_keccak2_f1600(a: *mut u64, rc: *const u64) {
         "str d24, [x0, #0xc0]",
         "trn2 v24.2d, v24.2d, v24.2d",
         "str d24, [x2, #0xc0]",
+        // Restore registers and return
         "ldp d8, d9, [sp, #(0+0)]",
         "ldp d10, d11, [sp, #(16+0)]",
         "ldp d12, d13, [sp, #(32+0)]",

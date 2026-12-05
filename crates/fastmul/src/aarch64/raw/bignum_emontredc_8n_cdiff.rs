@@ -61,14 +61,26 @@ pub unsafe extern "C" fn bignum_emontredc_8n_cdiff(k: u64, z: *mut u64, m: *cons
         "stp d12, d13, [sp, #((2*16))]",
         "stp d10, d11, [sp, #((1*16))]",
         "stp d8, d9, [sp, #((0*16))]",
+        // Leave space for cached differences of words of a in inner loop
         "sub sp, sp, #((6*16)+0)",
         "sub sp, sp, #(32+0)",
         "lsr x0, x0, #2",
         "mov x26, x0",
         "subs x12, x0, #1",
         "bcc 7f",
+        // x30 = buffer holding precomputed ADK carry-differences for modulus
+        //
+        // Start of precomputation
+        //
+        // Precompute and cache signed differences of modulus components
+        // used in the ADK multiplication in the inner loop.
+        //
+        // Number of extra limbs required:
+        // 6 * (number of limbs / 4 - 1) * 2 = 12 * (number_of_limbs/4 - 1)
+        //
         "mov x24, x4",
         "mov x30, x4",
+        // Save modulus pointer
         "mov x25, x2",
         "mov x27, x12",
         "2:",
@@ -101,8 +113,12 @@ pub unsafe extern "C" fn bignum_emontredc_8n_cdiff(k: u64, z: *mut u64, m: *cons
         "add x30, x30, #(6*16)",
         "subs x27, x27, #1",
         "cbnz x27, 2b",
+        // Set modulus pointer and buffer pointer back to its original value
         "mov x2, x25",
         "mov x30, x24",
+        //
+        // End of precomputation
+        //
         "stp x3, x30, [sp]",
         "stp x26, xzr, [sp, #16]",
         "mov x28, xzr",

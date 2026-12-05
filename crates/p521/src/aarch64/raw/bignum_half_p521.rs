@@ -35,6 +35,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_half_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // We do a 521-bit rotation one bit right, since 2^521 == 1 (mod p_521)
         "ldp x2, x3, [x1]",
         "and x6, x2, #1",
         "extr x2, x3, x2, #1",
@@ -56,6 +57,7 @@ pub unsafe extern "C" fn bignum_half_p521(z: *mut u64, x: *const u64) {
         "lsl x2, x2, #55",
         "extr x2, x6, x2, #56",
         "str x2, [x0, #64]",
+        // Return
         "ret",
     )
 }

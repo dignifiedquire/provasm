@@ -36,6 +36,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_optneg_p25519(z: *mut u64, p: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the digits of x as [d3;d2;d1;d0] and compute c = the OR of those digits
+        // as well as its proto-negation [n3;n2;n1;n0] = (2^255 - 19) - x
         "ldp x3, x4, [x2]",
         "mov x7, #-19",
         "orr x11, x3, x4",
@@ -48,12 +50,16 @@ pub unsafe extern "C" fn bignum_optneg_p25519(z: *mut u64, p: u64, x: *const u64
         "mov x10, #0x7FFFFFFFFFFFFFFF",
         "orr x11, x11, x6",
         "sbc x10, x10, x6",
+        // Now we return just x if p = 0 or if x = 0 (to avoid giving -0 = p, which
+        // is not strictly reduced even though it's correct modulo p). The conditional
+        // comparison uses immediate 4 which means ZF.
         "cmp x1, xzr",
         "ccmp x11, xzr, #4, ne",
         "csel x3, x7, x3, ne",
         "csel x4, x8, x4, ne",
         "csel x5, x9, x5, ne",
         "csel x6, x10, x6, ne",
+        // Write back result and return
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",

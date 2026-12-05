@@ -35,11 +35,30 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> i64 {
     core::arch::naked_asm!(
+        // Pack f and g into single registers with (negated) update matrices,
+        // initially the identity matrix. The f_lo and g_lo are initially
+        // the 20 lowest bits of f and g.
+        //
+        // fuv = f_lo - 2^41 * 1 - 2^62 * 0
+        // grs = g_lo - 2^41 * 0 - 2^62 * 1
         "and x4, x2, #0xFFFFF",
         "orr x4, x4, 0xFFFFFE0000000000",
         "and x5, x3, #0xFFFFF",
         "orr x5, x5, 0xc000000000000000",
         "tst x5, #1",
+        // Now do 20 divsteps on that packed format.
+        //
+        // At the i'th iteration (starting at i = 0, ending at i = 20)
+        // the intermediate packed values are of the form
+        //
+        // fuv = f_lo - 2^{41-i} * m00 - 2^{62-i} * m01
+        // grs = g_lo - 2^{41-i} * m10 - 2^{62-i} * m11
+        //
+        // where the following matrix indicates the updates to apply
+        // to the original (full-sized) f and g for those iterations.
+        //
+        // [m00 m01] * [f_0] = [f_i]
+        // [m10 m11] [g_0] [g_i]
         "csel x6, x4, xzr, ne",
         "ccmp x1, xzr, #8, ne",
         "cneg x1, x1, ge",
@@ -219,6 +238,7 @@ pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> 
         "add x5, x5, x6",
         "add x1, x1, #2",
         "asr x5, x5, #1",
+        // Extract the matrix entries, but keep them in negated form.
         "add x8, x4, #1048576",
         "sbfx x8, x8, #21, #21",
         "mov x11, #1048576",
@@ -229,6 +249,14 @@ pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> 
         "sbfx x10, x10, #21, #21",
         "add x11, x5, x11",
         "asr x11, x11, #42",
+        // Compute updated f and g using the negated matrix entries;
+        // this flips the signs of f and g but it doesn't matter.
+        //
+        // f = (m00 * f + m01 * g) / 2^20
+        // g = (m10 * f + m11 * g) / 2^20
+        //
+        // Since we only need another 40 bits, we can do all of that
+        // computation naively using (implicitly signed) 64-bit words.
         "mul x6, x8, x2",
         "mul x7, x9, x3",
         "mul x2, x10, x2",
@@ -237,11 +265,13 @@ pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> 
         "add x5, x2, x3",
         "asr x2, x4, #20",
         "asr x3, x5, #20",
+        // Re-pack for 20 more rounds
         "and x4, x2, #0xFFFFF",
         "orr x4, x4, 0xFFFFFE0000000000",
         "and x5, x3, #0xFFFFF",
         "orr x5, x5, 0xc000000000000000",
         "tst x5, #1",
+        // Second block of 20 divsteps in the same style
         "csel x6, x4, xzr, ne",
         "ccmp x1, xzr, #8, ne",
         "cneg x1, x1, ge",
@@ -421,6 +451,7 @@ pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> 
         "add x5, x5, x6",
         "add x1, x1, #2",
         "asr x5, x5, #1",
+        // Extract the next matrix entries, in negated form again
         "add x12, x4, #1048576",
         "sbfx x12, x12, #21, #21",
         "mov x15, #1048576",
@@ -431,6 +462,11 @@ pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> 
         "sbfx x14, x14, #21, #21",
         "add x15, x5, x15",
         "asr x15, x15, #42",
+        // Compute updated f and g using the negated matrix entries,
+        // and so again flipping (thus actually restoring) the signs.
+        //
+        // f = (n00 * f + n01 * g) / 2^20
+        // g = (n10 * f + n11 * g) / 2^20
         "mul x6, x12, x2",
         "mul x7, x13, x3",
         "mul x2, x14, x2",
@@ -439,11 +475,14 @@ pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> 
         "add x5, x2, x3",
         "asr x2, x4, #20",
         "asr x3, x5, #20",
+        // Re-pack for 19 more rounds
         "and x4, x2, #0xFFFFF",
         "orr x4, x4, 0xFFFFFE0000000000",
         "and x5, x3, #0xFFFFF",
         "orr x5, x5, 0xc000000000000000",
         "tst x5, #1",
+        // Split the last divsteps into two blocks of 10 and 9 to insert the matrix
+        // multiplication in between them. The first ten iterations:
         "csel x6, x4, xzr, ne",
         "ccmp x1, xzr, #8, ne",
         "cneg x1, x1, ge",
@@ -534,6 +573,17 @@ pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> 
         "add x1, x1, #2",
         "tst x5, #2",
         "asr x5, x5, #1",
+        // Multiply the first two matrices.
+        //
+        // [m00 m01] = [n00 n01] * [m00 m01]
+        // [m10 m11] [n10 n11] [m10 m11]
+        //
+        // The resulting matrix entries are:
+        //
+        // m00' = n00 * m00 + n01 * m10
+        // m01' = n00 * m01 + n01 * m11
+        // m10' = n10 * m00 + n11 * m10
+        // m11' = n10 * m01 + n11 * m11
         "mul x2, x12, x8",
         "mul x3, x12, x9",
         "mul x6, x14, x8",
@@ -542,6 +592,7 @@ pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> 
         "madd x9, x13, x11, x3",
         "madd x10, x15, x10, x6",
         "madd x11, x15, x11, x7",
+        // Now the final 9 divsteps
         "csel x6, x4, xzr, ne",
         "ccmp x1, xzr, #8, ne",
         "cneg x1, x1, ge",
@@ -622,6 +673,7 @@ pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> 
         "add x5, x5, x6",
         "add x1, x1, #2",
         "asr x5, x5, #1",
+        // Extract the matrix entries from the final 19 divsteps
         "add x12, x4, #1048576",
         "sbfx x12, x12, #22, #21",
         "mov x15, #1048576",
@@ -632,6 +684,21 @@ pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> 
         "sbfx x14, x14, #22, #21",
         "add x15, x5, x15",
         "asr x15, x15, #43",
+        // Multiply by this new matrix
+        //
+        // [m00 m01] = [n00 n01] * [m00 m01]
+        // [m10 m11] [n10 n11] [m10 m11]
+        //
+        // The resulting matrix entries are:
+        //
+        // m00' = n00 * m00 + n01 * m10
+        // m01' = n00 * m01 + n01 * m11
+        // m10' = n10 * m00 + n11 * m10
+        // m11' = n10 * m01 + n11 * m11
+        //
+        // Since we didn't negate the n matrix, all products are negated
+        // here using "mneg" and "msub" in place of "mul" and "madd", so
+        // we have the correct sign for the returned composite matrix.
         "mneg x2, x12, x8",
         "mneg x3, x12, x9",
         "mneg x4, x14, x8",
@@ -640,6 +707,7 @@ pub unsafe extern "C" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> 
         "msub x9, x13, x11, x3",
         "msub x10, x15, x10, x4",
         "msub x11, x15, x11, x5",
+        // Finally store back and return final d.
         "stp x8, x9, [x0]",
         "stp x10, x11, [x0, #16]",
         "mov x0, x1",

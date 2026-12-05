@@ -33,15 +33,20 @@
 pub unsafe extern "sysv64" fn bignum_mod_sm2(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save extra registers
         "push rbx",
         "push r12",
+        // If the input is already <= 3 words long, go to a trivial "copy" path
         "cmp rsi, 4",
         "jc 4f",
+        // Otherwise load the top 4 digits (top-down) and reduce k by 4
         "sub rsi, 4",
         "mov r11, [rdx+8*rsi+24]",
         "mov r10, [rdx+8*rsi+16]",
         "mov r9, [rdx+8*rsi+8]",
         "mov r8, [rdx+8*rsi]",
+        // Load non-trivial digits [n3; -1; n1; -1] = p_sm2 and do a conditional
+        // subtraction to reduce the four starting digits [m3;m2;m1;m0] modulo p_sm2
         "sub r8, -1",
         "mov rbx, 0xffffffff00000000",
         "sbb r9, rbx",
@@ -55,9 +60,13 @@ pub unsafe extern "sysv64" fn bignum_mod_sm2(z: *mut u64, k: u64, x: *const u64)
         "adc r9, rbx",
         "adc r10, rax",
         "adc r11, rcx",
+        // Now do (k-4) iterations of 5->4 word modular reduction
         "test rsi, rsi",
         "jz 3f",
         "2:",
+        // Writing the input, with the new zeroth digit implicitly appended, as
+        // z = 2^256 * m3 + 2^192 * m2 + t, our intended quotient approximation is
+        // MIN ((m3 * (1 + 2^32 + 2^64) + m2 + 2^64) >> 64) (2^64 - 1)
         "mov r12, r10",
         "mov ecx, 1",
         "add r12, r11",
@@ -67,7 +76,10 @@ pub unsafe extern "sysv64" fn bignum_mod_sm2(z: *mut u64, k: u64, x: *const u64)
         "shr r12, 32",
         "add rcx, r12",
         "sbb rcx, 0",
+        // Load the next digit so current m to reduce = [m3;m2;m1;m0;d]
         "mov r12, [rdx+8*rsi-8]",
+        // Now compute the initial pre-reduced [m3;m2;m1;m0;d] = m - p_sm2 * q
+        // = z - (2^256 - 2^224 - 2^96 + 2^64 - 1) * q
         "mov rax, rcx",
         "mov rbx, rcx",
         "shl rax, 32",
@@ -82,6 +94,9 @@ pub unsafe extern "sysv64" fn bignum_mod_sm2(z: *mut u64, k: u64, x: *const u64)
         "adc r9, rbx",
         "adc r10, 0",
         "adc r11, 0",
+        // Now our top word m3 is either zero or all 1s, and we use this to discriminate
+        // whether a correction is needed because our result is negative, as a bitmask
+        // Do a masked addition of p_sm2
         "mov rbx, 0xffffffff00000000",
         "and rbx, r11",
         "mov rcx, 0xfffffffeffffffff",
@@ -90,17 +105,20 @@ pub unsafe extern "sysv64" fn bignum_mod_sm2(z: *mut u64, k: u64, x: *const u64)
         "adc r8, rbx",
         "adc r9, r11",
         "adc r10, rcx",
+        // Shuffle registers up and loop
         "mov r11, r10",
         "mov r10, r9",
         "mov r9, r8",
         "mov r8, r12",
         "dec rsi",
         "jnz 2b",
+        // Write back
         "3:",
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r12",
         "pop rbx",
         "ret",

@@ -49,6 +49,7 @@
 pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: u64, key1: *const u8, key2: *const u8, iv: *const u8) {
     core::arch::naked_asm!(
         ".arch armv8-a+crypto",
+        // AARCH64_VALID_CALL_TARGET
         "sub sp, sp, #((32 + 64)+0)",
         "stp d8, d9, [sp, #(32+0)]",
         "stp d10, d11, [sp, #(48+0)]",
@@ -57,6 +58,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "stp x19, x20, [sp, #(0+0)]",
         "stp x21, x22, [sp, #(16+0)]",
         "cmp x2,#16",
+        // Original input data size bigger than 16, jump to big size processing.
         "b.lt 18f",
         "nop",
         "nop",
@@ -68,6 +70,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "2:",
         "and x21, x2, #0xf",
         "and x2, x2, #-16",
+        // Firstly, encrypt the iv with key2, as the first iv of XEX.
         "ldr w6, [x4,#240]",
         "ld1 {{v0.4s}}, [x4], #16",
         "ld1 {{v6.16b}}, [x5]",
@@ -87,6 +90,9 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "ld1 {{v0.4s}}, [x4]",
         "aese v6.16b, v1.16b",
         "eor v6.16b, v6.16b, v0.16b",
+        // The iv for second block
+        // x9- iv(low), x10 - iv(high)
+        // the five ivs stored into, v6.16b,v8.16b,v9.16b,v10.16b,v11.16b
         "fmov x9, d6",
         "fmov x10, v6.d[1]",
         "mov w19, #0x87",
@@ -105,6 +111,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "ld1 {{v20.4s,v21.4s}},[x7], #32",
         "ld1 {{v22.4s,v23.4s}},[x7], #32",
         "ld1 {{v7.4s}}, [x7]",
+        // decryption
         "4:",
         "tst x21,#0xf",
         "b.eq 5f",
@@ -120,6 +127,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "b.lo 13f",
         "cmp x2,#0x30",
         "b.lo 12f",
+        // The iv for third block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -128,6 +136,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v9.d[1], x10",
         "cmp x2,#0x40",
         "b.lo 9f",
+        // The iv for fourth block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -136,6 +145,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v10.d[1], x10",
         "cmp x2,#0x50",
         "b.lo 8f",
+        // The iv for fifth block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -291,6 +301,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "aesd v26.16b,v23.16b",
         "eor v0.16b,v0.16b,v7.16b",
         "eor v0.16b,v0.16b,v6.16b",
+        // The iv for first block of one iteration
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -299,6 +310,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v6.d[1], x10",
         "eor v1.16b,v1.16b,v7.16b",
         "eor v1.16b,v1.16b,v8.16b",
+        // The iv for second block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -307,6 +319,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v8.d[1], x10",
         "eor v24.16b,v24.16b,v7.16b",
         "eor v24.16b,v24.16b,v9.16b",
+        // The iv for third block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -315,6 +328,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v9.d[1], x10",
         "eor v25.16b,v25.16b,v7.16b",
         "eor v25.16b,v25.16b,v10.16b",
+        // The iv for fourth block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -323,6 +337,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v10.d[1], x10",
         "eor v26.16b,v26.16b,v7.16b",
         "eor v26.16b,v26.16b,v11.16b",
+        // The iv for fifth block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -470,6 +485,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "eor v24.16b,v24.16b,v9.16b",
         "eor v25.16b,v25.16b,v7.16b",
         "eor v25.16b,v25.16b,v10.16b",
+        // The iv for tail
         "fmov x9,d10",
         "fmov x10,v10.d[1]",
         "extr x22, x10, x10, #32",
@@ -577,6 +593,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "eor v1.16b,v1.16b,v8.16b",
         "eor v24.16b,v24.16b,v7.16b",
         "eor v24.16b,v24.16b,v9.16b",
+        // The iv for tail
         "fmov x9,d9",
         "fmov x10,v9.d[1]",
         "extr x22, x10, x10, #32",
@@ -651,6 +668,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "eor v1.16b,v1.16b,v7.16b",
         "eor v1.16b,v1.16b,v8.16b",
         "st1 {{v0.16b,v1.16b}},[x1],#32",
+        // The iv for tail
         "fmov x9,d8",
         "fmov x10,v8.d[1]",
         "extr x22, x10, x10, #32",
@@ -693,6 +711,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "eor v0.16b,v0.16b,v7.16b",
         "eor v0.16b,v0.16b,v6.16b",
         "st1 {{v0.16b}},[x1],#16",
+        // tweak for tail
         "fmov x9,d6",
         "fmov x10,v6.d[1]",
         "extr x22, x10, x10, #32",
@@ -705,6 +724,10 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "14:",
         "tst x21,#0xf",
         "b.eq 18f",
+        // Processing the last 1 block and a tail with cipher stealing.
+        // At this point, we know there is 1 block+tail
+        // We need two tweaks, one is already calculated and stored in v6
+        // We use it to calculate v8
         "mov x7,x3",
         "fmov x9,d6",
         "fmov x10,v6.d[1]",
@@ -715,6 +738,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov d8, x9",
         "fmov v8.d[1], x10",
         "ld1 {{v0.4s}},[x0],#16",
+        // Decrypt the second to last block
         "15:",
         "eor v26.16b,v0.16b,v8.16b",
         "aesd v26.16b, v16.16b",
@@ -749,6 +773,8 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "st1 {{v26.16b}},[x1]",
         "mov x20,x0",
         "add x13,x1,#16",
+        // Composite the tailcnt "16 byte not aligned block" into the last second plain blocks
+        // to get the last encrypted block.
         "16:",
         "subs x21,x21,#1",
         "ldrb w15,[x1,x21]",
@@ -759,6 +785,7 @@ pub unsafe extern "C" fn aes_xts_decrypt(r#in: *const u8, out: *mut u8, length: 
         "17:",
         "ld1 {{v26.16b}},[x1]",
         "eor v26.16b,v26.16b,v6.16b",
+        // Decrypt the composite block to get the last second plain text block
         "aesd v26.16b, v16.16b",
         "aesimc v26.16b, v26.16b",
         "aesd v26.16b, v17.16b",

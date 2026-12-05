@@ -36,6 +36,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_add_p25519(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Add as [d3; d2; d1; d0] = x + y; since we assume x, y < 2^255 - 19
+        // this sum fits in 256 bits
         "ldp x3, x4, [x1]",
         "ldp x7, x8, [x2]",
         "adds x3, x3, x7",
@@ -44,15 +46,21 @@ pub unsafe extern "C" fn bignum_add_p25519(z: *mut u64, x: *const u64, y: *const
         "ldp x7, x8, [x2, #16]",
         "adcs x5, x5, x7",
         "adc x6, x6, x8",
+        // Now x + y >= 2^255 - 19 <=> x + y + (2^255 + 19) >= 2^256
+        // Form [c3; c2; c1; c0] = (x + y) + (2^255 + 19), with CF for the comparison
         "mov x10, #0x8000000000000000",
         "adds x7, x3, #19",
         "adcs x8, x4, xzr",
         "adcs x9, x5, xzr",
         "adcs x10, x6, x10",
+        // If the comparison holds, select [c3; c2; c1; c0]. There's no need to mask
+        // it since in this case it is ((x + y) + (2^255 + 19)) - 2^256 because the
+        // top carry is lost, which is the desired (x + y) - (2^255 - 19).
         "csel x3, x3, x7, cc",
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
         "csel x6, x6, x10, cc",
+        // Store the result
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",

@@ -35,16 +35,22 @@
 pub unsafe extern "sysv64" fn bignum_mod_p256(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save extra registers
         "push rbx",
         "push r12",
+        // If the input is already <= 3 words long, go to a trivial "copy" path
         "cmp rsi, 4",
         "jc 4f",
+        // Otherwise load the top 4 digits (top-down) and reduce k by 4
         "sub rsi, 4",
         "mov r11, [rdx+8*rsi+24]",
         "mov r10, [rdx+8*rsi+16]",
         "mov r9, [rdx+8*rsi+8]",
         "mov r8, [rdx+8*rsi]",
+        // Move x into another register to leave rdx free for multiplies and use of n3
         "mov rcx, rdx",
+        // Load non-trivial digits [n3; 0; n1; -1] = p_256 and do a conditional
+        // subtraction to reduce the four starting digits [m3;m2;m1;m0] modulo p_256
         "sub r8, -1",
         "mov ebx, 0x00000000ffffffff",
         "sbb r9, rbx",
@@ -58,9 +64,12 @@ pub unsafe extern "sysv64" fn bignum_mod_p256(z: *mut u64, k: u64, x: *const u64
         "adc r9, rbx",
         "adc r10, 0",
         "adc r11, rdx",
+        // Now do (k-4) iterations of 5->4 word modular reduction
         "test rsi, rsi",
         "jz 3f",
         "2:",
+        // Writing the input as z = 2^256 * m3 + 2^192 * m2 + t = 2^192 * h + t, our
+        // intended quotient approximation is MIN ((h + h>>32 + 1)>>64) (2^64 - 1).
         "mov rax, r11",
         "shld rax, r10, 32",
         "mov rdx, r11",
@@ -71,7 +80,11 @@ pub unsafe extern "sysv64" fn bignum_mod_p256(z: *mut u64, k: u64, x: *const u64
         "adc rdx, r11",
         "sbb rax, rax",
         "or rdx, rax",
+        // Load the next digit so current m to reduce = [m3;m2;m1;m0;d]
         "mov r12, [rcx+8*rsi-8]",
+        // Now compute the initial pre-reduced [m3;m2;m1;m0;d] = m - p_256 * q
+        // = z - (2^256 - 2^224 + 2^192 + 2^96 - 1) * q
+        // = z - 2^192 * 0xffffffff00000001 * q - 2^64 * 0x0000000100000000 * q + q
         "add r12, rdx",
         "mov rax, 0x0000000100000000",
         "mulx rbx, rax, rax",
@@ -83,6 +96,9 @@ pub unsafe extern "sysv64" fn bignum_mod_p256(z: *mut u64, k: u64, x: *const u64
         "mulx rbx, rax, rax",
         "sbb r10, rax",
         "sbb r11, rbx",
+        // Now our top word m3 is either zero or all 1s, and we use this to discriminate
+        // whether a correction is needed because our result is negative, as a bitmask
+        // Do a masked addition of p_256
         "mov eax, 0x00000000ffffffff",
         "and rax, r11",
         "xor rbx, rbx",
@@ -91,17 +107,20 @@ pub unsafe extern "sysv64" fn bignum_mod_p256(z: *mut u64, k: u64, x: *const u64
         "adc r8, rax",
         "adc r9, 0",
         "adc r10, rbx",
+        // Shuffle registers up and loop
         "mov r11, r10",
         "mov r10, r9",
         "mov r9, r8",
         "mov r8, r12",
         "dec rsi",
         "jnz 2b",
+        // Write back
         "3:",
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r12",
         "pop rbx",
         "ret",

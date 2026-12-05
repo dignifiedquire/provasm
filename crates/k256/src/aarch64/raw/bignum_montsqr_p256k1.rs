@@ -41,6 +41,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montsqr_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // First just a near-clone of bignum_sqr_4_8 to get the square, using
+        // different registers to collect full product without writeback.
         "ldp x6, x7, [x1]",
         "ldp x10, x11, [x1, #16]",
         "mul x4, x6, x10",
@@ -106,12 +108,17 @@ pub unsafe extern "C" fn bignum_montsqr_p256k1(z: *mut u64, x: *const u64) {
         "adcs x7, x7, x13",
         "adcs x8, x8, x14",
         "adc x9, x9, xzr",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [u7,u6,u5,u4] and l = [u3,u2,u1,u0]. Set up constants
+        // c = 4294968273 so that p_256k1 = 2^256 - c, and w the negated
+        // multiplicative inverse so that p_256k1 * w == -1 (mod 2^64).
         "movz x10, #0x3531",
         "movk x10, #0xd225, lsl #16",
         "movk x10, #0x091d, lsl #32",
         "movk x10, #0xd838, lsl #48",
         "mov x11, #977",
         "orr x11, x11, #0x100000000",
+        // Do 4 iterations of Montgomery reduction, rotating [u3;u2;u1;u0]
         "mul x2, x10, x2",
         "umulh x12, x2, x11",
         "subs x3, x3, x12",
@@ -127,6 +134,7 @@ pub unsafe extern "C" fn bignum_montsqr_p256k1(z: *mut u64, x: *const u64) {
         "sbcs x3, x3, xzr",
         "sbcs x4, x4, xzr",
         "sbc x5, x5, xzr",
+        // Add the high part and the Montgomery reduced low part
         "adds x2, x2, x6",
         "adcs x3, x3, x7",
         "adcs x4, x4, x8",
@@ -134,14 +142,18 @@ pub unsafe extern "C" fn bignum_montsqr_p256k1(z: *mut u64, x: *const u64) {
         "adcs x5, x5, x9",
         "and x13, x13, x5",
         "cset x12, cs",
+        // Decide whether z >= p_256k1 <=> z + 4294968273 >= 2^256
         "adds xzr, x2, x11",
         "adcs xzr, x13, xzr",
         "adcs x12, x12, xzr",
+        // Now t <> 0 <=> z >= p_256k1, so mask the constant c accordingly
         "csel x11, x11, xzr, ne",
+        // If z >= p_256k1 do z := z - p_256k1, i.e. add c in 4 digits
         "adds x2, x2, x11",
         "adcs x3, x3, xzr",
         "adcs x4, x4, xzr",
         "adc x5, x5, xzr",
+        // Write back
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

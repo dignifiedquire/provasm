@@ -36,8 +36,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_double_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // We can decide whether 2 * x >= p_521 just by 2 * x >= 2^521, which
+        // amounts to whether the top word is >= 256
         "ldr x2, [x1, #64]",
         "subs xzr, x2, #256",
+        // Now if 2 * x >= p_521 we want 2 * x - p_521 = (2 * x + 1) - 2^521
+        // and otherwise just 2 * x. Feed in the condition as the carry bit
+        // to get 2 * x + [2 * x >= p_521] then just mask it off to 521 bits.
         "ldp x4, x3, [x1]",
         "adcs x4, x4, x4",
         "adcs x3, x3, x3",

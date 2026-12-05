@@ -47,22 +47,30 @@
 pub unsafe extern "sysv64" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64, w: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbp",
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Pre-initialize the return value to 0 just in case of early exit below
         "xor eax, eax",
+        // Divide the input k by 8, and push k8m1 = (k/8 - 1)<<6 which is used as
+        // the scaled inner loop counter / pointer adjustment repeatedly. Also push
+        // k/8 itself which is here initializing the outer loop count.
         "shr rdi, 3",
         "jz 5f",
         "lea rbx, [rdi-1]",
         "shl rbx, 6",
         "push rbx",
         "push rdi",
+        // Make space for two more variables, and set between-stages carry to 0
         "sub rsp, 16",
         "mov QWORD PTR [rsp], 0",
+        // Copy m into its main home
         "mov rdi, rdx",
+        // Now just systematically add in the rows
         "2:",
         "mov rdx, rcx",
         "xor eax, eax",
@@ -573,8 +581,11 @@ pub unsafe extern "sysv64" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const
         "add rsi, 64",
         "sub QWORD PTR [rsp+16], 1",
         "jnz 2b",
+        // Pop the carry-out "p", which was stored at [rsp], put in rax for return
         "pop rax",
+        // Adjust the stack
         "add rsp, 24",
+        // Reset of epilog
         "5:",
         "pop r15",
         "pop r14",

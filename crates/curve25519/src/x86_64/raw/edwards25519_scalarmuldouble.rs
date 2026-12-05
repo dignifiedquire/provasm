@@ -60,6 +60,9 @@
 pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar: *const u64, point: *const u64, bscalar: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // In this case the Windows form literally makes a subroutine call.
+        // This avoids hassle arising from keeping code and data together.
+        // Save registers, make room for temps, preserve input arguments.
         "push rbx",
         "push rbp",
         "push r12",
@@ -67,7 +70,23 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "push r14",
         "push r15",
         "sub rsp, 46*32",
+        // Move the output pointer to a stable place
         "mov QWORD PTR [rsp+45*32+24], rdi",
+        // Copy scalars while recoding all 4-bit nybbles except the top
+        // one (bits 252..255) into signed 4-bit digits. This is essentially
+        // done just by adding the recoding constant 0x0888..888, after
+        // which all digits except the first have an implicit bias of -8,
+        // so 0 -> -8, 1 -> -7, ... 7 -> -1, 8 -> 0, 9 -> 1, ... 15 -> 7.
+        // (We could literally create 2s complement signed nybbles by
+        // XORing with the same constant 0x0888..888 afterwards, but it
+        // doesn't seem to make the end usage any simpler.)
+        //
+        // In order to ensure that the unrecoded top nybble (bits 252..255)
+        // does not become > 8 as a result of carries lower down from the
+        // recoding, we first (conceptually) subtract the group order iff
+        // the top digit of the scalar is > 2^63. In the implementation the
+        // reduction and recoding are combined by optionally using the
+        // modified recoding constant 0x0888...888 + (2^256 - group_order).
         "mov r8, [rcx]",
         "mov r9, [rcx+8]",
         "mov r10, [rcx+16]",
@@ -114,6 +133,11 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "mov [rsp+(0*32)+8], r9",
         "mov [rsp+(0*32)+16], r10",
         "mov [rsp+(0*32)+24], r11",
+        // Create table of multiples 1..8 of the general input point at "tab".
+        // Reduce the input coordinates x and y modulo 2^256 - 38 first, for the
+        // sake of definiteness; this is the reduction that will be maintained.
+        // We could slightly optimize the additions because we know the input
+        // point is affine (so Z = 1), but it doesn't seem worth the complication.
         "mov eax, 38",
         "mov r8, [rdx]",
         "xor ebx, ebx",
@@ -245,35 +269,47 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "mov [rdi+0+0x8], r9",
         "mov [rdi+0+0x10], r10",
         "mov [rdi+0+0x18], r11",
+        // Multiple 2
         "lea rdi, [rsp+(13*32)+1*128]",
         "lea rsi, [rsp+(13*32)]",
         "call 5f",
+        // Multiple 3
         "lea rdi, [rsp+(13*32)+2*128]",
         "lea rsi, [rsp+(13*32)]",
         "lea rbp, [rsp+(13*32)+1*128]",
         "call 7f",
+        // Multiple 4
         "lea rdi, [rsp+(13*32)+3*128]",
         "lea rsi, [rsp+(13*32)+1*128]",
         "call 5f",
+        // Multiple 5
         "lea rdi, [rsp+(13*32)+4*128]",
         "lea rsi, [rsp+(13*32)]",
         "lea rbp, [rsp+(13*32)+3*128]",
         "call 7f",
+        // Multiple 6
         "lea rdi, [rsp+(13*32)+5*128]",
         "lea rsi, [rsp+(13*32)+2*128]",
         "call 5f",
+        // Multiple 7
         "lea rdi, [rsp+(13*32)+6*128]",
         "lea rsi, [rsp+(13*32)]",
         "lea rbp, [rsp+(13*32)+5*128]",
         "call 7f",
+        // Multiple 8
         "lea rdi, [rsp+(13*32)+7*128]",
         "lea rsi, [rsp+(13*32)+3*128]",
         "call 5f",
+        // Handle the initialization, starting the loop counter at i = 252
+        // and initializing acc to the sum of the table entries for the
+        // top nybbles of the scalars (the ones with no implicit -8 bias).
         "mov rax, 252",
         "mov QWORD PTR [rsp+45*32+16], rax",
+        // Index for btable entry...
         "mov rax, [rsp+(1*32)+24]",
         "shr rax, 60",
         "mov QWORD PTR [rsp+45*32], rax",
+        // ...and constant-time indexing based on that index
         "mov eax, 1",
         "xor ebx, ebx",
         "xor ecx, ecx",
@@ -506,9 +542,12 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "mov [rsp+(6*32)+72], r13",
         "mov [rsp+(6*32)+80], r14",
         "mov [rsp+(6*32)+88], r15",
+        // Index for table entry...
         "mov rax, [rsp+(0*32)+24]",
         "shr rax, 60",
         "mov QWORD PTR [rsp+45*32], rax",
+        // ...and constant-time indexing based on that index.
+        // Do the Y and Z fields first, to save on registers...
         "mov eax, 1",
         "xor ebx, ebx",
         "xor ecx, ecx",
@@ -669,6 +708,7 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "mov [rsp+(2*32)+72], r9",
         "mov [rsp+(2*32)+80], r10",
         "mov [rsp+(2*32)+88], r11",
+        // ...followed by the X and W fields
         "lea rbp, [rsp+(13*32)]",
         "xor eax, eax",
         "xor ebx, ebx",
@@ -829,17 +869,22 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "mov [rsp+(2*32)+104], r9",
         "mov [rsp+(2*32)+112], r10",
         "mov [rsp+(2*32)+120], r11",
+        // Add those elements to initialize the accumulator for bit position 252
         "lea rdi, [rsp+(9*32)]",
         "lea rsi, [rsp+(2*32)]",
         "lea rbp, [rsp+(6*32)]",
         "call 8f",
+        // Main loop with acc = [scalar/2^i] * point + [bscalar/2^i] * basepoint
+        // Start with i = 252 for bits 248..251 and go down four at a time to 3..0
         "2:",
         "mov rax, QWORD PTR [rsp+45*32+16]",
         "sub rax, 4",
         "mov QWORD PTR [rsp+45*32+16], rax",
+        // Double to acc' = 2 * acc
         "lea rdi, [rsp+(9*32)]",
         "lea rsi, [rsp+(9*32)]",
         "call 6f",
+        // Get btable entry, first getting the adjusted bitfield...
         "mov rax, QWORD PTR [rsp+45*32+16]",
         "mov rcx, rax",
         "shr rax, 6",
@@ -852,6 +897,7 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "sub rax, rcx",
         "mov QWORD PTR [rsp+45*32+8], rcx",
         "mov QWORD PTR [rsp+45*32], rax",
+        // ... then doing constant-time lookup with the appropriate index...
         "mov eax, 1",
         "xor ebx, ebx",
         "xor ecx, ecx",
@@ -1072,6 +1118,19 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "cmovz r14, rsi",
         "mov rsi, [rbp+88]",
         "cmovz r15, rsi",
+        // ... then optionally negating before storing. The table entry
+        // is in precomputed form and we currently have
+        //
+        // [rdx;rcx;rbx;rax] = y - x
+        // [r11;r10;r9;r8] = x + y
+        // [r15;r14;r13;r12] = 2 * d * x * y
+        //
+        // Negation for Edwards curves is -(x,y) = (-x,y), which in this modified
+        // form amounts to swapping the first two fields and negating the third.
+        // The negation does not always fully reduce even mod 2^256-38 in the zero
+        // case, instead giving -0 = 2^256-38. But that is fine since the result is
+        // always fed to a multiplication inside the "pepadd" function below that
+        // handles any 256-bit input.
         "mov rdi, QWORD PTR [rsp+45*32+8]",
         "test rdi, rdi",
         "mov rsi, rax",
@@ -1107,6 +1166,7 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "mov [rsp+(6*32)+72], r13",
         "mov [rsp+(6*32)+80], r14",
         "mov [rsp+(6*32)+88], r15",
+        // Get table entry, first getting the adjusted bitfield...
         "mov rax, QWORD PTR [rsp+45*32+16]",
         "mov rcx, rax",
         "shr rax, 6",
@@ -1119,6 +1179,9 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "sub rax, rcx",
         "mov QWORD PTR [rsp+45*32+8], rcx",
         "mov QWORD PTR [rsp+45*32], rax",
+        // ...and constant-time indexing based on that index
+        // Do the Y and Z fields first, to save on registers
+        // and store them back (they don't need any modification)
         "mov eax, 1",
         "xor ebx, ebx",
         "xor ecx, ecx",
@@ -1279,6 +1342,7 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "mov [rsp+(2*32)+72], r9",
         "mov [rsp+(2*32)+80], r10",
         "mov [rsp+(2*32)+88], r11",
+        // Now do the X and W fields...
         "lea rbp, [rsp+(13*32)]",
         "xor eax, eax",
         "xor ebx, ebx",
@@ -1431,6 +1495,18 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "cmovz r10, rsi",
         "mov rsi, [rbp+120]",
         "cmovz r11, rsi",
+        // ... then optionally negate before storing the X and W fields. This
+        // time the table entry is extended-projective, and is here:
+        //
+        // [rdx;rcx;rbx;rax] = X
+        // [tabent+32] = Y
+        // [tabent+64] = Z
+        // [r11;r10;r9;r8] = W
+        //
+        // This time we just need to negate the X and the W fields.
+        // The crude way negation is done can result in values of X or W
+        // (when initially zero before negation) being exactly equal to
+        // 2^256-38, but the "pepadd" function handles that correctly.
         "mov rdi, QWORD PTR [rsp+45*32+8]",
         "xor rax, rdi",
         "xor rbx, rdi",
@@ -1457,28 +1533,41 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "mov [rsp+(2*32)+104], r9",
         "mov [rsp+(2*32)+112], r10",
         "mov [rsp+(2*32)+120], r11",
+        // Double to acc' = 4 * acc
         "lea rdi, [rsp+(9*32)]",
         "lea rsi, [rsp+(9*32)]",
         "call 6f",
+        // Add tabent := tabent + btabent
         "lea rdi, [rsp+(2*32)]",
         "lea rsi, [rsp+(2*32)]",
         "lea rbp, [rsp+(6*32)]",
         "call 8f",
+        // Double to acc' = 8 * acc
         "lea rdi, [rsp+(9*32)]",
         "lea rsi, [rsp+(9*32)]",
         "call 6f",
+        // Double to acc' = 16 * acc
         "lea rdi, [rsp+(9*32)]",
         "lea rsi, [rsp+(9*32)]",
         "call 5f",
+        // Add table entry, acc := acc + tabent
         "lea rdi, [rsp+(9*32)]",
         "lea rsi, [rsp+(9*32)]",
         "lea rbp, [rsp+(2*32)]",
         "call 7f",
+        // Loop down
         "mov rax, QWORD PTR [rsp+45*32+16]",
         "test rax, rax",
         "jnz 2b",
+        // Prepare to call the modular inverse function to get tab = 1/z
         "lea rdi, [rsp+(13*32)]",
         "lea rsi, [rsp+(9*32)+64]",
+        // Inline copy of bignum_inv_p25519, identical except for stripping out
+        // the prologue and epilogue saving and restoring registers and making
+        // and reclaiming room on the stack. For more details and explanations see
+        // "x86/curve25519/bignum_inv_p25519.S". Note that the stack it uses for
+        // its own temporaries is 208 bytes, so it has no effect on variables
+        // that are needed in the rest of our computation here: res, tab and acc.
         "mov [rsp+0xc0], rdi",
         "xor eax, eax",
         "lea rcx, [rax-0x13]",
@@ -2824,6 +2913,7 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "mov [rdi+0x8], r13",
         "mov [rdi+0x10], r14",
         "mov [rdi+0x18], r15",
+        // Store result
         "mov rdi, QWORD PTR [rsp+45*32+24]",
         "lea rsi, [rsp+(9*32)]",
         "lea rbp, [rsp+(13*32)]",
@@ -3013,6 +3103,7 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "mov [rdi+0+0x8], r9",
         "mov [rdi+0+0x10], r10",
         "mov [rdi+0+0x18], r11",
+        // Restore stack and registers
         "add rsp, 46*32",
         "pop r15",
         "pop r14",
@@ -3021,6 +3112,11 @@ pub unsafe extern "sysv64" fn edwards25519_scalarmuldouble(res: *mut u64, scalar
         "pop rbp",
         "pop rbx",
         "ret",
+        // ****************************************************************************
+        // Localized versions of subroutines.
+        // These are close to the standalone functions "edwards25519_epdouble" etc.,
+        // but are only maintaining reduction modulo 2^256 - 38, not 2^255 - 19.
+        // ****************************************************************************
         "5:",
         "sub rsp, 5*32",
         "mov r8, [rsi+0]",

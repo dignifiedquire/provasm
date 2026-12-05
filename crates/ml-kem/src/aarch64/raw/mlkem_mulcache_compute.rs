@@ -65,6 +65,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_mulcache_compute(x: *mut i16, a: *const i16, z: *const i16, t: *const i16) {
     core::arch::naked_asm!(
+        // This matches the code in the mlkem-native repository
         "mov w5, #0xd01",
         "dup v6.8h, w5",
         "mov w5, #0x4ebf",

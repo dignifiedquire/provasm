@@ -69,9 +69,13 @@ pub unsafe extern "C" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, b
         "stp x23, x24, [sp, #-16]!",
         "stp x25, x30, [sp, #-16]!",
         "sub sp, sp, #(9*32+0)",
+        // Preserve the input arguments except the scalar, since that gets absorbed
+        // immediately. The "table" value subsequently gets shifted up each iteration
+        // of the loop, while "res" and "blocksize" are static throughout.
         "mov x19, x0",
         "mov x20, x2",
         "mov x21, x3",
+        // Load the digits of group order n_256 = [x15;x14;x13;x12]
         "movz x12, #0x2551",
         "movk x12, #0xfc63, lsl #16",
         "movk x12, #0xcac2, lsl #32",
@@ -82,6 +86,8 @@ pub unsafe extern "C" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, b
         "movk x13, #0xbce6, lsl #48",
         "mov x14, #0xffffffffffffffff",
         "mov x15, #0xffffffff00000000",
+        // First, reduce the input scalar mod n_256, i.e. conditionally subtract n_256
+        // Store it to "rscalar" (reduced scalar)
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "subs x6, x2, x12",
@@ -94,6 +100,7 @@ pub unsafe extern "C" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, b
         "csel x5, x5, x9, cc",
         "stp x2, x3, [sp, #(0*32)]",
         "stp x4, x5, [sp, #(0*32)+16]",
+        // Initialize the accumulator to all zeros and the "carry flag" cf to 0
         "stp xzr, xzr, [sp, #(1*32)]",
         "stp xzr, xzr, [sp, #(1*32)+16]",
         "stp xzr, xzr, [sp, #(1*32)+32]",
@@ -101,8 +108,13 @@ pub unsafe extern "C" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, b
         "stp xzr, xzr, [sp, #(1*32)+64]",
         "stp xzr, xzr, [sp, #(1*32)+80]",
         "mov x24, xzr",
+        // Main loop over {i >= 0 | blocksize * i <= 256}. Note the non-strict
+        // inequality, to allow top carry for any choices of blocksize.
         "mov x22, xzr",
         "2:",
+        // The next raw bitfield is bf = bitfield(blocksize * i,blocksize) + cf,
+        // adding in the deferred carry cf. We then shift the whole scalar right
+        // by blocksize so we can keep picking bitfield(0,blocksize).
         "ldp x0, x1, [sp, #(0*32)]",
         "ldp x2, x3, [sp, #(0*32)+16]",
         "mov x4, #1",
@@ -123,6 +135,10 @@ pub unsafe extern "C" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, b
         "lsr x3, x3, x20",
         "stp x0, x1, [sp, #(0*32)]",
         "stp x2, x3, [sp, #(0*32)+16]",
+        // Now if bf <= B we just select entry j, unnegated and set cf = 0.
+        // If bf > B we set j = 2 * B - bf and negate the j'th entry, setting cf = 1.
+        // In either case we ultimately add bf, in the latter case with deferred
+        // carry as 2 * B - (2 * B - bf) = bf.
         "mov x0, #1",
         "lsl x1, x0, x20",
         "lsr x0, x1, #1",
@@ -130,6 +146,7 @@ pub unsafe extern "C" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, b
         "cmp x0, x23",
         "cset x24, cc",
         "csel x25, x2, x23, cc",
+        // Load table entry j - 1 for nonzero j in constant-time style.
         "mov x16, #1",
         "lsl x16, x16, x20",
         "lsr x16, x16, #1",
@@ -151,6 +168,7 @@ pub unsafe extern "C" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, b
         "add x21, x21, #64",
         "sub x16, x16, #1",
         "cbnz x16, 3b",
+        // Before storing back, optionally negate the y coordinate of the table entry
         "stp x0, x1, [sp, #(7*32)]",
         "stp x2, x3, [sp, #(7*32)+16]",
         "mov x0, 0xffffffffffffffff",
@@ -167,10 +185,14 @@ pub unsafe extern "C" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, b
         "csel x7, x3, x7, ne",
         "stp x4, x5, [sp, #(7*32)+32]",
         "stp x6, x7, [sp, #(7*32)+48]",
+        // Add the adjusted table point to the accumulator
         "add x0, sp, #(4*32)",
         "add x1, sp, #(1*32)",
         "add x2, sp, #(7*32)",
         "bl 12f",
+        // However, only commit that update to the accumulator if j is nonzero,
+        // because the mixed addition function does not handle this case directly,
+        // and in any case we didn't choose the table entry appropriately.
         "cmp x25, xzr",
         "ldp x0, x1, [sp, #(1*32)]",
         "ldp x12, x13, [sp, #(4*32)]",
@@ -202,10 +224,14 @@ pub unsafe extern "C" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, b
         "stp x6, x7, [sp, #(1*32)+48]",
         "stp x8, x9, [sp, #(1*32)+64]",
         "stp x10, x11, [sp, #(1*32)+80]",
+        // Loop while blocksize * i <= 256
         "add x22, x22, #1",
         "mul x0, x20, x22",
         "cmp x0, #257",
         "bcc 2b",
+        // That's the end of the main loop, and we just need to translate
+        // back from the Jacobian representation to affine. First of all,
+        // let z2 = 1/z^2 and z3 = 1/z^3, both without Montgomery form
         "add x0, sp, #(4*32)",
         "add x1, sp, #(1*32)+64",
         "bl 9f",
@@ -223,6 +249,7 @@ pub unsafe extern "C" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, b
         "add x1, sp, #(1*32)+64",
         "add x2, sp, #(5*32)",
         "bl 8f",
+        // Convert back from Jacobian (X,Y,Z) |-> (X/Z^2, Y/Z^3)
         "mov x0, x19",
         "add x1, sp, #(1*32)",
         "add x2, sp, #(4*32)",
@@ -231,12 +258,14 @@ pub unsafe extern "C" fn p256_scalarmulbase(res: *mut u64, scalar: *const u64, b
         "add x1, sp, #(1*32)+32",
         "add x2, sp, #(5*32)",
         "bl 8f",
+        // Restore stack and registers and return
         "add sp, sp, #(9*32+0)",
         "ldp x25, x30, [sp], #16",
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // Local copies of subroutines, complete clones at the moment
         "4:",
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",

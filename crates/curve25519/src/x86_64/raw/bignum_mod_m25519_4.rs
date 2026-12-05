@@ -40,9 +40,11 @@
 pub unsafe extern "sysv64" fn bignum_mod_m25519_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load a set of registers [n3; 0; n1; n0] = m_25519
         "mov rax, 0xc09318d2e7ae9f68",
         "mov r10, 0xa6f7cef517bce6b2",
         "mov r11, 0x8000000000000000",
+        // Load the input and compute x - m_25519
         "mov rdx, [rsi]",
         "sub rdx, rax",
         "mov rcx, [rsi+8]",
@@ -51,10 +53,14 @@ pub unsafe extern "sysv64" fn bignum_mod_m25519_4(z: *mut u64, x: *const u64) {
         "sbb r8, 0",
         "mov r9, [rsi+24]",
         "sbb r9, r11",
+        // Now CF is set iff x < m_25519. Create a mask for that condition and mask
+        // the three nontrivial digits ready to undo the previous subtraction with
+        // a compensating addition
         "sbb rsi, rsi",
         "and rax, rsi",
         "and r10, rsi",
         "and r11, rsi",
+        // Now add mask * m_25519 again and store
         "add rdx, rax",
         "mov [rdi], rdx",
         "adc rcx, r10",

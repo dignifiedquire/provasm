@@ -34,18 +34,24 @@
 pub unsafe extern "sysv64" fn bignum_sqr_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Compute [r15;r8] = [00] which we use later, but mainly
+        // set up an initial window [r14;...;r9] = [23;03;01]
         "mov rdx, [rsi]",
         "mulx r15, r8, rdx",
         "mulx r10, r9, [rsi+8]",
         "mulx r12, r11, [rsi+24]",
         "mov rdx, [rsi+16]",
         "mulx r14, r13, [rsi+24]",
+        // Clear our zero register, and also initialize the flags for the carry chain
         "xor ebx, ebx",
+        // Chain in the addition of 02 + 12 + 13 to that window (no carry-out possible)
+        // This gives all the "heterogeneous" terms of the squaring ready to double
         "mulx rcx, rax, [rsi]",
         "adcx r10, rax",
         "adox r11, rcx",
@@ -59,6 +65,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_p256k1(z: *mut u64, x: *const u64) {
         "adcx r13, rbx",
         "adox r14, rbx",
         "adc r14, rbx",
+        // Double and add to the 00 + 11 + 22 + 33 terms
         "xor ebx, ebx",
         "adcx r9, r9",
         "adox r9, r15",
@@ -80,6 +87,9 @@ pub unsafe extern "sysv64" fn bignum_sqr_p256k1(z: *mut u64, x: *const u64) {
         "adox r14, rax",
         "adcx r15, rbx",
         "adox r15, rbx",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [r15,r14,r13,r12] and l = [r11,r10,r9,r8]
+        // and this is == 4294968273 * h + l (mod p_256k1)
         "mov rdx, 4294968273",
         "xor ebx, ebx",
         "mulx rcx, rax, r12",
@@ -95,12 +105,17 @@ pub unsafe extern "sysv64" fn bignum_sqr_p256k1(z: *mut u64, x: *const u64) {
         "adcx r11, rax",
         "adox r12, rbx",
         "adcx r12, rbx",
+        // Now we have reduced to 5 digits, 2^256 * h + l = [r12,r11,r10,r9,r8]
+        // Use q = h + 1 as the initial quotient estimate, either right or 1 too big.
         "lea rax, [r12+1]",
         "mulx rcx, rax, rax",
         "add r8, rax",
         "adc r9, rcx",
         "adc r10, rbx",
         "adc r11, rbx",
+        // Now the effective answer is 2^256 * (CF - 1) + [r11,r10,r9,r8]
+        // So we correct if CF = 0 by subtracting 4294968273, i.e. by
+        // adding p_256k1 to the "full" answer
         "sbb rax, rax",
         "not rax",
         "and rax, rdx",
@@ -108,10 +123,12 @@ pub unsafe extern "sysv64" fn bignum_sqr_p256k1(z: *mut u64, x: *const u64) {
         "sbb r9, rbx",
         "sbb r10, rbx",
         "sbb r11, rbx",
+        // Write everything back
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore saved registers and return
         "pop r15",
         "pop r14",
         "pop r13",

@@ -41,6 +41,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montsqr_p256k1_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load all the elements, set up an initial window [u6;...u1] = [23;03;01]
+        // and chain in the addition of 02 + 12 + 13 (no carry-out is possible).
+        // This gives all the "heterogeneous" terms of the squaring ready to double
         "ldp x2, x3, [x1]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -64,6 +67,7 @@ pub unsafe extern "C" fn bignum_montsqr_p256k1_alt(z: *mut u64, x: *const u64) {
         "adds x12, x12, x7",
         "adcs x13, x13, x6",
         "adc x14, x14, xzr",
+        // Now just double it; this simple approach seems to work better than extr
         "adds x9, x9, x9",
         "adcs x10, x10, x10",
         "adcs x11, x11, x11",
@@ -71,9 +75,16 @@ pub unsafe extern "C" fn bignum_montsqr_p256k1_alt(z: *mut u64, x: *const u64) {
         "adcs x13, x13, x13",
         "adcs x14, x14, x14",
         "cset x15, cs",
+        // Add the homogeneous terms 00 + 11 + 22 + 33
         "umulh x7, x2, x2",
         "mul x8, x2, x2",
         "adds x9, x9, x7",
+        // Start the Montgomery reductions now to interleave better, though
+        // conceptually they all happen after the multiplication, only modifying
+        // any u_i when the multiplication process no longer uses it. Set up
+        // constants c = 4294968273 so that p_256k1 = 2^256 - c, and w the negated
+        // multiplicative inverse so that p_256k1 * w == -1 (mod 2^64).
+        // Precompute a little ahead of the main Montgomery stage.
         "movz x1, #0x3531",
         "movk x1, #0xd225, lsl #16",
         "movk x1, #0x091d, lsl #32",
@@ -93,6 +104,10 @@ pub unsafe extern "C" fn bignum_montsqr_p256k1_alt(z: *mut u64, x: *const u64) {
         "adcs x14, x14, x7",
         "umulh x7, x5, x5",
         "adc x15, x15, x7",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [u7,u6,u5,u4] and l = [u3,u2,u1,u0']. We actually precomputed
+        // the Montgomery multiplier in u0, but otherwise continue with
+        // 4 iterations of Montgomery reduction, rotating [u3;u2;u1;u0]
         "umulh x7, x8, x2",
         "subs x9, x9, x7",
         "mul x9, x1, x9",
@@ -107,6 +122,7 @@ pub unsafe extern "C" fn bignum_montsqr_p256k1_alt(z: *mut u64, x: *const u64) {
         "sbcs x9, x9, xzr",
         "sbcs x10, x10, xzr",
         "sbc x11, x11, xzr",
+        // Add the high part and the Montgomery reduced low part
         "adds x8, x8, x12",
         "adcs x9, x9, x13",
         "adcs x10, x10, x14",
@@ -114,14 +130,18 @@ pub unsafe extern "C" fn bignum_montsqr_p256k1_alt(z: *mut u64, x: *const u64) {
         "adcs x11, x11, x15",
         "and x3, x3, x11",
         "cset x6, cs",
+        // Decide whether z >= p_256k1 <=> z + 4294968273 >= 2^256
         "adds xzr, x8, x2",
         "adcs xzr, x3, xzr",
         "adcs x6, x6, xzr",
+        // Now t <> 0 <=> z >= p_256k1, so mask the constant c accordingly
         "csel x2, x2, xzr, ne",
+        // If z >= p_256k1 do z := z - p_256k1, i.e. add c in 4 digits
         "adds x8, x8, x2",
         "adcs x9, x9, xzr",
         "adcs x10, x10, xzr",
         "adc x11, x11, xzr",
+        // Write back
         "stp x8, x9, [x0]",
         "stp x10, x11, [x0, #16]",
         "ret",

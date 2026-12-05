@@ -35,9 +35,12 @@
 pub unsafe extern "sysv64" fn bignum_lt(m: u64, x: *const u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Zero the main index counter for both branches
         "xor r8, r8",
+        // Speculatively form m := m - n and do case split
         "sub rdi, rdx",
         "jc 5f",
+        // The case where x is longer or of the same size (m >= n)
         "inc rdi",
         "test rdx, rdx",
         "jz 4f",
@@ -58,6 +61,7 @@ pub unsafe extern "sysv64" fn bignum_lt(m: u64, x: *const u64, n: u64, y: *const
         "sbb rax, rax",
         "neg rax",
         "ret",
+        // The case where y is longer (n > m)
         "5:",
         "add rdi, rdx",
         "sub rdx, rdi",

@@ -44,9 +44,12 @@
 pub unsafe extern "sysv64" fn bignum_ctz(k: u64, x: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // If the bignum is zero-length, just return 0
         "xor rax, rax",
         "test rdi, rdi",
         "jz 3f",
+        // Use w = a[i-1] to store nonzero words in a top-down sweep
+        // Set the initial default to be as if we had a 1 word directly above
         "mov rdx, rdi",
         "inc rdx",
         "mov ecx, 1",
@@ -57,6 +60,10 @@ pub unsafe extern "sysv64" fn bignum_ctz(k: u64, x: *const u64) -> u64 {
         "cmovne rcx, rax",
         "dec rdi",
         "jnz 2b",
+        // Now w = a[i-1] is the lowest nonzero word, or in the zero case the
+        // default of the "extra" 1 = a[k]. We now want 64*(i-1) + ctz(w).
+        // Note that this code does not rely on the behavior of the BSF instruction
+        // for zero inputs, which is undefined according to the manual.
         "dec rdx",
         "shl rdx, 6",
         "bsf rax, rcx",

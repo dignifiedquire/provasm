@@ -59,12 +59,16 @@
 pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load constants - poly_reduce only takes one parameter (the polynomial)
         "mov eax, 8380417",
         "movd xmm0, eax",
         "vpbroadcastd ymm0, xmm0",
+        // Load offset constant inline to avoid PIE issues
         "mov eax, 4194304",
         "movd xmm1, eax",
         "vpbroadcastd ymm1, xmm1",
+        // Process all 32 vectors (256 coefficients) using NTT-style block processing
+        // First batch: vectors 0-7
         "vmovdqa ymm4, [rdi+0]",
         "vmovdqa ymm5, [rdi+32]",
         "vmovdqa ymm6, [rdi+64]",
@@ -73,6 +77,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "vmovdqa ymm9, [rdi+160]",
         "vmovdqa ymm10,[rdi+192]",
         "vmovdqa ymm11,[rdi+224]",
+        // Process all 8 vectors in parallel - first half of pipeline
         "vpaddd ymm12, ymm4, ymm1",
         "vpaddd ymm13, ymm5, ymm1",
         "vpaddd ymm14, ymm6, ymm1",
@@ -89,6 +94,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "{{vex3}} vpsubd ymm5, ymm5, ymm13",
         "{{vex3}} vpsubd ymm6, ymm6, ymm14",
         "{{vex3}} vpsubd ymm7, ymm7, ymm15",
+        // Process second half of vectors
         "vpaddd ymm12, ymm8, ymm1",
         "vpaddd ymm13, ymm9, ymm1",
         "vpaddd ymm14, ymm10, ymm1",
@@ -105,6 +111,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "vpsubd ymm9, ymm9, ymm13",
         "vpsubd ymm10, ymm10, ymm14",
         "vpsubd ymm11, ymm11, ymm15",
+        // Store first batch results
         "vmovdqa [rdi+0], ymm4",
         "vmovdqa [rdi+32], ymm5",
         "vmovdqa [rdi+64], ymm6",
@@ -113,6 +120,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "vmovdqa [rdi+160], ymm9",
         "vmovdqa [rdi+192], ymm10",
         "vmovdqa [rdi+224], ymm11",
+        // Second batch: vectors 8-15
         "vmovdqa ymm4, [rdi+256]",
         "vmovdqa ymm5, [rdi+288]",
         "vmovdqa ymm6, [rdi+320]",
@@ -121,6 +129,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "vmovdqa ymm9, [rdi+416]",
         "vmovdqa ymm10,[rdi+448]",
         "vmovdqa ymm11,[rdi+480]",
+        // Process second batch in parallel
         "vpaddd ymm12, ymm4, ymm1",
         "vpaddd ymm13, ymm5, ymm1",
         "vpaddd ymm14, ymm6, ymm1",
@@ -153,6 +162,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "vpsubd ymm9, ymm9, ymm13",
         "vpsubd ymm10, ymm10, ymm14",
         "vpsubd ymm11, ymm11, ymm15",
+        // Store second batch
         "vmovdqa [rdi+256], ymm4",
         "vmovdqa [rdi+288], ymm5",
         "vmovdqa [rdi+320], ymm6",
@@ -161,6 +171,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "vmovdqa [rdi+416], ymm9",
         "vmovdqa [rdi+448], ymm10",
         "vmovdqa [rdi+480], ymm11",
+        // Third batch: vectors 16-23
         "vmovdqa ymm4, [rdi+512]",
         "vmovdqa ymm5, [rdi+544]",
         "vmovdqa ymm6, [rdi+576]",
@@ -169,6 +180,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "vmovdqa ymm9, [rdi+672]",
         "vmovdqa ymm10,[rdi+704]",
         "vmovdqa ymm11,[rdi+736]",
+        // Process third batch
         "vpaddd ymm12, ymm4, ymm1",
         "vpaddd ymm13, ymm5, ymm1",
         "vpaddd ymm14, ymm6, ymm1",
@@ -201,6 +213,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "vpsubd ymm9, ymm9, ymm13",
         "vpsubd ymm10, ymm10, ymm14",
         "vpsubd ymm11, ymm11, ymm15",
+        // Store third batch
         "vmovdqa [rdi+512], ymm4",
         "vmovdqa [rdi+544], ymm5",
         "vmovdqa [rdi+576], ymm6",
@@ -209,6 +222,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "vmovdqa [rdi+672], ymm9",
         "vmovdqa [rdi+704], ymm10",
         "vmovdqa [rdi+736], ymm11",
+        // Fourth batch: vectors 24-31
         "vmovdqa ymm4, [rdi+768]",
         "vmovdqa ymm5, [rdi+800]",
         "vmovdqa ymm6, [rdi+832]",
@@ -217,6 +231,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "vmovdqa ymm9, [rdi+928]",
         "vmovdqa ymm10,[rdi+960]",
         "vmovdqa ymm11,[rdi+992]",
+        // Process final batch
         "vpaddd ymm12, ymm4, ymm1",
         "vpaddd ymm13, ymm5, ymm1",
         "vpaddd ymm14, ymm6, ymm1",
@@ -249,6 +264,7 @@ pub unsafe extern "sysv64" fn mldsa_reduce(a: *mut i32) {
         "vpsubd ymm9, ymm9, ymm13",
         "vpsubd ymm10, ymm10, ymm14",
         "vpsubd ymm11, ymm11, ymm15",
+        // Store final batch
         "vmovdqa [rdi+768], ymm4",
         "vmovdqa [rdi+800], ymm5",
         "vmovdqa [rdi+832], ymm6",

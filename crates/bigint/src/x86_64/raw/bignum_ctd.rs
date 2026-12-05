@@ -37,9 +37,12 @@
 pub unsafe extern "sysv64" fn bignum_ctd(k: u64, x: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // If the bignum is zero-length, just return 0
         "xor rax, rax",
         "test rdi, rdi",
         "jz 3f",
+        // Record in i that the lowest nonzero word is i - 1, where i = k + 1 means
+        // that the bignum was entirely zero
         "mov rdx, rdi",
         "inc rdx",
         "2:",
@@ -48,6 +51,7 @@ pub unsafe extern "sysv64" fn bignum_ctd(k: u64, x: *const u64) -> u64 {
         "cmovne rdx, rdi",
         "dec rdi",
         "jnz 2b",
+        // We now want to return i - 1
         "dec rdx",
         "mov rax, rdx",
         "3:",

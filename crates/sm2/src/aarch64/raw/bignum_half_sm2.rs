@@ -34,10 +34,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_half_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the 4 digits of x
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
+        // Get a bitmask corresponding to the lowest bit of the input
         "and x7, x2, #1",
         "neg x7, x7",
+        // Do a masked addition of p_sm2, catching carry in a 5th word
         "adds x2, x2, x7",
         "and x8, x7, #0xffffffff00000000",
         "adcs x3, x3, x8",
@@ -45,12 +48,15 @@ pub unsafe extern "C" fn bignum_half_sm2(z: *mut u64, x: *const u64) {
         "and x8, x7, #0xfffffffeffffffff",
         "adcs x5, x5, x8",
         "adc x6, xzr, xzr",
+        // Now shift that sum right one place
         "extr x2, x3, x2, #1",
         "extr x3, x4, x3, #1",
         "extr x4, x5, x4, #1",
         "extr x5, x6, x5, #1",
+        // Store back
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
+        // Return
         "ret",
     )
 }

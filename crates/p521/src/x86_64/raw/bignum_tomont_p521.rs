@@ -34,11 +34,15 @@
 pub unsafe extern "sysv64" fn bignum_tomont_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save one more register
         "push rbx",
+        // Separate out the input into x = 2^521 * H + L, so that x mod p_521 =
+        // (H + L) mod p_521 = if H + L >= p_521 then H + L - p_521 else H + L.
         "mov rax, [rsi+64]",
         "mov edx, 0x1FF",
         "and rdx, rax",
         "shr rax, 9",
+        // Force carry-in to get s = [d8;d7;d6;d5;d4;d3;d2;d1;d0] = H + L + 1.
         "stc",
         "adc rax, [rsi]",
         "mov rcx, [rsi+8]",
@@ -56,6 +60,9 @@ pub unsafe extern "sysv64" fn bignum_tomont_p521(z: *mut u64, x: *const u64) {
         "mov rsi, [rsi+56]",
         "adc rsi, 0",
         "adc rdx, 0",
+        // Set CF <=> s < 2^521 <=> H + L < p_521, so that if CF is set
+        // we want H + L = s - 1, otherwise (H + L) - p_521 = s - 2^521.
+        // This is done with just s - CF then masking to 521 bits.
         "cmp rdx, 512",
         "sbb rax, 0",
         "sbb rcx, 0",
@@ -66,6 +73,13 @@ pub unsafe extern "sysv64" fn bignum_tomont_p521(z: *mut u64, x: *const u64) {
         "sbb rbx, 0",
         "sbb rsi, 0",
         "sbb rdx, 0",
+        // So far, this is just a modular reduction as in bignum_mod_p521_9,
+        // except that the final masking of d8 is skipped since that comes out
+        // in the wash anyway from the next block, which is the Montgomery map,
+        // multiplying by 2^576 modulo p_521. Because 2^521 == 1 (mod p_521)
+        // this is just rotation left by 576 - 521 = 55 bits. Store back
+        // digits as created, though in a slightly peculiar order because we
+        // want to avoid using another register.
         "shld rdx, rsi, 55",
         "shld rsi, rbx, 55",
         "mov [rdi+56], rsi",
@@ -85,6 +99,7 @@ pub unsafe extern "sysv64" fn bignum_tomont_p521(z: *mut u64, x: *const u64) {
         "mov [rdi], rax",
         "and rdx, 0x1FF",
         "mov [rdi+64], rdx",
+        // Restore register
         "pop rbx",
         "ret",
     )

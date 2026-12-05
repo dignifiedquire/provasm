@@ -36,6 +36,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmul_p384(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // First do the multiply, straightforwardly, getting [h; d5; ...; d0]
         "ldp x8, x9, [x2]",
         "ldp x10, x11, [x2, #16]",
         "ldp x12, x13, [x2, #32]",
@@ -57,6 +58,25 @@ pub unsafe extern "C" fn bignum_cmul_p384(z: *mut u64, c: u64, x: *const u64) {
         "adcs x6, x6, x11",
         "adcs x7, x7, x12",
         "adc x1, x1, xzr",
+        // Let h be the top word of this intermediate product and l the low 6 words.
+        // By the range hypothesis on the input, we know h1 = h + 1 does not wrap
+        // And then -p_384 <= z - h1 * p_384 < p_384, so we just need to subtract
+        // h1 * p_384 and then correct if that is negative by adding p_384.
+        //
+        // Write p_384 = 2^384 - r where r = 2^128 + 2^96 - 2^32 + 1
+        //
+        // We want z - (h + 1) * (2^384 - r)
+        // = (2^384 * h + l) - (h + 1) * (2^384 - r)
+        // = (l + (h + 1) * r) - 2^384.
+        //
+        // Thus we can do the computation in 6 words of l + (h + 1) * r, and if it
+        // does *not* carry we need to add p_384. We can rewrite this as the following,
+        // using ~h = 2^64 - (h + 1) and absorbing the 2^64 in the higher term
+        // using h instead of h + 1.
+        //
+        // l + (h + 1) * r
+        // = l + 2^128 * (h + 1) + 2^96 * (h + 1) - 2^32 * (h + 1) + (h + 1)
+        // = l + 2^128 * (h + 1) + 2^96 * h + 2^32 * ~h + (h + 1)
         "add x12, x1, #1",
         "orn x13, xzr, x1",
         "lsl x8, x13, #32",
@@ -72,6 +92,7 @@ pub unsafe extern "C" fn bignum_cmul_p384(z: *mut u64, c: u64, x: *const u64) {
         "adcs x5, x5, x11",
         "adcs x6, x6, xzr",
         "adcs x7, x7, xzr",
+        // Catch the carry and do a masked addition of p_384
         "csetm x8, cc",
         "mov x9, #0x00000000ffffffff",
         "and x9, x9, x8",
@@ -84,6 +105,7 @@ pub unsafe extern "C" fn bignum_cmul_p384(z: *mut u64, c: u64, x: *const u64) {
         "adcs x5, x5, x8",
         "adcs x6, x6, x8",
         "adc x7, x7, x8",
+        // Store the result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "stp x6, x7, [x0, #32]",

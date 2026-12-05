@@ -45,6 +45,8 @@
 pub unsafe extern "sysv64" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and make room on stack for temporary variables
+        // Put the input arguments in non-volatile places on the stack
         "push rbx",
         "push rbp",
         "push r12",
@@ -54,6 +56,8 @@ pub unsafe extern "sysv64" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2
         "sub rsp, 352",
         "mov [rsp+(48*7)], rsi",
         "mov [rsp+(48*7+8)], rdx",
+        // Main code, just a sequence of basic field operations
+        // 8 * multiply + 3 * square + 7 * subtract
         "mov rbx, [rsi+(2*48)]",
         "mov rax, [rsi+(2*48)+0x8]",
         "mul rbx",
@@ -5755,6 +5759,12 @@ pub unsafe extern "sysv64" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2
         "mov [rsp+(48*4)+0x20],r10",
         "sbb r11,0x0",
         "mov [rsp+(48*4)+0x28],r11",
+        // Load in the z coordinates of the inputs to check for P1 = 0 and P2 = 0
+        // The condition codes get set by a comparison (P2 != 0) - (P1 != 0)
+        // So "NBE" <=> ~(CF \/ ZF) <=> P1 = 0 /\ ~(P2 = 0)
+        // and "B" <=> CF <=> ~(P1 = 0) /\ P2 = 0
+        // and "Z" <=> ZF <=> (P1 = 0 <=> P2 = 0)
+        // Multiplex the z outputs accordingly and re-store in resz
         "mov rcx, [rsp+(48*7+8)]",
         "mov r8, [rcx+(2*48)]",
         "mov r9, [rcx+(2*48)+8]",
@@ -5804,6 +5814,7 @@ pub unsafe extern "sysv64" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2
         "mov [rsp+(48*5)+24], r11",
         "mov [rsp+(48*5)+32], rbx",
         "mov [rsp+(48*5)+40], rbp",
+        // Multiplex the x and y outputs too, keeping the results in registers
         "mov rcx, [rsp+(48*7+8)]",
         "mov rsi, [rsp+(48*7)]",
         "mov r8, [rsp+(48*0)]",
@@ -5842,6 +5853,7 @@ pub unsafe extern "sysv64" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2
         "mov rax, [rsp+(48*4)+40]",
         "cmovb rax, [rsi+48+40]",
         "cmovnbe rax, [rcx+48+40]",
+        // Finally store back the multiplexed values
         "mov [rdi+0], r8",
         "mov [rdi+0+8], r9",
         "mov [rdi+0+16], r10",
@@ -5866,6 +5878,7 @@ pub unsafe extern "sysv64" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2
         "mov [rdi+(2*48)+24], r11",
         "mov [rdi+(2*48)+32], rbx",
         "mov [rdi+(2*48)+40], rbp",
+        // Restore stack and registers
         "add rsp, 352",
         "pop r15",
         "pop r14",

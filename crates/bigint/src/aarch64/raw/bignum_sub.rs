@@ -44,12 +44,16 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sub(p: u64, z: *mut u64, m: u64, x: *const u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // First clamp the two input sizes m := min(p,m) and n := min(p,n) since
+        // we'll never need words past the p'th. Can now assume m <= p and n <= p.
+        // Then compare the modified m and n and branch accordingly
         "cmp x2, x0",
         "csel x2, x0, x2, cs",
         "cmp x4, x0",
         "csel x4, x0, x4, cs",
         "cmp x2, x4",
         "bcc 6f",
+        // The case where x is longer or of the same size (p >= m >= n)
         "sub x0, x0, x2",
         "sub x2, x2, x4",
         "subs x6, xzr, xzr",
@@ -75,6 +79,7 @@ pub unsafe extern "C" fn bignum_sub(p: u64, z: *mut u64, m: u64, x: *const u64, 
         "cbnz x0, 12f",
         "cset x0, cc",
         "ret",
+        // The case where y is longer (p >= n > m)
         "6:",
         "sub x0, x0, x4",
         "sub x4, x4, x2",
@@ -99,6 +104,7 @@ pub unsafe extern "C" fn bignum_sub(p: u64, z: *mut u64, m: u64, x: *const u64, 
         "cbnz x0, 12f",
         "cset x0, cc",
         "ret",
+        // Adding a non-trivial tail, when p > max(m,n)
         "12:",
         "csetm x7, cc",
         "13:",

@@ -48,14 +48,18 @@
 pub unsafe extern "sysv64" fn bignum_montmul_p256k1(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Zero a register, which also makes sure we don't get a fake carry-in
         "xor ebp, ebp",
+        // Do the zeroth row, which is a bit different
         "mov rdx, [rcx]",
         "mulx r9, r8, [rsi]",
         "mulx r10, rax, [rsi+8]",
@@ -65,6 +69,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1(z: *mut u64, x: *const u64, 
         "mulx r12, rax, [rsi+24]",
         "adc r11, rax",
         "adc r12, rbp",
+        // Add row 1
         "xor ebp, ebp",
         "mov rdx, [rcx+8]",
         "mulx rbx, rax, [rsi]",
@@ -80,6 +85,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1(z: *mut u64, x: *const u64, 
         "adcx r12, rax",
         "adox r13, rbp",
         "adcx r13, rbp",
+        // Add row 2
         "xor ebp, ebp",
         "mov rdx, [rcx+16]",
         "mulx rbx, rax, [rsi]",
@@ -95,6 +101,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1(z: *mut u64, x: *const u64, 
         "adcx r13, rax",
         "adox r14, rbp",
         "adcx r14, rbp",
+        // Add row 3
         "xor ebp, ebp",
         "mov rdx, [rcx+24]",
         "mulx rbx, rax, [rsi]",
@@ -110,29 +117,39 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1(z: *mut u64, x: *const u64, 
         "adcx r14, rax",
         "adox r15, rbp",
         "adcx r15, rbp",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [r15,r14,r13,r12] and l = [r11,r10,r9,r8]
+        // Do Montgomery reductions, now using rcx as a carry-saver.
+        // A direct carry chain is possible using mulx exclusively, but it
+        // requires more moves and overall seems to have lower performance.
         "mov rbp, 0xd838091dd2253531",
         "mov rbx, 4294968273",
+        // Montgomery reduce row 0
         "mov rax, rbx",
         "imul r8, rbp",
         "mul r8",
         "sub r9, rdx",
         "sbb rcx, rcx",
+        // Montgomery reduce row 1
         "mov rax, rbx",
         "imul r9, rbp",
         "mul r9",
         "neg rcx",
         "sbb r10, rdx",
         "sbb rcx, rcx",
+        // Montgomery reduce row 2
         "mov rax, rbx",
         "imul r10, rbp",
         "mul r10",
         "neg rcx",
         "sbb r11, rdx",
         "sbb rcx, rcx",
+        // Montgomery reduce row 3
         "mov rax, rbx",
         "imul r11, rbp",
         "mul r11",
         "neg rcx",
+        // Now [r15,r14,r13,r12] := [r15,r14,r13,r12] + [r11,r10,r9,r8] - (rdx + CF)
         "sbb r8, rdx",
         "sbb r9, 0",
         "sbb r10, 0",
@@ -142,6 +159,12 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1(z: *mut u64, x: *const u64, 
         "adc r14, r10",
         "adc r15, r11",
         "sbb rbp, rbp",
+        // Let b be the top carry captured just above as w = (2^64-1) * b
+        // Now if [b,r15,r14,r13,r12] >= p_256k1, subtract p_256k1, i.e. add 4294968273
+        // and either way throw away the top word. [b,r15,r14,r13,r12] - p_256k1 =
+        // [(b - 1),r15,r14,r13,r12] + 4294968273. If [r15,r14,r13,r12] + 4294968273
+        // gives carry flag CF then >= comparison is top = 0 <=> b - 1 + CF = 0 which
+        // is equivalent to b \/ CF, and so to (2^64-1) * b + (2^64 - 1) + CF >= 2^64
         "mov r8, r12",
         "add r8, rbx",
         "mov r9, r13",
@@ -151,6 +174,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1(z: *mut u64, x: *const u64, 
         "mov r11, r15",
         "adc r11, 0",
         "adc rbp, -1",
+        // Write everything back
         "cmovc r12, r8",
         "mov [rdi], r12",
         "cmovc r13, r9",
@@ -159,6 +183,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1(z: *mut u64, x: *const u64, 
         "mov [rdi+16], r14",
         "cmovc r15, r11",
         "mov [rdi+24], r15",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

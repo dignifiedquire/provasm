@@ -52,10 +52,12 @@
 pub unsafe extern "sysv64" fn mldsa_chknorm(a: *const i32, bound: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up constants: ymm1 = zero accumulator, ymm2 = (bound - 1) broadcast
         "sub esi, 1",
         "vpxor xmm1, xmm1, xmm1",
         "vmovd xmm2, esi",
         "vpbroadcastd ymm2, xmm2",
+        // Process all 256 coefficients (32 vectors of 8 int32 each)
         "vpabsd ymm0, [rdi + 0]",
         "vpcmpgtd ymm0, ymm0, ymm2",
         "vpor ymm1, ymm1, ymm0",
@@ -152,6 +154,7 @@ pub unsafe extern "sysv64" fn mldsa_chknorm(a: *const i32, bound: u64) -> u64 {
         "vpabsd ymm5, [rdi + 992]",
         "vpcmpgtd ymm5, ymm5, ymm2",
         "vpor ymm1, ymm1, ymm5",
+        // Return 1 iff the accumulator has any nonzero lane, else 0
         "xor eax, eax",
         "vptest ymm1, ymm1",
         "setne al",

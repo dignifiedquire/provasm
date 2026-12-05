@@ -36,6 +36,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_add_p384(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // First just add the numbers as c + [d5; d4; d3; d2; d1; d0]
         "ldp x5, x6, [x1]",
         "ldp x4, x3, [x2]",
         "adds x5, x5, x4",
@@ -49,6 +50,7 @@ pub unsafe extern "C" fn bignum_add_p384(z: *mut u64, x: *const u64, y: *const u
         "adcs x9, x9, x4",
         "adcs x10, x10, x3",
         "adc x3, xzr, xzr",
+        // Now compare [d5; d4; d3; d2; d1; d0] with p_384
         "mov x4, #0x00000000ffffffff",
         "subs xzr, x5, x4",
         "mov x4, #0xffffffff00000000",
@@ -58,8 +60,11 @@ pub unsafe extern "C" fn bignum_add_p384(z: *mut u64, x: *const u64, y: *const u
         "adcs xzr, x8, xzr",
         "adcs xzr, x9, xzr",
         "adcs xzr, x10, xzr",
+        // Now CF is set (because of inversion) if (x + y) % 2^384 >= p_384
+        // Thus we want to correct if either this is set or the original carry c was
         "adcs x3, x3, xzr",
         "csetm x3, ne",
+        // Now correct by subtracting masked p_384
         "mov x4, #0x00000000ffffffff",
         "and x4, x4, x3",
         "subs x5, x5, x4",
@@ -71,6 +76,7 @@ pub unsafe extern "C" fn bignum_add_p384(z: *mut u64, x: *const u64, y: *const u
         "sbcs x8, x8, x3",
         "sbcs x9, x9, x3",
         "sbc x10, x10, x3",
+        // Store the result
         "stp x5, x6, [x0]",
         "stp x7, x8, [x0, #16]",
         "stp x9, x10, [x0, #32]",

@@ -36,6 +36,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sub_p521(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // First just subtract the numbers as [d8;d7;d6;d5;d4;d3;d2;d1;d0] = x - y
         "ldp x5, x6, [x1]",
         "ldp x4, x3, [x2]",
         "subs x5, x5, x4",
@@ -55,6 +56,9 @@ pub unsafe extern "C" fn bignum_sub_p521(z: *mut u64, x: *const u64, y: *const u
         "ldr x13, [x1, #64]",
         "ldr x4, [x2, #64]",
         "sbcs x13, x13, x4",
+        // Now if x < y we want (x - y) + p_521 == (x - y) - 1 (mod 2^521)
+        // Otherwise we just want the existing x - y result. So subtract
+        // 1 iff the initial subtraction carried, then mask to 521 bits.
         "sbcs x5, x5, xzr",
         "sbcs x6, x6, xzr",
         "sbcs x7, x7, xzr",
@@ -65,6 +69,7 @@ pub unsafe extern "C" fn bignum_sub_p521(z: *mut u64, x: *const u64, y: *const u
         "sbcs x12, x12, xzr",
         "sbcs x13, x13, xzr",
         "and x13, x13, #0x1FF",
+        // Store the result
         "stp x5, x6, [x0]",
         "stp x7, x8, [x0, #16]",
         "stp x9, x10, [x0, #32]",

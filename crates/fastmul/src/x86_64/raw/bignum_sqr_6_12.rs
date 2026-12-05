@@ -35,19 +35,24 @@
 pub unsafe extern "sysv64" fn bignum_sqr_6_12(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbp",
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Set up an initial window [d8;...d1] = [34;05;03;01]
         "mov rdx, [rsi]",
         "mulx r9, r8, [rsi+8]",
         "mulx r11, r10, [rsi+24]",
         "mulx r13, r12, [rsi+40]",
         "mov rdx, [rsi+24]",
         "mulx r15, r14, [rsi+32]",
+        // Clear our zero register, and also initialize the flags for the carry chain
         "xor ebp, ebp",
+        // Chain in the addition of 02 + 12 + 13 + 14 + 15 to that window
+        // (no carry-out possible since we add it to the top of a product)
         "mov rdx, [rsi+16]",
         "mulx rcx, rax, [rsi]",
         "adcx r9, rax",
@@ -68,7 +73,11 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12(z: *mut u64, x: *const u64) {
         "adcx r14, rbp",
         "adox r15, rbp",
         "adcx r15, rbp",
+        // Again zero out the flags. Actually they are already cleared but it may
+        // help decouple these in the OOO engine not to wait for the chain above
         "xor ebp, ebp",
+        // Now chain in the 04 + 23 + 24 + 25 + 35 + 45 terms
+        // We are running out of registers and here our zero register is not zero!
         "mov rdx, [rsi+32]",
         "mulx rcx, rax, [rsi]",
         "adcx r11, rax",
@@ -93,7 +102,15 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12(z: *mut u64, x: *const u64) {
         "mov eax, 0",
         "adox rbp, rax",
         "adcx rbp, rax",
+        // Again, just for a clear fresh start for the flags
         "xor eax, eax",
+        // Double and add to the 00 + 11 + 22 + 33 + 44 + 55 terms
+        //
+        // We could use shift-double but this seems tidier and in larger squarings
+        // it was actually more efficient. I haven't experimented with this small
+        // case to see how much that matters. Note: the writeback here is sprinkled
+        // into the sequence in such a way that things still work if z = x, i.e. if
+        // the output overwrites the input buffer and beyond.
         "mov rdx, [rsi]",
         "mulx rdx, rax, rdx",
         "mov [rdi], rax",
@@ -141,6 +158,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12(z: *mut u64, x: *const u64) {
         "mov [rdi+80], rbp",
         "adox rdx, rax",
         "mov [rdi+88], rdx",
+        // Restore saved registers and return
         "pop r15",
         "pop r14",
         "pop r13",

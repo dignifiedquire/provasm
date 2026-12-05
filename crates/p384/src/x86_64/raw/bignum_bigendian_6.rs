@@ -53,18 +53,21 @@
 pub unsafe extern "sysv64" fn bignum_bigendian_6(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // 0 and 5 words
         "mov rax, [rsi]",
         "mov rdx, [rsi+40]",
         "bswap rax",
         "bswap rdx",
         "mov [rdi+40], rax",
         "mov [rdi], rdx",
+        // 1 and 4 words
         "mov rax, [rsi+8]",
         "mov rdx, [rsi+32]",
         "bswap rax",
         "bswap rdx",
         "mov [rdi+32], rax",
         "mov [rdi+8], rdx",
+        // 2 and 3 words
         "mov rax, [rsi+16]",
         "mov rdx, [rsi+24]",
         "bswap rax",

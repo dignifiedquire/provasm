@@ -35,11 +35,19 @@
 pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // We are essentially just doing a Montgomery multiplication of x and the
+        // precomputed constant y = 2^768 mod p, so the code is almost the same
+        // modulo a few registers and the change from loading y[i] to using constants,
+        // plus the easy digits y[4] = 1 and y[5] = 0 being treated specially.
+        // Because there is no y pointer to keep, we use one register less.
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Do row 0 computation, which is a bit different:
+        // set up initial window [r14,r13,r12,r11,r10,r9,r8] = y[0] * x
+        // Unlike later, we only need a single carry chain
         "mov rdx, 0xfffffffe00000001",
         "mulx r9, r8, [rsi]",
         "mulx r10, rcx, [rsi+8]",
@@ -53,6 +61,7 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "mulx r14, rcx, [rsi+40]",
         "adc r13, rcx",
         "adc r14, 0",
+        // Montgomery reduce the zeroth window
         "xor r15, r15",
         "mov rdx, r8",
         "shl rdx, 32",
@@ -73,6 +82,7 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "sbb rdx, 0",
         "add r14, rdx",
         "adc r15, 0",
+        // Add row 1
         "xor rbp, rbp",
         "mov rdx, 0x0000000200000000",
         "xor r8, r8",
@@ -97,6 +107,7 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "adcx r15, rbp",
         "adox r8, rbp",
         "adcx r8, rbp",
+        // Montgomery reduce window 1
         "mov rdx, r9",
         "shl rdx, 32",
         "add rdx, r9",
@@ -116,6 +127,7 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "sbb rdx, 0",
         "add r15, rdx",
         "adc r8, 0",
+        // Add row 2
         "xor rbp, rbp",
         "mov rdx, 0xfffffffe00000000",
         "xor r9, r9",
@@ -140,6 +152,7 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "adcx r8, rbp",
         "adox r9, rbp",
         "adcx r9, rbp",
+        // Montgomery reduce window 2
         "mov rdx, r10",
         "shl rdx, 32",
         "add rdx, r10",
@@ -159,6 +172,7 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "sbb rdx, 0",
         "add r8, rdx",
         "adc r9, 0",
+        // Add row 3
         "xor rbp, rbp",
         "mov rdx, 0x0000000200000000",
         "xor r10, r10",
@@ -183,6 +197,7 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "adcx r9, rbp",
         "adox r10, rbp",
         "adcx r10, rbp",
+        // Montgomery reduce window 3
         "mov rdx, r11",
         "shl rdx, 32",
         "add rdx, r11",
@@ -202,6 +217,8 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "sbb rdx, 0",
         "add r9, rdx",
         "adc r10, 0",
+        // Add row 4. The multiplier y[4] = 1, so we just add x to the window
+        // while extending it with one more digit, initially this carry
         "xor r11, r11",
         "add r12, [rsi]",
         "adc r13, [rsi+8]",
@@ -211,6 +228,7 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "adc r9, [rsi+40]",
         "adc r10, 0",
         "adc r11, 0",
+        // Montgomery reduce window 4
         "mov rdx, r12",
         "shl rdx, 32",
         "add rdx, r12",
@@ -230,7 +248,10 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "sbb rdx, 0",
         "add r10, rdx",
         "adc r11, 0",
+        // Add row 5, The multiplier y[5] = 0, so this is trivial: all we do is
+        // bring down another zero digit into the window.
         "xor r12, r12",
+        // Montgomery reduce window 5
         "mov rdx, r13",
         "shl rdx, 32",
         "add rdx, r13",
@@ -250,9 +271,18 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "sbb rdx, 0",
         "add r11, rdx",
         "adc r12, 0",
+        // We now have a pre-reduced 7-word form [r12;r11;r10;r9;r8;r15;r14]
+        // We know, writing B = 2^{6*64} that the full implicit result is
+        // B^2 c <= z + (B - 1) * p < B * p + (B - 1) * p < 2 * B * p,
+        // so the top half is certainly < 2 * p. If c = 1 already, we know
+        // subtracting p will give the reduced modulus. But now we do a
+        // comparison to catch cases where the residue is >= p.
+        // First set [0;0;0;w;v;u] = 2^384 - p_384
         "mov rdx, 0xffffffff00000001",
         "mov ecx, 0x00000000ffffffff",
         "mov esi, 0x0000000000000001",
+        // Let dd = [r11;r10;r9;r8;r15;r14] be the topless 6-word intermediate result.
+        // Set CF if the addition dd + (2^384 - p_384) >= 2^384, hence iff dd >= p_384.
         "mov rax, r14",
         "add rax, rdx",
         "mov rax, r15",
@@ -265,8 +295,12 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "adc rax, 0",
         "mov rax, r11",
         "adc rax, 0",
+        // Now just add this new carry into the existing r12. It's easy to see they
+        // can't both be 1 by our range assumptions, so this gives us a {0,1} flag
         "adc r12, 0",
+        // Now convert it into a bitmask
         "neg r12",
+        // Masked addition of 2^384 - p_384, hence subtraction of p_384
         "and rdx, r12",
         "and rcx, r12",
         "and rsi, r12",
@@ -276,12 +310,14 @@ pub unsafe extern "sysv64" fn bignum_tomont_p384(z: *mut u64, x: *const u64) {
         "adc r9, 0",
         "adc r10, 0",
         "adc r11, 0",
+        // Write back the result
         "mov [rdi], r14",
         "mov [rdi+8], r15",
         "mov [rdi+16], r8",
         "mov [rdi+24], r9",
         "mov [rdi+32], r10",
         "mov [rdi+40], r11",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

@@ -46,10 +46,12 @@
 pub unsafe extern "sysv64" fn mldsa_caddq(a: *mut i32) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up constants: ymm2 = zero, ymm1 = Q broadcast
         "vpxor xmm2, xmm2, xmm2",
         "mov eax, 8380417",
         "vmovd xmm1, eax",
         "vpbroadcastd ymm1, xmm1",
+        // Process all 256 coefficients (32 vectors of 8 int32 each)
         "vpcmpgtd ymm0, ymm2, [rdi + 0]",
         "vpand ymm0, ymm0, ymm1",
         "vpaddd ymm0, ymm0, [rdi + 0]",

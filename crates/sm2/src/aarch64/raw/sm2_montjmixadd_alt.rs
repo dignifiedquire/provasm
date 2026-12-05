@@ -48,10 +48,14 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn sm2_montjmixadd_alt(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
+        // Make room on stack for temporary variables
+        // Move the input arguments to stable places
         "sub sp, sp, #(32*6+0)",
         "mov x15, x0",
         "mov x16, x1",
         "mov x17, x2",
+        // Main code, just a sequence of basic field operations
+        // 8 * multiply + 3 * square + 7 * subtract
         "ldp x2, x3, [x16, #(2*32)]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -1382,12 +1386,17 @@ pub unsafe extern "C" fn sm2_montjmixadd_alt(p3: *mut u64, p1: *const u64, p2: *
         "adc x8, x8, x4",
         "stp x5, x6, [sp, #(32*4)]",
         "stp x7, x8, [sp, #(32*4)+16]",
+        // Test if z_1 = 0 to decide if p1 = 0 (up to projective equivalence)
         "ldp x0, x1, [x16, #(2*32)]",
         "ldp x2, x3, [x16, #(2*32)+16]",
         "orr x4, x0, x1",
         "orr x5, x2, x3",
         "orr x4, x4, x5",
         "cmp x4, xzr",
+        // Multiplex: if p1 <> 0 just copy the computed result from the staging area.
+        // If p1 = 0 then return the point p2 augmented with a z = 1 coordinate (in
+        // Montgomery form so not the simple constant 1 but rather 2^256 - p_sm2),
+        // hence giving 0 + p2 = p2 for the final result.
         "ldp x0, x1, [sp, #(32*0)]",
         "ldp x12, x13, [x17, #0]",
         "csel x0, x0, x12, ne",
@@ -1419,6 +1428,7 @@ pub unsafe extern "C" fn sm2_montjmixadd_alt(p3: *mut u64, p1: *const u64, p2: *
         "stp x6, x7, [x15, #32+16]",
         "stp x8, x9, [x15, #(2*32)]",
         "stp x10, x11, [x15, #(2*32)+16]",
+        // Restore stack and return
         "add sp, sp, #(32*6+0)",
         "ret",
     )

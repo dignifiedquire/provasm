@@ -42,6 +42,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn p384_montjdouble(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room on stack for temporary variables
         "sub sp, sp, #(416+0)",
         "stp x19, x20, [sp, #(336+0)]",
         "stp x21, x22, [sp, #(352+0)]",
@@ -3134,6 +3135,7 @@ pub unsafe extern "C" fn p384_montjdouble(p3: *mut u64, p1: *const u64) {
         "stp x0, x1, [x25, #48]",
         "stp x2, x3, [x25, #64]",
         "stp x4, x5, [x25, #80]",
+        // Restore stack and registers
         "ldp x19, x20, [sp, #(336+0)]",
         "ldp x21, x22, [sp, #(352+0)]",
         "ldp x23, x24, [sp, #(368+0)]",

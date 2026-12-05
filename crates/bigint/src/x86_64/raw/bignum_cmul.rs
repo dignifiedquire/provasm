@@ -57,13 +57,20 @@
 pub unsafe extern "sysv64" fn bignum_cmul(k: u64, z: *mut u64, c: u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // First clamp the input size n := min(p,n) since we can never need to read
+        // past the p'th term of the input to generate p-digit output. Now we can
+        // assume that n <= p
         "cmp rdi, rcx",
         "cmovc rcx, rdi",
+        // Initialize current input/output pointer offset i and high part h.
+        // But then if n = 0 skip the multiplication and go to the tail part
         "xor r11, r11",
         "xor r10, r10",
         "test rcx, rcx",
         "jz 3f",
+        // Move c into a safer register as multiplies overwrite rdx
         "mov r9, rdx",
+        // Initialization of the loop: [h,l] = c * x_0
         "mov rax, [r8]",
         "mul r9",
         "mov [rsi], rax",
@@ -71,6 +78,7 @@ pub unsafe extern "sysv64" fn bignum_cmul(k: u64, z: *mut u64, c: u64, n: u64, y
         "inc r10",
         "cmp r10, rcx",
         "jz 3f",
+        // Main loop doing the multiplications
         "2:",
         "mov rax, [r8+8*r10]",
         "mul r9",
@@ -81,6 +89,7 @@ pub unsafe extern "sysv64" fn bignum_cmul(k: u64, z: *mut u64, c: u64, n: u64, y
         "inc r10",
         "cmp r10, rcx",
         "jc 2b",
+        // Add a tail when the destination is longer
         "3:",
         "cmp r10, rdi",
         "jnc 5f",
@@ -94,6 +103,7 @@ pub unsafe extern "sysv64" fn bignum_cmul(k: u64, z: *mut u64, c: u64, n: u64, y
         "inc r10",
         "cmp r10, rdi",
         "jc 4b",
+        // Return the high/carry word
         "5:",
         "mov rax, r11",
         "ret",

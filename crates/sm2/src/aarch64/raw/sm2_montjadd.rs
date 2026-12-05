@@ -43,11 +43,15 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn sm2_montjadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room on stack for temporary variables
         "stp x19, x20, [sp, #-16]!",
         "sub sp, sp, #(32*7+0)",
+        // Move the input arguments to stable places
         "mov x17, x0",
         "mov x19, x1",
         "mov x20, x2",
+        // Main code, just a sequence of basic field operations
+        // 12 * multiply + 4 * square + 7 * subtract
         "ldp x2, x3, [x19, #(2*32)]",
         "ldp x4, x5, [x19, #(2*32)+16]",
         "umull x15, w2, w2",
@@ -2711,6 +2715,10 @@ pub unsafe extern "C" fn sm2_montjadd(p3: *mut u64, p1: *const u64, p2: *const u
         "adc x8, x8, x4",
         "stp x5, x6, [sp, #(32*4)]",
         "stp x7, x8, [sp, #(32*4)+16]",
+        // Load in the z coordinates of the inputs to check for P1 = 0 and P2 = 0
+        // The condition codes get set by a comparison (P2 != 0) - (P1 != 0)
+        // So "HI" <=> CF /\ ~ZF <=> P1 = 0 /\ ~(P2 = 0)
+        // and "LO" <=> ~CF <=> ~(P1 = 0) /\ P2 = 0
         "ldp x0, x1, [x19, #(2*32)]",
         "ldp x2, x3, [x19, #(2*32)+16]",
         "orr x12, x0, x1",
@@ -2726,6 +2734,7 @@ pub unsafe extern "C" fn sm2_montjadd(p3: *mut u64, p1: *const u64, p2: *const u
         "cmp x13, xzr",
         "cset x13, ne",
         "cmp x13, x12",
+        // Multiplex the outputs accordingly, re-using the z's in registers
         "ldp x8, x9, [sp, #(32*5)]",
         "csel x8, x0, x8, lo",
         "csel x9, x1, x9, lo",
@@ -2764,12 +2773,14 @@ pub unsafe extern "C" fn sm2_montjadd(p3: *mut u64, p1: *const u64, p2: *const u
         "ldp x12, x13, [x20, #32+16]",
         "csel x6, x12, x6, hi",
         "csel x7, x13, x7, hi",
+        // Finally store back the multiplexed values
         "stp x0, x1, [x17, #0]",
         "stp x2, x3, [x17, #0+16]",
         "stp x4, x5, [x17, #32]",
         "stp x6, x7, [x17, #32+16]",
         "stp x8, x9, [x17, #(2*32)]",
         "stp x10, x11, [x17, #(2*32)+16]",
+        // Restore registers and return
         "add sp, sp, #(32*7+0)",
         "ldp x19, x20, [sp], #16",
         "ret",

@@ -32,17 +32,21 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_p384(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // If the input is already <= 5 words long, go to a trivial "copy" path
         "cmp x1, #6",
         "bcc 4f",
+        // Otherwise load the top 6 digits (top-down) and reduce k by 6
         "sub x1, x1, #6",
         "lsl x9, x1, #3",
         "add x9, x9, x2",
         "ldp x7, x8, [x9, #32]",
         "ldp x5, x6, [x9, #16]",
         "ldp x3, x4, [x9]",
+        // Load the complicated lower three words of p_384 = [-1;-1;-1;n2;n1;n0]
         "mov x15, #0x00000000ffffffff",
         "mov x16, #0xffffffff00000000",
         "mov x17, #0xfffffffffffffffe",
+        // Reduce the top 6 digits mod p_384 (a conditional subtraction of p_384)
         "subs x9, x3, x15",
         "sbcs x10, x4, x16",
         "sbcs x11, x5, x17",
@@ -55,16 +59,22 @@ pub unsafe extern "C" fn bignum_mod_p384(z: *mut u64, k: u64, x: *const u64) {
         "csel x6, x6, x12, cc",
         "csel x7, x7, x13, cc",
         "csel x8, x8, x14, cc",
+        // Now do (k-6) iterations of 7->6 word modular reduction
         "cbz x1, 3f",
         "2:",
+        // Decrement k and load the next digit as t5. We now want to reduce
+        // [m5;m4;m3;m2;m1;m0;t5] |-> [m5;m4;m3;m2;m1;m0]; the shuffling downwards is
+        // absorbed into the various ALU operations
         "sub x1, x1, #1",
         "ldr x14, [x2, x1, lsl #3]",
+        // Initial quotient approximation q = min (h + 1) (2^64 - 1)
         "adds x8, x8, #1",
         "csetm x12, cs",
         "add x8, x8, x12",
         "orn x16, xzr, x12",
         "sub x11, x8, #1",
         "sub x10, xzr, x8",
+        // Correction term [m5;t2;t1;t0] = q * (2^384 - p_384), using m5 as a temp
         "lsl x9, x10, #32",
         "extr x10, x11, x10, #32",
         "lsr x11, x11, #32",
@@ -72,6 +82,7 @@ pub unsafe extern "C" fn bignum_mod_p384(z: *mut u64, k: u64, x: *const u64) {
         "adcs x10, x10, xzr",
         "adcs x11, x11, x8",
         "adc x8, xzr, xzr",
+        // Addition to the initial value
         "adds x9, x14, x9",
         "adcs x10, x3, x10",
         "adcs x11, x4, x11",
@@ -79,6 +90,7 @@ pub unsafe extern "C" fn bignum_mod_p384(z: *mut u64, k: u64, x: *const u64) {
         "adcs x13, x6, xzr",
         "adcs x14, x7, xzr",
         "adc x16, x16, xzr",
+        // Use net top of the 7-word answer (now in n1) for masked correction
         "and x8, x15, x16",
         "adds x3, x9, x8",
         "eor x8, x8, x16",
@@ -89,11 +101,13 @@ pub unsafe extern "C" fn bignum_mod_p384(z: *mut u64, k: u64, x: *const u64) {
         "adcs x7, x13, x16",
         "adc x8, x14, x16",
         "cbnz x1, 2b",
+        // Finally write back [m5;m4;m3;m2;m1;m0] and return
         "3:",
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "stp x7, x8, [x0, #32]",
         "ret",
+        // Short case: just copy the input with zero-padding
         "4:",
         "mov x3, xzr",
         "mov x4, xzr",

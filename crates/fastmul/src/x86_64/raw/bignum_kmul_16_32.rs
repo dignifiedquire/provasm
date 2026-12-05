@@ -47,13 +47,16 @@
 pub unsafe extern "sysv64" fn bignum_kmul_16_32(z: *mut u64, x: *const u64, y: *const u64, t: *mut u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Move y into its permanent home, freeing up rdx for its special role in muls
         "mov rcx, rdx",
+        // Do the zeroth row as a pure product then the next as multiply-add
         "mov rdx, [rcx]",
         "xor ebp, ebp",
         "mulx r9, rax, [rsi]",
@@ -975,6 +978,7 @@ pub unsafe extern "sysv64" fn bignum_kmul_16_32(z: *mut u64, x: *const u64, y: *
         "mov [rdi+168], r13",
         "mov [rdi+176], r14",
         "mov [rdi+184], r15",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

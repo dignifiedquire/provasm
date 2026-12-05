@@ -34,19 +34,26 @@
 pub unsafe extern "sysv64" fn bignum_mod_p25519_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the inputs as [d3;d2;d1;d0]
         "mov rdx, [rsi]",
         "mov rcx, [rsi+8]",
         "mov r8, [rsi+16]",
         "mov r9, [rsi+24]",
+        // Letting x = 2^255 * h + l where h is the top bit, the provisional quotient
+        // is q = h + 1, which is either correct or 1 too high.
         "mov eax, 1",
         "xor r10d, r10d",
         "bts r9, 63",
         "adc rax, r10",
         "imul rax, 19",
+        // Writing the provisional remainder as r = x - (2^255 - 19) * q we
+        // compute r' = (2^255 + l) + 19 * q = r + 2^256
         "add rdx, rax",
         "adc rcx, r10",
         "adc r8, r10",
         "adc r9, r10",
+        // Now r < 0 <=> r' < 2^256 <=> ~CF and in this case we correct by adding
+        // 2^255 - 19, or in fact subtracting 19 and masking to 255 bits.
         "mov eax, 19",
         "cmovc rax, r10",
         "sub rdx, rax",
@@ -54,6 +61,7 @@ pub unsafe extern "sysv64" fn bignum_mod_p25519_4(z: *mut u64, x: *const u64) {
         "sbb r8, r10",
         "sbb r9, r10",
         "btr r9, 63",
+        // Store the end result
         "mov [rdi], rdx",
         "mov [rdi+8], rcx",
         "mov [rdi+16], r8",

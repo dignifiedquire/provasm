@@ -36,27 +36,35 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_optneg_p256(z: *mut u64, p: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the 4 digits of x
         "ldp x3, x4, [x2]",
         "ldp x5, x6, [x2, #16]",
+        // Adjust p by zeroing it if the input is zero (to avoid giving -0 = p, which
+        // is not strictly reduced even though it's correct modulo p)
         "orr x7, x3, x4",
         "orr x8, x5, x6",
         "orr x9, x7, x8",
         "cmp x9, #0",
         "csel x1, xzr, x1, eq",
+        // Load the three nonzero words of p_256 = [n3;0;n1;n0]
         "mov x7, #0xffffffffffffffff",
         "mov x8, #0x00000000ffffffff",
         "mov x10, #0xffffffff00000001",
+        // Do the subtraction, which by hypothesis does not underflow
         "subs x7, x7, x3",
         "sbcs x8, x8, x4",
         "sbcs x9, xzr, x5",
         "sbc x10, x10, x6",
+        // Set condition code if original x is nonzero and p was nonzero
         "cmp x1, #0",
+        // Hence multiplex and write back
         "csel x7, x7, x3, ne",
         "csel x8, x8, x4, ne",
         "csel x9, x9, x5, ne",
         "csel x10, x10, x6, ne",
         "stp x7, x8, [x0]",
         "stp x9, x10, [x0, #16]",
+        // Return
         "ret",
     )
 }

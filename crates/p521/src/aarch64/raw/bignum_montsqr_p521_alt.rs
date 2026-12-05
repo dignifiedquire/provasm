@@ -46,11 +46,14 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montsqr_p521_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // It's convenient to have more registers to play with
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "stp x25, x26, [sp, #-16]!",
         "stp x27, x29, [sp, #-16]!",
+        // Load low 8 elements as [a7;a6;a5;a4;a3;a2;a1;a0], set up an initial
+        // window [u8;u7;u6;u5;u4;u3;u2;u1] = 10 + 20 + 30 + 40 + 50 + 60 + 70
         "ldp x2, x3, [x1]",
         "mul x12, x2, x3",
         "umulh x13, x2, x3",
@@ -76,6 +79,7 @@ pub unsafe extern "C" fn bignum_montsqr_p521_alt(z: *mut u64, x: *const u64) {
         "umulh x20, x2, x9",
         "adcs x19, x19, x10",
         "adc x20, x20, xzr",
+        // Add in the next diagonal = 21 + 31 + 41 + 51 + 61 + 71 + 54
         "mul x10, x3, x4",
         "adds x14, x14, x10",
         "mul x10, x3, x5",
@@ -105,6 +109,7 @@ pub unsafe extern "C" fn bignum_montsqr_p521_alt(z: *mut u64, x: *const u64) {
         "umulh x22, x6, x7",
         "adds x21, x21, x10",
         "adc x22, x22, xzr",
+        // And the next one = 32 + 42 + 52 + 62 + 72 + 64 + 65
         "mul x10, x4, x5",
         "adds x16, x16, x10",
         "mul x10, x4, x6",
@@ -134,6 +139,7 @@ pub unsafe extern "C" fn bignum_montsqr_p521_alt(z: *mut u64, x: *const u64) {
         "umulh x24, x7, x8",
         "adds x23, x23, x10",
         "adc x24, x24, xzr",
+        // And the final one = 43 + 53 + 63 + 73 + 74 + 75 + 76
         "mul x10, x5, x6",
         "adds x19, x19, x10",
         "mul x10, x5, x7",
@@ -163,6 +169,7 @@ pub unsafe extern "C" fn bignum_montsqr_p521_alt(z: *mut u64, x: *const u64) {
         "umulh x26, x8, x9",
         "adds x25, x25, x10",
         "adc x26, x26, xzr",
+        // Double that, with u15 holding the top carry
         "adds x12, x12, x12",
         "adcs x13, x13, x13",
         "adcs x14, x14, x14",
@@ -178,6 +185,7 @@ pub unsafe extern "C" fn bignum_montsqr_p521_alt(z: *mut u64, x: *const u64) {
         "adcs x25, x25, x25",
         "adcs x26, x26, x26",
         "cset x27, cs",
+        // Add the homogeneous terms 00 + 11 + 22 + 33 + 44 + 55 + 66 + 77
         "umulh x10, x2, x2",
         "mul x11, x2, x2",
         "adds x12, x12, x10",
@@ -209,9 +217,11 @@ pub unsafe extern "C" fn bignum_montsqr_p521_alt(z: *mut u64, x: *const u64) {
         "adcs x26, x26, x10",
         "umulh x10, x9, x9",
         "adc x27, x27, x10",
+        // Now load in the top digit a8, and also set up its double and square
         "ldr x1, [x1, #64]",
         "mul x29, x1, x1",
         "add x1, x1, x1",
+        // Add a8 * [a7;...;a0] into the top of the buffer
         "mul x10, x1, x2",
         "adds x20, x20, x10",
         "mul x10, x1, x3",
@@ -245,6 +255,8 @@ pub unsafe extern "C" fn bignum_montsqr_p521_alt(z: *mut u64, x: *const u64) {
         "adcs x27, x27, x10",
         "umulh x10, x1, x9",
         "adc x29, x29, x10",
+        // Now we have the full product, which we consider as
+        // 2^521 * h + l. Form h + l + 1
         "subs xzr, xzr, xzr",
         "extr x10, x21, x20, #9",
         "adcs x11, x11, x10",
@@ -265,6 +277,9 @@ pub unsafe extern "C" fn bignum_montsqr_p521_alt(z: *mut u64, x: *const u64) {
         "orr x20, x20, #~0x1FF",
         "lsr x10, x29, #9",
         "adcs x20, x20, x10",
+        // Now CF is set if h + l + 1 >= 2^521, which means it's already
+        // the answer, while if ~CF the answer is h + l so we should subtract
+        // 1 (all considered in 521 bits). Hence subtract ~CF and mask.
         "sbcs x11, x11, xzr",
         "sbcs x12, x12, xzr",
         "sbcs x13, x13, xzr",
@@ -275,6 +290,9 @@ pub unsafe extern "C" fn bignum_montsqr_p521_alt(z: *mut u64, x: *const u64) {
         "sbcs x19, x19, xzr",
         "sbc x20, x20, xzr",
         "and x20, x20, #0x1FF",
+        // So far, this has been the same as a pure modular squaring
+        // Now finally the Montgomery ingredient, which is just a 521-bit
+        // rotation by 9*64 - 521 = 55 bits right.
         "lsl x10, x11, #9",
         "extr x11, x12, x11, #55",
         "extr x12, x13, x12, #55",
@@ -286,11 +304,13 @@ pub unsafe extern "C" fn bignum_montsqr_p521_alt(z: *mut u64, x: *const u64) {
         "extr x17, x19, x17, #55",
         "extr x19, x20, x19, #55",
         "lsr x20, x20, #55",
+        // Store back digits of final result
         "stp x11, x12, [x0]",
         "stp x13, x14, [x0, #16]",
         "stp x15, x16, [x0, #32]",
         "stp x17, x19, [x0, #48]",
         "str x20, [x0, #64]",
+        // Restore registers and return
         "ldp x27, x29, [sp], #16",
         "ldp x25, x26, [sp], #16",
         "ldp x23, x24, [sp], #16",

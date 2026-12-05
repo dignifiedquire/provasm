@@ -41,6 +41,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_copy_row_from_table_16(z: *mut u64, table: *const u64, height: u64, idx: u64) {
     core::arch::naked_asm!(
+        // Clear accumulator
+        // Zeroing can be done via xor, but xor isn't formalized yet.
         "dup v20.2d, xzr",
         "mov v21.16b, v20.16b",
         "mov v22.16b, v20.16b",
@@ -51,6 +53,7 @@ pub unsafe extern "C" fn bignum_copy_row_from_table_16(z: *mut u64, table: *cons
         "mov v27.16b, v20.16b",
         "mov x6, #0",
         "2:",
+        // Compute mask: Check if current index matches target index
         "subs xzr, x6, x3",
         "cinv x5, xzr, eq",
         "dup v17.2d, x5",

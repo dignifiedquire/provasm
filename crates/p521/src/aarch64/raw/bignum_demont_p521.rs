@@ -42,6 +42,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_demont_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Rotate, as a 521-bit quantity, by 9*64 - 521 = 55 bits right.
         "ldp x2, x3, [x1]",
         "lsl x6, x2, #9",
         "extr x2, x3, x2, #55",

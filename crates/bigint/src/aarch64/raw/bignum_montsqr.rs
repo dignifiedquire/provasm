@@ -44,7 +44,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montsqr(k: u64, z: *mut u64, x: *const u64, m: *const u64) {
     core::arch::naked_asm!(
+        // If k = 0 the whole operation is trivial
         "cbz x0, 9f",
+        // Compute word-level negated modular inverse w for m == m[0].
+        // This is essentially the same as word_negmodinv.
         "ldr x13, [x3]",
         "lsl x4, x13, #2",
         "sub x4, x13, x4",
@@ -58,6 +61,9 @@ pub unsafe extern "C" fn bignum_montsqr(k: u64, z: *mut u64, x: *const u64, m: *
         "mul x6, x5, x5",
         "madd x4, x5, x4, x4",
         "madd x4, x6, x4, x4",
+        // Initialize the output c0::z to zero so we can then consistently add rows.
+        // It would be a bit more efficient to special-case the zeroth row, but
+        // this keeps the code slightly simpler.
         "mov x7, xzr",
         "2:",
         "str xzr, [x1, x7, lsl #3]",
@@ -65,8 +71,12 @@ pub unsafe extern "C" fn bignum_montsqr(k: u64, z: *mut u64, x: *const u64, m: *
         "cmp x7, x0",
         "bcc 2b",
         "mov x5, xzr",
+        // Outer loop pulling down digits d=x[i], multiplying by x and reducing
         "mov x7, xzr",
         "3:",
+        // Multiply-add loop where we always have CF + previous high part h to add in
+        // Note that in general we do need yet one more carry in this phase and hence
+        // initialize c1 with the top carry.
         "ldr x8, [x2, x7, lsl #3]",
         "mov x9, xzr",
         "adds x10, xzr, xzr",
@@ -84,6 +94,7 @@ pub unsafe extern "C" fn bignum_montsqr(k: u64, z: *mut u64, x: *const u64, m: *
         "cbnz x13, 4b",
         "adcs x5, x5, x10",
         "adc x6, xzr, xzr",
+        // Montgomery reduction loop, similar but offsetting writebacks
         "ldr x11, [x1]",
         "mul x8, x11, x4",
         "ldr x13, [x3]",
@@ -111,9 +122,12 @@ pub unsafe extern "C" fn bignum_montsqr(k: u64, z: *mut u64, x: *const u64, m: *
         "adc x5, x6, xzr",
         "sub x12, x9, #1",
         "str x10, [x1, x12, lsl #3]",
+        // End of outer loop
         "add x7, x7, #1",
         "cmp x7, x0",
         "bcc 3b",
+        // Now do a comparison of (c0::z) with (0::m) to set a final correction mask
+        // indicating that (c0::z) >= m and so we need to subtract m.
         "subs x9, xzr, xzr",
         "7:",
         "ldr x13, [x1, x9, lsl #3]",
@@ -124,6 +138,7 @@ pub unsafe extern "C" fn bignum_montsqr(k: u64, z: *mut u64, x: *const u64, m: *
         "cbnz x13, 7b",
         "sbcs xzr, x5, xzr",
         "csetm x5, cs",
+        // Now do a masked subtraction of m for the final reduced result.
         "subs x9, xzr, xzr",
         "8:",
         "ldr x13, [x1, x9, lsl #3]",

@@ -47,12 +47,17 @@
 pub unsafe extern "sysv64" fn bignum_montmul_p256_alt(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Do row 0 computation, which is a bit different:
+        // set up initial window [r12,r11,r10,r9,r8] = y[0] * x
+        // Unlike later, we only need a single carry chain
         "mov rbx, [rcx]",
         "mov rax, [rsi]",
         "mul rbx",
@@ -73,6 +78,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256_alt(z: *mut u64, x: *const u64
         "xor r12d, r12d",
         "add r11, rax",
         "adc r12, rdx",
+        // Add row 1
         "mov rbx, [rcx+8]",
         "xor r13d, r13d",
         "mov rax, [rsi]",
@@ -97,6 +103,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256_alt(z: *mut u64, x: *const u64
         "sub rdx, r14",
         "add r12, rax",
         "adc r13, rdx",
+        // Montgomery reduce windows 0 and 1 together
         "xor r14d, r14d",
         "mov rbx, 0x0000000100000000",
         "mov rax, r8",
@@ -124,6 +131,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256_alt(z: *mut u64, x: *const u64
         "add r12, rax",
         "adc r13, rdx",
         "adc r14, r14",
+        // Add row 2
         "mov rbx, [rcx+16]",
         "xor r15d, r15d",
         "mov rax, [rsi]",
@@ -149,6 +157,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256_alt(z: *mut u64, x: *const u64
         "add r13, rax",
         "adc r14, rdx",
         "adc r15, r15",
+        // Add row 3
         "mov rbx, [rcx+24]",
         "xor r8d, r8d",
         "mov rax, [rsi]",
@@ -174,6 +183,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256_alt(z: *mut u64, x: *const u64
         "add r14, rax",
         "adc r15, rdx",
         "adc r8, r8",
+        // Montgomery reduce windows 2 and 3 together
         "xor r9d, r9d",
         "mov rbx, 0x0000000100000000",
         "mov rax, r10",
@@ -201,6 +211,9 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256_alt(z: *mut u64, x: *const u64
         "add r14, rax",
         "adc r15, rdx",
         "adc r8, r9",
+        // We now have a pre-reduced 5-word form [r8; r15;r14;r13;r12]
+        // Load [rax;r11;r9;rbx;rcx] = 2^320 - p_256, re-using earlier numbers a bit
+        // Do [rax;r11;r9;rbx;rcx] = [r8;r15;r14;r13;r12] + (2^320 - p_256)
         "mov ecx, 1",
         "add rcx, r12",
         "dec rbx",
@@ -211,14 +224,19 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256_alt(z: *mut u64, x: *const u64
         "mov r11d, 0x00000000fffffffe",
         "adc r11, r15",
         "adc rax, r8",
+        // Now carry is set if r + (2^320 - p_256) >= 2^320, i.e. r >= p_256
+        // where r is the pre-reduced form. So conditionally select the
+        // output accordingly.
         "cmovc r12, rcx",
         "cmovc r13, rbx",
         "cmovc r14, r9",
         "cmovc r15, r11",
+        // Write back reduced value
         "mov [rdi], r12",
         "mov [rdi+8], r13",
         "mov [rdi+16], r14",
         "mov [rdi+24], r15",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

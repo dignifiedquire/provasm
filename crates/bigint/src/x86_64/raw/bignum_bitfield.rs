@@ -46,13 +46,17 @@
 pub unsafe extern "sysv64" fn bignum_bitfield(k: u64, x: *const u64, n: u64, l: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Initialize second of digit pair to zero and if length is zero finish
+        // immediately; the digit e is also the return value in RAX
         "xor rax, rax",
         "test rdi, rdi",
         "jz 3f",
+        // Decompose the index into n = 64 * n + m, then increment n for next part
         "mov r11d, 63",
         "and r11, rdx",
         "shr rdx, 6",
         "inc rdx",
+        // Run over the digits setting d = n'th and e = (n+1)'th
         "xor r9, r9",
         "2:",
         "mov r10, [rsi+8*r9]",
@@ -62,20 +66,27 @@ pub unsafe extern "sysv64" fn bignum_bitfield(k: u64, x: *const u64, n: u64, l: 
         "inc r9",
         "cmp r9, rdi",
         "jc 2b",
+        // Put zero in a register, for several purposes
         "xor r10, r10",
+        // Override d with 0 if we ran off the end (e will retain original 0).
         "cmp r9, rdx",
         "cmovc r8, r10",
+        // Override e if we have m = 0 (i.e. original n was divisible by 64)
+        // This is because then we want to shift it right by 64 below.
         "test r11, r11",
         "cmovz rax, r10",
+        // Create a size-l bitmask first (while the shift is conveniently in CL)
         "cmp rcx, 64",
         "adc r10, r10",
         "shl r10, cl",
         "dec r10",
+        // Combine shifted digits to get the bitfield(n,64)
         "mov rcx, r11",
         "shr r8, cl",
         "neg rcx",
         "shl rax, cl",
         "or rax, r8",
+        // Now mask it down to get bitfield (n,l)
         "and rax, r10",
         "3:",
         "ret",

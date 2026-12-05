@@ -32,8 +32,17 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_tomont_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load top digit first and get its upper bits in h so that we
+        // separate out x = 2^521 * H + L with h = H. Now x mod p_521 =
+        // (H + L) mod p_521 = if H + L >= p_521 then H + L - p_521 else H + L.
         "ldr x12, [x1, #64]",
         "lsr x2, x12, #9",
+        // Load in the other digits and decide whether H + L >= p_521. This is
+        // equivalent to H + L + 1 >= 2^521, and since this can only happen if
+        // digits d7,...,d1 consist entirely of 1 bits, we can condense the
+        // carry chain by ANDing digits together, perhaps reducing its latency.
+        // This condenses only three pairs; the payoff beyond that seems limited.
+        // By stuffing in 1 bits from 521 position upwards, get CF directly
         "subs xzr, xzr, xzr",
         "ldp x4, x5, [x1]",
         "adcs xzr, x4, x2",
@@ -49,6 +58,9 @@ pub unsafe extern "C" fn bignum_tomont_p521(z: *mut u64, x: *const u64) {
         "adcs xzr, x3, xzr",
         "orr x3, x12, #~0x1FF",
         "adcs x3, x3, xzr",
+        // Now H + L >= p_521 <=> H + L + 1 >= 2^521 <=> CF from this comparison.
+        // So if CF is set we want (H + L) - p_521 = (H + L + 1) - 2^521
+        // while otherwise we want just H + L. So mask H + L + CF to 521 bits.
         "adcs x4, x4, x2",
         "adcs x5, x5, xzr",
         "adcs x6, x6, xzr",
@@ -58,6 +70,13 @@ pub unsafe extern "C" fn bignum_tomont_p521(z: *mut u64, x: *const u64) {
         "adcs x10, x10, xzr",
         "adcs x11, x11, xzr",
         "adc x12, x12, xzr",
+        // So far, this is just a modular reduction as in bignum_mod_p521_9,
+        // except that the final masking of d8 is skipped since that comes out
+        // in the wash anyway from the next block, which is the Montgomery map,
+        // multiplying by 2^576 modulo p_521. Because 2^521 == 1 (mod p_521)
+        // this is just rotation left by 576 - 521 = 55 bits. To rotate in a
+        // right-to-left fashion, which might blend better with the carry
+        // chain above, the digit register indices themselves get shuffled up.
         "lsl x3, x4, #55",
         "extr x4, x5, x4, #9",
         "extr x5, x6, x5, #9",
@@ -70,6 +89,7 @@ pub unsafe extern "C" fn bignum_tomont_p521(z: *mut u64, x: *const u64) {
         "lsr x12, x11, #9",
         "orr x3, x3, x12",
         "and x11, x11, #0x1FF",
+        // Store the result from the shuffled registers [d7;d6;...;d1;d0;t]
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "stp x7, x8, [x0, #32]",

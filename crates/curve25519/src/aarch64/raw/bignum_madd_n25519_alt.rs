@@ -47,7 +47,12 @@
 pub unsafe extern "C" fn bignum_madd_n25519_alt(z: *mut u64, x: *const u64, y: *const u64, c: *const u64) {
     core::arch::naked_asm!(
         "stp x19, x20, [sp, #-16]!",
+        // Back up the result pointer so we can overwrite x0 in intermediate steps
         "mov x19, x0",
+        // First compute [x15;x14;x13;x12;x11;x10;x9;x8] = x * y + c. This
+        // is a basic schoolbook multiplier similar to the start of
+        // bignum_mul_p25519_alt except for different registers, but it
+        // also adds in the c term after the first row accumulation.
         "ldp x13, x14, [x1]",
         "ldp x7, x0, [x2]",
         "mul x8, x13, x7",
@@ -122,6 +127,7 @@ pub unsafe extern "C" fn bignum_madd_n25519_alt(z: *mut u64, x: *const u64, y: *
         "umulh x16, x6, x4",
         "adcs x14, x14, x16",
         "adc x15, x15, xzr",
+        // Now do the modular reduction and write back
         "movz x3, #0xd3ed",
         "movk x3, #0x5cf5, lsl #16",
         "movk x3, #0x631a, lsl #32",
@@ -239,6 +245,7 @@ pub unsafe extern "C" fn bignum_madd_n25519_alt(z: *mut u64, x: *const u64, y: *
         "adc x11, x11, x7",
         "stp x8, x9, [x19]",
         "stp x10, x11, [x19, #16]",
+        // Restore registers and return
         "ldp x19, x20, [sp], #16",
         "ret",
     )

@@ -36,6 +36,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_n25519_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the complicated three words of n_25519.
+        // The others are n2 = 0 and n3 = 0x1000000000000000, which
+        // are handled a bit differently
         "movz x2, #0xd3ed",
         "movk x2, #0x5cf5, lsl #16",
         "movk x2, #0x631a, lsl #32",
@@ -44,20 +47,27 @@ pub unsafe extern "C" fn bignum_mod_n25519_4(z: *mut u64, x: *const u64) {
         "movk x3, #0xa2f7, lsl #16",
         "movk x3, #0xf9de, lsl #32",
         "movk x3, #0x14de, lsl #48",
+        // Load the input number
         "ldp x4, x5, [x1]",
         "ldp x6, x7, [x1, #16]",
+        // Get the quotient estimate q = floor(x/2^252).
+        // Also delete it from d3, in effect doing x' = x - q * 2^252
         "lsr x8, x7, #60",
         "and x7, x7, #0x0FFFFFFFFFFFFFFF",
+        // Multiply [m2;m1;m0] = q * [n1;n0]
         "mul x9, x2, x8",
         "mul x10, x3, x8",
         "umulh x11, x2, x8",
         "adds x10, x10, x11",
         "umulh x11, x3, x8",
         "adc x11, x11, xzr",
+        // Subtract [d3;d2;d1;d0] = x' - q * [n1;n0] = x - q * n_25519
         "subs x4, x4, x9",
         "sbcs x5, x5, x10",
         "sbcs x6, x6, x11",
         "sbcs x7, x7, xzr",
+        // If this borrows (CF = 0 because of inversion), add back n_25519.
+        // The masked n3 digit exploits the fact that bit 60 of n0 is set.
         "csel x2, x2, xzr, cc",
         "csel x3, x3, xzr, cc",
         "adds x4, x4, x2",
@@ -65,6 +75,7 @@ pub unsafe extern "C" fn bignum_mod_n25519_4(z: *mut u64, x: *const u64) {
         "and x2, x2, #0x1000000000000000",
         "adcs x6, x6, xzr",
         "adc x7, x7, x2",
+        // Store the end result
         "stp x4, x5, [x0]",
         "stp x6, x7, [x0, #16]",
         "ret",

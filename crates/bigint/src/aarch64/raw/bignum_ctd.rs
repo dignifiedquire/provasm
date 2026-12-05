@@ -35,7 +35,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_ctd(k: u64, x: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // If the bignum is zero-length, x0 is already the right answer of 0
         "cbz x0, 3f",
+        // Record in i that the lowest nonzero word is i, where i = k means
+        // that the bignum was entirely zero
         "mov x2, x0",
         "2:",
         "sub x0, x0, #1",
@@ -43,6 +46,7 @@ pub unsafe extern "C" fn bignum_ctd(k: u64, x: *const u64) -> u64 {
         "cmp x3, #0",
         "csel x2, x0, x2, ne",
         "cbnz x0, 2b",
+        // Now return i
         "mov x0, x2",
         "3:",
         "ret",

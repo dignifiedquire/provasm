@@ -74,6 +74,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_basemul_k3(r: *mut i16, a: *const i16, b: *const i16, bt: *const i16) {
     core::arch::naked_asm!(
+        // This matches the code in the mlkem-native repository
         "sub sp, sp, #(64+0)",
         "stp d8, d9, [sp, #(0)]",
         "stp d10, d11, [sp, #(0x10)]",

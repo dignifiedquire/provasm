@@ -53,6 +53,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_littleendian_6(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // word 0
         "ldrb w2, [x1]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #1]",
@@ -70,6 +71,7 @@ pub unsafe extern "C" fn bignum_littleendian_6(z: *mut u64, x: *const u64) {
         "ldrb w2, [x1, #7]",
         "extr x3, x2, x3, #8",
         "str x3, [x0]",
+        // word 1
         "ldrb w2, [x1, #8]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #9]",
@@ -87,6 +89,7 @@ pub unsafe extern "C" fn bignum_littleendian_6(z: *mut u64, x: *const u64) {
         "ldrb w2, [x1, #15]",
         "extr x3, x2, x3, #8",
         "str x3, [x0, #8]",
+        // word 2
         "ldrb w2, [x1, #16]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #17]",
@@ -104,6 +107,7 @@ pub unsafe extern "C" fn bignum_littleendian_6(z: *mut u64, x: *const u64) {
         "ldrb w2, [x1, #23]",
         "extr x3, x2, x3, #8",
         "str x3, [x0, #16]",
+        // word 3
         "ldrb w2, [x1, #24]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #25]",
@@ -121,6 +125,7 @@ pub unsafe extern "C" fn bignum_littleendian_6(z: *mut u64, x: *const u64) {
         "ldrb w2, [x1, #31]",
         "extr x3, x2, x3, #8",
         "str x3, [x0, #24]",
+        // word 4
         "ldrb w2, [x1, #32]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #33]",
@@ -138,6 +143,7 @@ pub unsafe extern "C" fn bignum_littleendian_6(z: *mut u64, x: *const u64) {
         "ldrb w2, [x1, #39]",
         "extr x3, x2, x3, #8",
         "str x3, [x0, #32]",
+        // word 5
         "ldrb w2, [x1, #40]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #41]",

@@ -61,11 +61,14 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn edwards25519_encode(z: *mut u8, p: *const u64) {
     core::arch::naked_asm!(
+        // Load lowest word of x coordinate in xb and full y as [y3;y2;y1;y0].
         "ldr x6, [x1]",
         "ldp x2, x3, [x1, #32]",
         "ldp x4, x5, [x1, #48]",
+        // Compute the encoded form, making the LSB of x the MSB of the encoding
         "and x5, x5, #0x7FFFFFFFFFFFFFFF",
         "orr x5, x5, x6, lsl #63",
+        // Write back in a byte-oriented fashion to be independent of endianness
         "strb w2, [x0]",
         "lsr x2, x2, #8",
         "strb w2, [x0, #1]",
@@ -126,6 +129,7 @@ pub unsafe extern "C" fn edwards25519_encode(z: *mut u8, p: *const u64) {
         "strb w5, [x0, #30]",
         "lsr x5, x5, #8",
         "strb w5, [x0, #31]",
+        // Return
         "ret",
     )
 }

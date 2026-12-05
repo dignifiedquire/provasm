@@ -44,19 +44,25 @@
 pub unsafe extern "sysv64" fn bignum_montsqr_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Set up an initial window [rcx;r15;...r9] = [34;05;03;01]
+        // Note that we are using rcx as the first step past the rotating window
         "mov rdx, [rsi]",
         "mulx r10, r9, [rsi+8]",
         "mulx r12, r11, [rsi+24]",
         "mulx r14, r13, [rsi+40]",
         "mov rdx, [rsi+24]",
         "mulx rcx, r15, [rsi+32]",
+        // Clear our zero register, and also initialize the flags for the carry chain
         "xor ebp, ebp",
+        // Chain in the addition of 02 + 12 + 13 + 14 + 15 to that window
+        // (no carry-out possible)
         "mov rdx, [rsi+16]",
         "mulx rbx, rax, [rsi]",
         "adcx r10, rax",
@@ -77,7 +83,13 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384(z: *mut u64, x: *const u64) {
         "adcx r15, rbp",
         "adox rcx, rbp",
         "adc rcx, rbp",
+        // Again zero out the flags. Actually they are already cleared but it may
+        // help decouple these in the OOO engine not to wait for the chain above
         "xor ebp, ebp",
+        // Now chain in the 04 + 23 + 24 + 25 + 35 + 45 terms
+        // We are running out of registers in our rotating window, so we start
+        // using rbx (and hence need care with using mulpadd after this). Thus
+        // our result so far is in [rbp;rbx;rcx;r15;...r9]
         "mov rdx, [rsi+32]",
         "mulx rbx, rax, [rsi]",
         "adcx r12, rax",
@@ -92,6 +104,8 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384(z: *mut u64, x: *const u64) {
         "mulx rdx, rax, [rsi+40]",
         "adcx r15, rax",
         "adox rcx, rdx",
+        // First set up the last couple of spots in our window, [rbp;rbx] = 45
+        // then add the last other term 35
         "mov rdx, [rsi+40]",
         "mulx rbp, rbx, [rsi+32]",
         "mulx rdx, rax, [rsi+24]",
@@ -101,7 +115,12 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384(z: *mut u64, x: *const u64) {
         "adcx rbx, rax",
         "adox rbp, rax",
         "adc rbp, rax",
+        // Just for a clear fresh start for the flags; we don't use the zero
         "xor rax, rax",
+        // Double and add to the 00 + 11 + 22 + 33 + 44 + 55 terms
+        // For one glorious moment the entire squaring result is all in the
+        // register file as [rsi;rbp;rbx;rcx;r15;...;r8]
+        // (since we've now finished with x we can re-use rsi)
         "mov rdx, [rsi]",
         "mulx rax, r8, [rsi]",
         "adcx r9, r9",
@@ -137,7 +156,10 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384(z: *mut u64, x: *const u64) {
         "mov eax, 0",
         "adcx rsi, rax",
         "adox rsi, rax",
+        // We need just *one* more register as a temp for the Montgomery steps.
+        // Since we are writing to the z buffer anyway, make use of that to stash rbx.
         "mov [rdi], rbx",
+        // Montgomery reduce the r13,...,r8 window 6 times
         "mov rdx, r8",
         "shl rdx, 32",
         "add rdx, r8",
@@ -246,6 +268,7 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384(z: *mut u64, x: *const u64) {
         "sbb r12, 0",
         "mov r13, rdx",
         "sbb r13, 0",
+        // Now we can safely restore rbx before accumulating
         "mov rbx, [rdi]",
         "add r14, r8",
         "adc r15, r9",
@@ -255,6 +278,10 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384(z: *mut u64, x: *const u64) {
         "adc rsi, r13",
         "mov r8d, 0",
         "adc r8, r8",
+        // We now have a pre-reduced 7-word form z = [r8; rsi;rbp;rbx;rcx;r15;r14]
+        // Next, accumulate in different registers z - p_384, or more precisely
+        //
+        // [r8; r13;r12;r11;r10;r9;rax] = z + (2^384 - p_384)
         "xor r11, r11",
         "xor r12, r12",
         "xor r13, r13",
@@ -268,18 +295,22 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384(z: *mut u64, x: *const u64) {
         "adc r12, rbp",
         "adc r13, rsi",
         "adc r8, 0",
+        // ~ZF <=> r12 >= 1 <=> z + (2^384 - p_384) >= 2^384 <=> z >= p_384, which
+        // determines whether to use the further reduced argument or the original z.
         "cmovnz r14, rax",
         "cmovnz r15, r9",
         "cmovnz rcx, r10",
         "cmovnz rbx, r11",
         "cmovnz rbp, r12",
         "cmovnz rsi, r13",
+        // Write back the result
         "mov [rdi], r14",
         "mov [rdi+8], r15",
         "mov [rdi+16], rcx",
         "mov [rdi+24], rbx",
         "mov [rdi+32], rbp",
         "mov [rdi+40], rsi",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

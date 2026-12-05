@@ -36,6 +36,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_add_p256(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // First just add the numbers as [c;d3;d2;d1;d0]
         "ldp x4, x5, [x1]",
         "ldp x8, x9, [x2]",
         "adds x4, x4, x8",
@@ -45,6 +46,7 @@ pub unsafe extern "C" fn bignum_add_p256(z: *mut u64, x: *const u64, y: *const u
         "adcs x6, x6, x10",
         "adcs x7, x7, x11",
         "adc x3, xzr, xzr",
+        // Now let [c;n3;n2;n1;n0] = [c;d3;d2;d1;d0] - p_256
         "subs x8, x4, #0xffffffffffffffff",
         "mov x9, #0x00000000ffffffff",
         "sbcs x9, x5, x9",
@@ -52,10 +54,12 @@ pub unsafe extern "C" fn bignum_add_p256(z: *mut u64, x: *const u64, y: *const u
         "mov x11, #0xffffffff00000001",
         "sbcs x11, x7, x11",
         "sbcs x3, x3, xzr",
+        // Select result according to whether (x + y) - p_256 < 0
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
         "csel x6, x6, x10, cc",
         "csel x7, x7, x11, cc",
+        // Store the result
         "stp x4, x5, [x0]",
         "stp x6, x7, [x0, #16]",
         "ret",

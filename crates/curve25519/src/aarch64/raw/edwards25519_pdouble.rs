@@ -43,10 +43,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn edwards25519_pdouble(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room for temporaries
         "stp x19, x20, [sp, #-16]!",
         "sub sp, sp, #(5*32+0)",
+        // Move the input arguments to stable places
         "mov x17, x0",
         "mov x19, x1",
+        // Main sequence
         "ldp x0, x1, [x19, #0]",
         "ldp x4, x5, [x19, #32]",
         "adds x0, x0, x4",
@@ -1195,6 +1198,7 @@ pub unsafe extern "C" fn edwards25519_pdouble(p3: *mut u64, p1: *const u64) {
         "and x10, x10, #0x7fffffffffffffff",
         "stp x7, x8, [x17, #0]",
         "stp x9, x10, [x17, #0+16]",
+        // Restore stack and registers
         "add sp, sp, #(5*32+0)",
         "ldp x19, x20, [sp], #16",
         "ret",

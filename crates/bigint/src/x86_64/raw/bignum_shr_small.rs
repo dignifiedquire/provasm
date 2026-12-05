@@ -44,9 +44,12 @@
 pub unsafe extern "sysv64" fn bignum_shr_small(k: u64, z: *mut u64, n: u64, x: *const u64, c: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Reshuffle registers to put the shift count into CL
         "mov r9, rcx",
         "mov rcx, r8",
+        // Set default carry-in word to 0, useful for other things too
         "xor rax, rax",
+        // First, if p > n then pad output on the left with p-n zeros
         "cmp rdx, rdi",
         "jnc 3f",
         "2:",
@@ -55,11 +58,13 @@ pub unsafe extern "sysv64" fn bignum_shr_small(k: u64, z: *mut u64, n: u64, x: *
         "cmp rdx, rdi",
         "jc 2b",
         "3:",
+        // We now know that p <= n. If in fact p < n let carry word = x[p] instead of 0
         "jz 4f",
         "mov rax,[r9+8*rdi]",
         "4:",
         "test rdi, rdi",
         "jz 6f",
+        // Now the main loop
         "5:",
         "mov r10, [r9+8*rdi-8]",
         "mov r8, r10",
@@ -68,6 +73,7 @@ pub unsafe extern "sysv64" fn bignum_shr_small(k: u64, z: *mut u64, n: u64, x: *
         "mov rax, r8",
         "dec rdi",
         "jnz 5b",
+        // Mask the carry word and return with that as RAX = b
         "6:",
         "mov r10d, 1",
         "shl r10, cl",

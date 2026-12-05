@@ -41,14 +41,17 @@
 pub unsafe extern "sysv64" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push r12",
         "push r13",
+        // Set up an initial window [r13,r12,r11,r10,r9,r8] = x
         "mov r8, [rsi]",
         "mov r9, [rsi+8]",
         "mov r10, [rsi+16]",
         "mov r11, [rsi+24]",
         "mov r12, [rsi+32]",
         "mov r13, [rsi+40]",
+        // Montgomery reduce window 0
         "mov rdx, r8",
         "shl rdx, 32",
         "add rdx, r8",
@@ -67,6 +70,7 @@ pub unsafe extern "sysv64" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
         "sbb r13, 0",
         "mov r8, rdx",
         "sbb r8, 0",
+        // Montgomery reduce window 1
         "mov rdx, r9",
         "shl rdx, 32",
         "add rdx, r9",
@@ -85,6 +89,7 @@ pub unsafe extern "sysv64" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
         "sbb r8, 0",
         "mov r9, rdx",
         "sbb r9, 0",
+        // Montgomery reduce window 2
         "mov rdx, r10",
         "shl rdx, 32",
         "add rdx, r10",
@@ -103,6 +108,7 @@ pub unsafe extern "sysv64" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
         "sbb r9, 0",
         "mov r10, rdx",
         "sbb r10, 0",
+        // Montgomery reduce window 3
         "mov rdx, r11",
         "shl rdx, 32",
         "add rdx, r11",
@@ -121,6 +127,7 @@ pub unsafe extern "sysv64" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
         "sbb r10, 0",
         "mov r11, rdx",
         "sbb r11, 0",
+        // Montgomery reduce window 4
         "mov rdx, r12",
         "shl rdx, 32",
         "add rdx, r12",
@@ -139,6 +146,7 @@ pub unsafe extern "sysv64" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
         "sbb r11, 0",
         "mov r12, rdx",
         "sbb r12, 0",
+        // Montgomery reduce window 5
         "mov rdx, r13",
         "shl rdx, 32",
         "add rdx, r13",
@@ -157,6 +165,9 @@ pub unsafe extern "sysv64" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
         "sbb r12, 0",
         "mov r13, rdx",
         "sbb r13, 0",
+        // Do a test addition of dd = [r13;r12;r11;r10;r9;r8] and
+        // 2^384 - p_384 = [0;0;0;1;v;u], hence setting CF iff
+        // dd + (2^384 - p_384) >= 2^384, hence iff dd >= p_384.
         "mov rax, 0xffffffff00000001",
         "mov ecx, 0x00000000ffffffff",
         "mov rdx, r8",
@@ -171,7 +182,9 @@ pub unsafe extern "sysv64" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
         "adc rdx, 0",
         "mov rdx, r13",
         "adc rdx, 0",
+        // Convert CF to a bitmask in w
         "sbb rdx, rdx",
+        // Masked addition of 2^384 - p_384, hence subtraction of p_384
         "and rax, rdx",
         "and rcx, rdx",
         "and rdx, 1",
@@ -181,12 +194,14 @@ pub unsafe extern "sysv64" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
         "adc r11, 0",
         "adc r12, 0",
         "adc r13, 0",
+        // Write back the result
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
         "mov [rdi+32], r12",
         "mov [rdi+40], r13",
+        // Restore registers and return
         "pop r13",
         "pop r12",
         "ret",

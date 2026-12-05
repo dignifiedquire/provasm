@@ -45,6 +45,8 @@
 pub unsafe extern "sysv64" fn p256_montjadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and make room on stack for temporary variables
+        // Put the input y in rbp where it lasts as long as it's needed.
         "push rbx",
         "push rbp",
         "push r12",
@@ -53,6 +55,8 @@ pub unsafe extern "sysv64" fn p256_montjadd(p3: *mut u64, p1: *const u64, p2: *c
         "push r15",
         "sub rsp, 32*7",
         "mov rbp, rdx",
+        // Main code, just a sequence of basic field operations
+        // 12 * multiply + 4 * square + 7 * subtract
         "mov rdx,[rsi+(2*32)]",
         "mulx r15,r8,rdx",
         "mulx r10,r9,[rsi+(2*32)+0x8]",
@@ -1950,6 +1954,11 @@ pub unsafe extern "sysv64" fn p256_montjadd(p3: *mut u64, p1: *const u64, p2: *c
         "mov [rsp+(32*4)+0x10],r8",
         "adc r9,rdx",
         "mov [rsp+(32*4)+0x18],r9",
+        // Load in the z coordinates of the inputs to check for P1 = 0 and P2 = 0
+        // The condition codes get set by a comparison (P2 != 0) - (P1 != 0)
+        // So "NBE" <=> ~(CF \/ ZF) <=> P1 = 0 /\ ~(P2 = 0)
+        // and "B" <=> CF <=> ~(P1 = 0) /\ P2 = 0
+        // and "Z" <=> ZF <=> (P1 = 0 <=> P2 = 0)
         "mov r8, [rsi+(2*32)]",
         "mov r9, [rsi+(2*32)+8]",
         "mov r10, [rsi+(2*32)+16]",
@@ -1973,6 +1982,7 @@ pub unsafe extern "sysv64" fn p256_montjadd(p3: *mut u64, p1: *const u64, p2: *c
         "neg rbx",
         "sbb rbx, rbx",
         "cmp rbx, rax",
+        // Multiplex the outputs accordingly, re-using the z's in registers
         "cmovb r12, r8",
         "cmovb r13, r9",
         "cmovb r14, r10",
@@ -2005,6 +2015,7 @@ pub unsafe extern "sysv64" fn p256_montjadd(p3: *mut u64, p1: *const u64, p2: *c
         "mov r11, [rsp+(32*4)+24]",
         "cmovb r11, [rsi+32+24]",
         "cmovnbe r11, [rbp+32+24]",
+        // Finally store back the multiplexed values
         "mov [rdi+0], rax",
         "mov [rdi+0+8], rbx",
         "mov [rdi+0+16], rcx",
@@ -2017,6 +2028,7 @@ pub unsafe extern "sysv64" fn p256_montjadd(p3: *mut u64, p1: *const u64, p2: *c
         "mov [rdi+(2*32)+8], r13",
         "mov [rdi+(2*32)+16], r14",
         "mov [rdi+(2*32)+24], r15",
+        // Restore stack and registers
         "add rsp, 32*7",
         "pop r15",
         "pop r14",

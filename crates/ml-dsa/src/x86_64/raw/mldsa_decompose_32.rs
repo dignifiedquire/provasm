@@ -53,6 +53,7 @@
 pub unsafe extern "sysv64" fn mldsa_decompose_32(a1: *mut i32, a0: *mut i32) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up broadcast constants used by the Barrett high-bits sequence.
         "mov eax, 0x7f",
         "vmovd xmm10, eax",
         "vpbroadcastd ymm10, xmm10",
@@ -68,6 +69,7 @@ pub unsafe extern "sysv64" fn mldsa_decompose_32(a1: *mut i32, a0: *mut i32) {
         "mov eax, 0x7fe00",
         "vmovd xmm14, eax",
         "vpbroadcastd ymm14, xmm14",
+        // Process all 256 coefficients (32 vectors of 8 int32 each)
         "vmovdqa ymm0, [rsi + 0]",
         "{{vex3}} vpaddd ymm1, ymm0, ymm10",
         "vpsrld ymm1, ymm1, 7",

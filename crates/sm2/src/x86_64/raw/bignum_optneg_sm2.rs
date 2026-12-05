@@ -38,6 +38,10 @@
 pub unsafe extern "sysv64" fn bignum_optneg_sm2(z: *mut u64, p: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Adjust q by zeroing it if the input is zero (to avoid giving -0 = p_sm2,
+        // which is not strictly reduced even though it's correct modulo p_sm2).
+        // This step is redundant if we know a priori that the input is nonzero, which
+        // is the case for the y coordinate of points on the SM2 curve, for example.
         "mov rax, [rdx]",
         "or rax, [rdx+8]",
         "mov rcx, [rdx+16]",
@@ -46,19 +50,25 @@ pub unsafe extern "sysv64" fn bignum_optneg_sm2(z: *mut u64, p: u64, x: *const u
         "neg rax",
         "sbb rax, rax",
         "and rsi, rax",
+        // Turn q into a bitmask, all 1s for q=false, all 0s for q=true
         "neg rsi",
         "sbb rsi, rsi",
         "not rsi",
+        // Let [n3;n2;n1;n0] = if q then p_sm2 else -1
         "mov rax, 0xffffffffffffffff",
         "mov rcx, 0xffffffff00000000",
         "or rcx, rsi",
         "mov r8, rax",
         "mov r9, 0xfffffffeffffffff",
         "or r9, rsi",
+        // Subtract so [n3;n2;n1;n0] = if q then p_sm2 - x else -1 - x
         "sub rax, [rdx]",
         "sbb rcx, [rdx+8]",
         "sbb r8, [rdx+16]",
         "sbb r9, [rdx+24]",
+        // XOR the words with the bitmask, which in the case q = false has the
+        // effect of restoring ~(-1 - x) = -(-1 - x) - 1 = 1 + x - 1 = x
+        // and write back the digits to the output
         "xor rax, rsi",
         "mov [rdi], rax",
         "xor rcx, rsi",

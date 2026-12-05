@@ -38,6 +38,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_deamont_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load input and set up constants c = 4294968273 so p_256k1 = 2^256 - c,
+        // and w the negated multiplicative inverse p_256k1 * w == -1 (mod 2^64).
         "ldp x2, x3, [x1]",
         "movz x7, #0x3531",
         "movk x7, #0xd225, lsl #16",
@@ -46,6 +48,8 @@ pub unsafe extern "C" fn bignum_deamont_p256k1(z: *mut u64, x: *const u64) {
         "movk x7, #0xd838, lsl #48",
         "mov x8, #977",
         "orr x8, x8, #0x100000000",
+        // Four stages of Montgomery reduction, rotating the register window
+        // Let dd be the AND of all 4 words of the cofactor q as it is computed
         "mul x2, x7, x2",
         "umulh x6, x2, x8",
         "subs x3, x3, x6",
@@ -64,12 +68,24 @@ pub unsafe extern "C" fn bignum_deamont_p256k1(z: *mut u64, x: *const u64) {
         "sbcs x3, x3, xzr",
         "sbcs x4, x4, xzr",
         "sbc x5, x5, xzr",
+        // The result thus far is z = (x + q * p_256k1) / 2^256. Note that
+        // z < p_256k1 <=> x < (2^256 - q) * p_256k1, and since
+        // x < 2^256 < 2 * p_256k1, we have that *if* q < 2^256 - 1 then
+        // z < p_256k1. Conversely if q = 2^256 - 1 then since
+        // x + q * p_256k1 == 0 (mod 2^256) we have x == p_256k1 (mod 2^256)
+        // and thus x = p_256k1, and z >= p_256k1 (in fact z = p_256k1).
+        // So in summary z < p_256k1 <=> ~(q = 2^256 - 1) <=> ~(x = p_256k1).
+        // and hence iff q is all 1s, or equivalently dd is all 1s, we
+        // correct by subtracting p_256k1 to get 0. Since this is only one
+        // case we compute the result more explicitly rather than doing
+        // arithmetic with carry propagation.
         "add x8, x8, x2",
         "cmp x9, #-1",
         "csel x2, x8, x2, eq",
         "csel x3, xzr, x3, eq",
         "csel x4, xzr, x4, eq",
         "csel x5, xzr, x5, eq",
+        // Write back result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

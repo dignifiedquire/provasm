@@ -65,6 +65,7 @@ pub unsafe extern "sysv64" fn bignum_copy_row_from_table(z: *mut u64, table: *co
         "4:",
         "xor r11, r11",
         "cmp r9, r8",
+        // cmov always read the memory address
         "cmove r11, [rax+8*r10]",
         "or [rdi+8*r10], r11",
         "inc r10",

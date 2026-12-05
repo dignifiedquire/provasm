@@ -36,6 +36,8 @@
 pub unsafe extern "sysv64" fn bignum_neg_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Or together the input digits and create a bitmask q if this is nonzero, so
+        // that we avoid doing -0 = p_384 and hence maintain strict modular reduction
         "mov rax, [rsi]",
         "or rax, [rsi+8]",
         "mov rcx, [rsi+16]",
@@ -46,6 +48,7 @@ pub unsafe extern "sysv64" fn bignum_neg_p384(z: *mut u64, x: *const u64) {
         "or rax, rdx",
         "neg rax",
         "sbb r10, r10",
+        // Let [q;n4;n3;n2;n1;n0] = if q then p_384 else 0
         "mov eax, 0x00000000ffffffff",
         "and rax, r10",
         "mov rcx, 0xffffffff00000000",
@@ -54,12 +57,14 @@ pub unsafe extern "sysv64" fn bignum_neg_p384(z: *mut u64, x: *const u64) {
         "and rdx, r10",
         "mov r8, r10",
         "mov r9, r10",
+        // Do the subtraction
         "sub rax, [rsi]",
         "sbb rcx, [rsi+8]",
         "sbb rdx, [rsi+16]",
         "sbb r8, [rsi+24]",
         "sbb r9, [rsi+32]",
         "sbb r10, [rsi+40]",
+        // Write back
         "mov [rdi], rax",
         "mov [rdi+8], rcx",
         "mov [rdi+16], rdx",

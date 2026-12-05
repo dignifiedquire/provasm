@@ -53,6 +53,9 @@
 pub unsafe extern "sysv64" fn curve25519_x25519base(res: *mut u64, scalar: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // In this case the Windows form literally makes a subroutine call.
+        // This avoids hassle arising from keeping code and data together.
+        // Save registers, make room for temps, preserve input arguments.
         "push rbx",
         "push rbp",
         "push r12",
@@ -60,7 +63,13 @@ pub unsafe extern "sysv64" fn curve25519_x25519base(res: *mut u64, scalar: *cons
         "push r14",
         "push r15",
         "sub rsp, 488",
+        // Move the output pointer to a stable place
         "mov QWORD PTR [rsp+14*32], rdi",
+        // Copy the input scalar to its local variable while mangling it.
+        // In principle the mangling is into 01xxx...xxx000, but actually
+        // we only clear the top two bits so 00xxx...xxxxxx. The additional
+        // 2^254 * G is taken care of by the starting value for the addition
+        // chain below, while we never look at the three low bits at all.
         "mov rax, [rsi]",
         "mov [rsp], rax",
         "mov rax, [rsi+8]",
@@ -70,6 +79,16 @@ pub unsafe extern "sysv64" fn curve25519_x25519base(res: *mut u64, scalar: *cons
         "mov rax, 0x3fffffffffffffff",
         "and rax, [rsi+24]",
         "mov [rsp+24], rax",
+        // The main part of the computation is on the edwards25519 curve in
+        // extended-projective coordinates (X,Y,Z,T), representing a point
+        // (x,y) via x = X/Z, y = Y/Z and x * y = T/Z (so X * Y = T * Z).
+        // Only at the very end do we translate back to curve25519. So G
+        // below means the generator within edwards25519 corresponding to
+        // (9,...) for curve25519, via the standard isomorphism.
+        //
+        // Initialize accumulator "acc" to either (2^254 + 8) * G or just 2^254 * G
+        // depending on bit 3 of the scalar, the only nonzero bit of the bottom 4.
+        // Thus, we have effectively dealt with bits 0, 1, 2, 3, 254 and 255.
         "mov rax, [rsp]",
         "and rax, 8",
         "lea r10, [rip+{table}]",
@@ -128,11 +147,28 @@ pub unsafe extern "sysv64" fn curve25519_x25519base(res: *mut u64, scalar: *cons
         "mov rcx, [r11+8*11]",
         "cmovnz rax, rcx",
         "mov [rsp+8*31], rax",
+        // The counter "i" tracks the bit position for which the scalar has
+        // already been absorbed, starting at 4 and going up in chunks of 4.
+        //
+        // The pointer "tab" points at the current block of the table for
+        // multiples (2^i * j) * G at the current bit position i; 1 <= j <= 8.
+        //
+        // The bias is always either 0 and 1 and needs to be added to the
+        // partially processed scalar implicitly. This is used to absorb 4 bits
+        // of scalar per iteration from 3-bit table indexing by exploiting
+        // negation: (16 * h + l) * G = (16 * (h + 1) - (16 - l)) * G is used
+        // when l >= 9. Note that we can't have any bias left over at the
+        // end because of the clearing of bit 255 of the scalar, meaning the
+        // l >= 9 case cannot arise on the last iteration.
         "mov QWORD PTR [rsp+14*32+8], 4",
         "lea rax, [r10+8*24]",
         "mov QWORD PTR [rsp+15*32], rax",
         "mov QWORD PTR [rsp+14*32+16], 0",
+        // Start of the main loop, repeated 63 times for i = 4, 8, ..., 252
         "2:",
+        // Look at the next 4-bit field "bf", adding the previous bias as well.
+        // Choose the table index "ix" as bf when bf <= 8 and 16 - bf for bf >= 9,
+        // setting the bias to 1 for the next iteration in the latter case.
         "mov rax, QWORD PTR [rsp+14*32+8]",
         "mov rcx, rax",
         "shr rax, 6",
@@ -150,6 +186,10 @@ pub unsafe extern "sysv64" fn curve25519_x25519base(res: *mut u64, scalar: *cons
         "cmp QWORD PTR [rsp+14*32+16], 0",
         "cmovz rdi, QWORD PTR [rsp+14*32+24]",
         "mov QWORD PTR [rsp+14*32+24], rdi",
+        // Perform constant-time lookup in the table to get element number "ix".
+        // The table entry for the affine point (x,y) is actually a triple
+        // (y - x,x + y,2 * d * x * y) to precompute parts of the addition.
+        // Note that "ix" can be 0, so we set up the appropriate identity first.
         "mov eax, 1",
         "xor ebx, ebx",
         "xor ecx, ecx",
@@ -372,6 +412,22 @@ pub unsafe extern "sysv64" fn curve25519_x25519base(res: *mut u64, scalar: *cons
         "cmovz r15, rsi",
         "add rbp, 96",
         "mov QWORD PTR [rsp+15*32], rbp",
+        // We now have the triple from the table in registers as follows
+        //
+        // [rdx;rcx;rbx;rax] = y - x
+        // [r11;r10;r9;r8] = x + y
+        // [r15;r14;r13;r12] = 2 * d * x * y
+        //
+        // In case bias = 1 we need to negate this. For Edwards curves
+        // -(x,y) = (-x,y), i.e. we need to negate the x coordinate.
+        // In this processed encoding, that amounts to swapping the
+        // first two fields and negating the third.
+        //
+        // The optional negation here also pretends bias = 0 whenever
+        // ix = 0 so that it doesn't need to handle the case of zero
+        // inputs, since no non-trivial table entries are zero. Note
+        // that in the zero case the whole negation is trivial, and
+        // so indeed is the swapping.
         "cmp QWORD PTR [rsp+14*32+16], 0",
         "mov rsi, rax",
         "cmovnz rsi, r8",
@@ -414,6 +470,12 @@ pub unsafe extern "sysv64" fn curve25519_x25519base(res: *mut u64, scalar: *cons
         "mov [rsp+104], rbx",
         "mov [rsp+112], rcx",
         "mov [rsp+120], rdx",
+        // Extended-projective and precomputed mixed addition.
+        // This is effectively the same as calling the standalone
+        // function edwards25519_pepadd(acc,acc,tabent), but we
+        // only retain slightly weaker normalization < 2 * p_25519
+        // throughout the inner loop, so the computation is
+        // slightly different, and faster overall.
         "mov r8, [rsp+(6*32)]",
         "xor ecx, ecx",
         "add r8, r8",
@@ -1121,9 +1183,34 @@ pub unsafe extern "sysv64" fn curve25519_x25519base(res: *mut u64, scalar: *cons
         "mov [rsp+(7*32)+0x8], r9",
         "mov [rsp+(7*32)+0x10], r10",
         "mov [rsp+(7*32)+0x18], r11",
+        // End of the main loop; move on by 4 bits.
         "add QWORD PTR [rsp+14*32+8], 4",
         "cmp QWORD PTR [rsp+14*32+8], 256",
         "jc 2b",
+        // Now we need to translate from Edwards curve edwards25519 back
+        // to the Montgomery form curve25519. The mapping in the affine
+        // representations is
+        //
+        // (x,y) |-> ((1 + y) / (1 - y), c * (1 + y) / ((1 - y) * x))
+        //
+        // For x25519, we only need the x coordinate, and we compute this as
+        //
+        // (1 + y) / (1 - y) = (x + x * y) / (x - x * y)
+        // = (X/Z + T/Z) / (X/Z - T/Z)
+        // = (X + T) / (X - T)
+        // = (X + T) * inverse(X - T)
+        //
+        // We could equally well use (Z + Y) / (Z - Y), but the above has the
+        // same cost, and it more explicitly forces zero output whenever X = 0,
+        // regardless of how the modular inverse behaves on zero inputs. In
+        // the present setting (base point 9, mangled scalar) that doesn't
+        // really matter anyway since X = 0 never arises, but it seems a
+        // little bit tidier. Note that both Edwards point (0,1) which maps to
+        // the Montgomery point at infinity, and Edwards (0,-1) which maps to
+        // Montgomery (0,0) [this is the 2-torsion point] are both by definition
+        // mapped to 0 by the X coordinate mapping used to define curve25519.
+        //
+        // First the addition and subtraction:
         "mov r8, [rsp+(4*32)]",
         "xor ecx, ecx",
         "add r8, [rsp+(7*32)]",
@@ -1162,8 +1249,17 @@ pub unsafe extern "sysv64" fn curve25519_x25519base(res: *mut u64, scalar: *cons
         "mov [rsp+(10*32)+8], r9",
         "mov [rsp+(10*32)+16], r10",
         "mov [rsp+(10*32)+24], rax",
+        // Prepare to call the modular inverse function to get t0 = 1/t2
+        // Note that this works for the weakly normalized z_3 equally well.
+        // The non-coprime case z_3 == 0 (mod p_25519) cannot arise anyway.
         "lea rdi, [rsp+256]",
         "lea rsi, [rsp+320]",
+        // Inline copy of bignum_inv_p25519, identical except for stripping out
+        // the prologue and epilogue saving and restoring registers and making
+        // and reclaiming room on the stack. For more details and explanations see
+        // "x86/curve25519/bignum_inv_p25519.S". Note that the stack it uses for
+        // its own temporaries is 208 bytes, so it has no effect on variables
+        // that are needed in the rest of our computation here: res, t0, t1, t2.
         "mov [rsp+0xc0], rdi",
         "xor eax, eax",
         "lea rcx, [rax-0x13]",
@@ -2509,6 +2605,10 @@ pub unsafe extern "sysv64" fn curve25519_x25519base(res: *mut u64, scalar: *cons
         "mov [rdi+0x8], r13",
         "mov [rdi+0x10], r14",
         "mov [rdi+0x18], r15",
+        // The final result is (X + T) / (X - T)
+        // This is the only operation in the whole computation that
+        // fully reduces modulo p_25519 since now we want the canonical
+        // answer as output.
         "mov rbp, QWORD PTR [rsp+14*32]",
         "xor esi, esi",
         "mov rdx, [rsp+(8*32)]",
@@ -2601,6 +2701,7 @@ pub unsafe extern "sysv64" fn curve25519_x25519base(res: *mut u64, scalar: *cons
         "mov [rbp+(0*32)+0x8], r9",
         "mov [rbp+(0*32)+0x10], r10",
         "mov [rbp+(0*32)+0x18], r11",
+        // Restore stack and registers
         "add rsp, 488",
         "pop r15",
         "pop r14",

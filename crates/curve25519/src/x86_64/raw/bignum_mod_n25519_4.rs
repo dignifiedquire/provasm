@@ -38,11 +38,15 @@
 pub unsafe extern "sysv64" fn bignum_mod_n25519_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the top digit first, get the quotient estimate q = floor(x/2^252)
+        // and delete it from that digit, in effect doing x' = x - q * 2^252.
+        // Now we only need x' - q * n_25519' where n_25519' = n_25519 - 2^252
         "mov rcx, [rsi+24]",
         "mov r11, rcx",
         "shr rcx, 60",
         "shl r11, 4",
         "shr r11, 4",
+        // Compute [rdx;d2;d1] = q * n_25519'
         "mov rax, 0x5812631a5cf5d3ed",
         "mul rcx",
         "mov r9, rax",
@@ -51,6 +55,7 @@ pub unsafe extern "sysv64" fn bignum_mod_n25519_4(z: *mut u64, x: *const u64) {
         "mul rcx",
         "add r10, rax",
         "adc rdx, 0",
+        // Subtract to get [d3;d2;d1;d0] = x - q * n_25519
         "mov r8, [rsi]",
         "sub r8, r9",
         "mov r9, [rsi+8]",
@@ -58,6 +63,9 @@ pub unsafe extern "sysv64" fn bignum_mod_n25519_4(z: *mut u64, x: *const u64) {
         "mov r10, [rsi+16]",
         "sbb r10, rdx",
         "sbb r11, 0",
+        // Get a bitmask q for the borrow and create masked version of
+        // non-trivial digits of [rcx;0;rdx;rax] = n_25519. Note that
+        // rcx = q but we can get it from the corresponding bit of rax.
         "sbb rcx, rcx",
         "mov rax, 0x5812631a5cf5d3ed",
         "and rax, rcx",
@@ -65,6 +73,7 @@ pub unsafe extern "sysv64" fn bignum_mod_n25519_4(z: *mut u64, x: *const u64) {
         "and rdx, rcx",
         "mov rcx, 0x1000000000000000",
         "and rcx, rax",
+        // Do compensating addition (iff subtraction borrowed) and store
         "add r8, rax",
         "mov [rdi], r8",
         "adc r9, rdx",

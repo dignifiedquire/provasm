@@ -41,7 +41,11 @@
 pub unsafe extern "sysv64" fn bignum_triple_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // We seem to need (just!) one extra register, which we need to save and restore
         "push rbx",
+        // Multiply, accumulating the result as 2^384 * h + [d5;d4;d3;d2;d1;d0]
+        // but actually immediately producing q = h + 1, our quotient approximation,
+        // by adding 1 to it.
         "xor eax, eax",
         "mov rdx, [rsi]",
         "mov r8, rdx",
@@ -70,6 +74,10 @@ pub unsafe extern "sysv64" fn bignum_triple_p384(z: *mut u64, x: *const u64) {
         "mov edx, 1",
         "adcx rdx, rax",
         "adox rdx, rax",
+        // Initial subtraction of z - q * p_384, with bitmask c for the carry
+        // Actually done as an addition of (z - 2^384 * h) + q * (2^384 - p_384)
+        // which, because q = h + 1, is exactly 2^384 + (z - q * p_384), and
+        // therefore CF <=> 2^384 + (z - q * p_384) >= 2^384 <=> z >= q * p_384.
         "mov rcx, rdx",
         "shl rcx, 32",
         "mov rax, rdx",
@@ -83,6 +91,9 @@ pub unsafe extern "sysv64" fn bignum_triple_p384(z: *mut u64, x: *const u64) {
         "adc rsi, 0",
         "sbb rcx, rcx",
         "not rcx",
+        // Now use that mask for a masked addition of p_384, which again is in
+        // fact done by a masked subtraction of 2^384 - p_384, so that we only
+        // have three nonzero digits and so can avoid using another register.
         "mov edx, 0x00000000ffffffff",
         "xor eax, eax",
         "and rdx, rcx",
@@ -100,6 +111,7 @@ pub unsafe extern "sysv64" fn bignum_triple_p384(z: *mut u64, x: *const u64) {
         "mov [rdi+32], rbx",
         "sbb rsi, 0",
         "mov [rdi+40], rsi",
+        // Return
         "pop rbx",
         "ret",
     )

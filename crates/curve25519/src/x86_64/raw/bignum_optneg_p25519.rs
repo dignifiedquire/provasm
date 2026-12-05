@@ -38,6 +38,8 @@
 pub unsafe extern "sysv64" fn bignum_optneg_p25519(z: *mut u64, p: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Adjust q by zeroing it if the input is zero (to avoid giving -0 = p_25519,
+        // which is not strictly reduced even though it's correct modulo p_25519).
         "mov rax, [rdx]",
         "or rax, [rdx+8]",
         "mov rcx, [rdx+16]",
@@ -46,19 +48,25 @@ pub unsafe extern "sysv64" fn bignum_optneg_p25519(z: *mut u64, p: u64, x: *cons
         "neg rax",
         "sbb rax, rax",
         "and rsi, rax",
+        // Turn q into a bitmask, all 1s for q=false, all 0s for q=true
         "neg rsi",
         "sbb rsi, rsi",
         "not rsi",
+        // Let [n3;n2;n1;n0] = if q then p_25519 else -1
         "mov rax, 0xffffffffffffffed",
         "or rax, rsi",
         "mov rcx, 0xffffffffffffffff",
         "mov r8, rcx",
         "mov r9, 0x7fffffffffffffff",
         "or r9, rsi",
+        // Subtract so [n3;n2;n1;n0] = if q then p_25519 - x else -1 - x
         "sub rax, [rdx]",
         "sbb rcx, [rdx+8]",
         "sbb r8, [rdx+16]",
         "sbb r9, [rdx+24]",
+        // XOR the words with the bitmask, which in the case q = false has the
+        // effect of restoring ~(-1 - x) = -(-1 - x) - 1 = 1 + x - 1 = x
+        // and write back the digits to the output
         "xor rax, rsi",
         "mov [rdi], rax",
         "xor rcx, rsi",

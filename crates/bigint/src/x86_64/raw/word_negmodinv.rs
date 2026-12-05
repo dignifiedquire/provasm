@@ -45,11 +45,13 @@
 pub unsafe extern "sysv64" fn word_negmodinv(a: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Initial magical 5-bit approximation x = (a - a<<2) xor 2
         "mov rcx, rdi",
         "mov rax, rdi",
         "shl rcx, 2",
         "sub rax, rcx",
         "xor rax, 2",
+        // Now refine to 64-bit congruence
         "mov rcx, rax",
         "imul rcx, rdi",
         "mov edx, 2",

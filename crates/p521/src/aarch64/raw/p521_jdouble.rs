@@ -43,6 +43,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn p521_jdouble(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room on stack for temporary variables
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
@@ -50,14 +51,19 @@ pub unsafe extern "C" fn p521_jdouble(p3: *mut u64, p1: *const u64) {
         "stp x27, x28, [sp, #-16]!",
         "stp x29, x30, [sp, #-16]!",
         "sub sp, sp, #(512+0)",
+        // Move the input arguments to stable places
         "mov x27, x0",
         "mov x28, x1",
+        // Main code, just a sequence of basic field operations
+        // z2 = z^2
+        // y2 = y^2
         "add x0, sp, #(72*0)",
         "add x1, x28, #(2*72)",
         "bl 3f",
         "add x0, sp, #(72*1)",
         "add x1, x28, #72",
         "bl 3f",
+        // x2p = x^2 - z^4 = (x + z^2) * (x - z^2)
         "cmp xzr, xzr",
         "ldp x5, x6, [x28, #0]",
         "ldp x4, x3, [sp, #(72*0)]",
@@ -133,6 +139,9 @@ pub unsafe extern "C" fn p521_jdouble(p3: *mut u64, p1: *const u64) {
         "add x1, sp, #(72*5)",
         "add x2, sp, #(72*4)",
         "bl 2f",
+        // t1 = y + z
+        // x4p = x2p^2
+        // xy2 = x * y^2
         "cmp xzr, xzr",
         "ldp x5, x6, [x28, #72]",
         "ldp x4, x3, [x28, #(2*72)]",
@@ -177,9 +186,12 @@ pub unsafe extern "C" fn p521_jdouble(p3: *mut u64, p1: *const u64) {
         "add x1, x28, #0",
         "add x2, sp, #(72*1)",
         "bl 2f",
+        // t2 = (y + z)^2
         "add x0, sp, #(72*4)",
         "add x1, sp, #(72*5)",
         "bl 3f",
+        // d = 12 * xy2 - 9 * x4p
+        // t1 = y^2 + 2 * y * z
         "ldp x6, x7, [sp, #(72*3)]",
         "mov x1, #(12)",
         "mul x3, x1, x6",
@@ -321,9 +333,12 @@ pub unsafe extern "C" fn p521_jdouble(p3: *mut u64, p1: *const u64) {
         "stp x9, x10, [sp, #(72*5)+32]",
         "stp x11, x12, [sp, #(72*5)+48]",
         "str x13, [sp, #(72*5)+64]",
+        // y4 = y^4
         "add x0, sp, #(72*4)",
         "add x1, sp, #(72*1)",
         "bl 3f",
+        // z_3' = 2 * y * z
+        // dx2 = d * x2p
         "ldp x5, x6, [sp, #(72*5)]",
         "ldp x4, x3, [sp, #(72*1)]",
         "subs x5, x5, x4",
@@ -362,6 +377,7 @@ pub unsafe extern "C" fn p521_jdouble(p3: *mut u64, p1: *const u64) {
         "add x1, sp, #(72*6)",
         "add x2, sp, #(72*2)",
         "bl 2f",
+        // x' = 4 * xy2 - d
         "ldp x6, x7, [sp, #(72*3)]",
         "lsl x3, x6, #2",
         "extr x4, x7, x6, #62",
@@ -419,6 +435,7 @@ pub unsafe extern "C" fn p521_jdouble(p3: *mut u64, p1: *const u64) {
         "stp x7, x8, [x27, #0+32]",
         "stp x9, x10, [x27, #0+48]",
         "str x11, [x27, #0+64]",
+        // y' = 3 * dx2 - 8 * y4
         "ldp x6, x7, [sp, #(72*5)]",
         "lsl x3, x6, #1",
         "adds x3, x3, x6",
@@ -501,6 +518,7 @@ pub unsafe extern "C" fn p521_jdouble(p3: *mut u64, p1: *const u64) {
         "stp x7, x8, [x27, #72+32]",
         "stp x9, x10, [x27, #72+48]",
         "str x11, [x27, #72+64]",
+        // Restore stack and registers
         "add sp, sp, #(512+0)",
         "ldp x29, x30, [sp], #16",
         "ldp x27, x28, [sp], #16",
@@ -509,6 +527,8 @@ pub unsafe extern "C" fn p521_jdouble(p3: *mut u64, p1: *const u64) {
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // Local versions of the two "big" field operations, identical to
+        // bignum_mul_p521 and bignum_sqr_p521.
         "2:",
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",

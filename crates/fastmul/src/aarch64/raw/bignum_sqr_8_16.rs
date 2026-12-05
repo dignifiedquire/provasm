@@ -32,8 +32,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sqr_8_16(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Save registers
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
+        // Load registers.
         "ldp x2, x3, [x1]",
         "ldr q20, [x1]",
         "ldp x4, x5, [x1, #16]",
@@ -45,6 +47,8 @@ pub unsafe extern "C" fn bignum_sqr_8_16(z: *mut u64, x: *const u64) {
         "movi v30.2d, #0xffffffff",
         "mul x17, x2, x4",
         "mul x14, x3, x5",
+        // Scalar+NEON: square the lower half with a near-clone of bignum_sqr_4_8
+        // NEON: prepare 64x64->128 squaring of two 64-bit ints (x2, x3)
         "ext v1.16b, v20.16b, v20.16b, #8",
         "umulh x20, x2, x4",
         "shrn v2.2s, v20.2d, #32",
@@ -71,6 +75,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16(z: *mut u64, x: *const u64) {
         "adds x19, x17, x20",
         "usra v5.2d, v1.2d, #32",
         "adc x20, x20, xzr",
+        // NEON: prepare 64x64->128 squaring of two 64-bit ints (x4, x5)
         "ext v1.16b, v21.16b, v21.16b, #8",
         "umulh x21, x3, x5",
         "shrn v2.2s, v21.2d, #32",
@@ -120,6 +125,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16(z: *mut u64, x: *const u64) {
         "adcs x20, x20, xzr",
         "mov x12, v3.d[0]",
         "adcs x21, x21, xzr",
+        // NEON: prepare muls in the upper half
         "ext v1.16b, v22.16b, v22.16b, #8",
         "adc x10, x10, xzr",
         "shrn v2.2s, v22.2d, #32",
@@ -146,12 +152,14 @@ pub unsafe extern "C" fn bignum_sqr_8_16(z: *mut u64, x: *const u64) {
         "adcs x11, x11, x21",
         "usra v5.2d, v1.2d, #32",
         "stp x12, x11, [x0, #32]",
+        // NEON: prepare muls in the upper half
         "ext v1.16b, v23.16b, v23.16b, #8",
         "adcs x13, x13, x10",
         "shrn v2.2s, v23.2d, #32",
         "adc x14, x14, xzr",
         "zip1 v0.2s, v23.2s, v1.2s",
         "stp x13, x14, [x0, #48]",
+        // Scalar: square the upper half with a slight variant of the previous block
         "mul x17, x6, x8",
         "umull v16.2d, v2.2s, v2.2s",
         "mul x14, x7, x9",
@@ -196,6 +204,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16(z: *mut u64, x: *const u64) {
         "adcs x20, x20, x20",
         "adcs x21, x21, x21",
         "adc x10, xzr, xzr",
+        // NEON: two mul+umulhs for the next stage
         "uzp2 v17.4s, v21.4s, v23.4s",
         "mul x15, x6, x7",
         "xtn v4.2s, v23.2d",
@@ -250,6 +259,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16(z: *mut u64, x: *const u64) {
         "adcs x13, x13, x10",
         "adc x14, x14, xzr",
         "stp x13, x14, [x0, #112]",
+        // Now get the cross-product in [s7,...,s0] and double it as [c,s7,...,s0]
         "mul x10, x2, x6",
         "mul x14, x3, x7",
         "umulh x17, x2, x6",
@@ -374,6 +384,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16(z: *mut u64, x: *const u64) {
         "adcs x16, x16, x16",
         "adcs x17, x17, x17",
         "adc x19, xzr, xzr",
+        // Add it back to the buffer
         "ldp x2, x3, [x0, #32]",
         "adds x10, x10, x2",
         "adcs x11, x11, x3",

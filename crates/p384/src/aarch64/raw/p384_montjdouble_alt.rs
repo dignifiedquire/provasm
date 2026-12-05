@@ -42,12 +42,17 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room on stack for temporary variables
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "sub sp, sp, #(48*7+0)",
+        // Move the input arguments to stable places
         "mov x23, x0",
         "mov x24, x1",
+        // Main code, just a sequence of basic field operations
+        // z2 = z^2
+        // y2 = y^2
         "ldp x2, x3, [x24, #(2*48)]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -478,6 +483,7 @@ pub unsafe extern "C" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64) {
         "stp x2, x9, [sp, #(48*1)]",
         "stp x10, x11, [sp, #(48*1)+16]",
         "stp x12, x13, [sp, #(48*1)+32]",
+        // x2p = x^2 - z^4 = (x + z^2) * (x - z^2)
         "ldp x5, x6, [x24, #0]",
         "ldp x4, x3, [sp, #(48*0)]",
         "adds x5, x5, x4",
@@ -803,6 +809,9 @@ pub unsafe extern "C" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64) {
         "stp x12, x13, [sp, #(48*2)]",
         "stp x14, x15, [sp, #(48*2)+16]",
         "stp x16, x17, [sp, #(48*2)+32]",
+        // t1 = y + z
+        // x4p = x2p^2
+        // xy2 = x * y^2
         "ldp x5, x6, [x24, #48]",
         "ldp x4, x3, [x24, #(2*48)]",
         "adds x5, x5, x4",
@@ -1327,6 +1336,7 @@ pub unsafe extern "C" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64) {
         "stp x12, x13, [sp, #(48*3)]",
         "stp x14, x15, [sp, #(48*3)+16]",
         "stp x16, x17, [sp, #(48*3)+32]",
+        // t2 = (y + z)^2
         "ldp x2, x3, [sp, #(48*5)]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -1542,6 +1552,8 @@ pub unsafe extern "C" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64) {
         "stp x2, x9, [sp, #(48*4)]",
         "stp x10, x11, [sp, #(48*4)+16]",
         "stp x12, x13, [sp, #(48*4)+32]",
+        // d = 12 * xy2 - 9 * x4p
+        // t1 = y^2 + 2 * y * z
         "ldp x0, x1, [sp, #(48*6)]",
         "mov x6, #0x00000000ffffffff",
         "subs x6, x6, x0",
@@ -1655,6 +1667,7 @@ pub unsafe extern "C" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64) {
         "stp x5, x6, [sp, #(48*5)]",
         "stp x7, x8, [sp, #(48*5)+16]",
         "stp x9, x10, [sp, #(48*5)+32]",
+        // y4 = y^4
         "ldp x2, x3, [sp, #(48*1)]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -1870,6 +1883,8 @@ pub unsafe extern "C" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64) {
         "stp x2, x9, [sp, #(48*4)]",
         "stp x10, x11, [sp, #(48*4)+16]",
         "stp x12, x13, [sp, #(48*4)+32]",
+        // z_3' = 2 * y * z
+        // dx2 = d * x2p
         "ldp x5, x6, [sp, #(48*5)]",
         "ldp x4, x3, [sp, #(48*1)]",
         "subs x5, x5, x4",
@@ -2168,6 +2183,7 @@ pub unsafe extern "C" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64) {
         "stp x12, x13, [sp, #(48*5)]",
         "stp x14, x15, [sp, #(48*5)+16]",
         "stp x16, x17, [sp, #(48*5)+32]",
+        // x' = 4 * xy2 - d
         "ldp x1, x2, [sp, #(48*3)]",
         "ldp x3, x4, [sp, #(48*3)+16]",
         "ldp x5, x6, [sp, #(48*3)+32]",
@@ -2212,6 +2228,7 @@ pub unsafe extern "C" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64) {
         "stp x0, x1, [x23, #0]",
         "stp x2, x3, [x23, #0+16]",
         "stp x4, x5, [x23, #0+32]",
+        // y' = 3 * dx2 - 8 * y4
         "ldp x0, x1, [sp, #(48*4)]",
         "mov x6, #0x00000000ffffffff",
         "subs x6, x6, x0",
@@ -2286,6 +2303,7 @@ pub unsafe extern "C" fn p384_montjdouble_alt(p3: *mut u64, p1: *const u64) {
         "stp x0, x1, [x23, #48]",
         "stp x2, x3, [x23, #48+16]",
         "stp x4, x5, [x23, #48+32]",
+        // Restore stack and registers
         "add sp, sp, #(48*7+0)",
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",

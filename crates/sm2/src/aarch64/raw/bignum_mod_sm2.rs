@@ -31,15 +31,19 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_sm2(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // If the input is already <= 3 words long, go to a trivial "copy" path
         "cmp x1, #4",
         "bcc 4f",
+        // Otherwise load the top 4 digits (top-down) and reduce k by 4
         "sub x1, x1, #4",
         "lsl x7, x1, #3",
         "add x7, x7, x2",
         "ldp x5, x6, [x7, #16]",
         "ldp x3, x4, [x7]",
+        // Load the complicated words of p_sm2 = [n3;-1;n1;-1]
         "mov x12, #0xffffffff00000000",
         "mov x13, #0xfffffffeffffffff",
+        // Reduce the top 4 digits mod p_sm2 (a conditional subtraction of p_sm2)
         "subs x7, x3, #-1",
         "sbcs x8, x4, x12",
         "adcs x9, x5, xzr",
@@ -48,26 +52,36 @@ pub unsafe extern "C" fn bignum_mod_sm2(z: *mut u64, k: u64, x: *const u64) {
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
         "csel x6, x6, x10, cc",
+        // Now do (k-4) iterations of 5->4 word modular reduction
         "cbz x1, 3f",
         "2:",
+        // Decrement k and load the next digit as t0. We then want to reduce
+        // [m3;m2;m1;m0;t0] |-> [m3;m2;m1;m0]; the shuffling downwards is absorbed
+        // into the various ALU operations
         "sub x1, x1, #1",
         "ldr x7, [x2, x1, lsl #3]",
+        // Writing the input, with the new zeroth digit t0 appended, as
+        // z = 2^256 * m3 + 2^192 * m2 + t, our intended quotient approximation is
+        // MIN ((m3 * (1 + 2^32 + 2^64) + m2 + 2^64) >> 64) (2^64 - 1)
         "adds x10, x5, x6",
         "mov x9, #1",
         "adc x8, x6, x9",
         "add x9, x6, x10, lsr #32",
         "adds x14, x8, x9, lsr #32",
         "cinv x14, x14, cs",
+        // Let t3 = q<<32 and t4 = q>>32 then [t2;t1] = 2^32 * q - q
         "lsl x10, x14, #32",
         "subs x8, x10, x14",
         "lsr x11, x14, #32",
         "sbc x9, x11, xzr",
+        // Do the basic correction to get [t4;t2;t2;t1;t0] = [m3;m2;m1;m0;t0] - q * p
         "adds x7, x7, x14",
         "adcs x8, x8, x3",
         "sub x6, x6, x14",
         "adcs x9, x9, x4",
         "adcs x10, x10, x5",
         "adc x11, x11, x6",
+        // Use top word as mask to correct
         "adds x3, x7, x11",
         "and x7, x12, x11",
         "adcs x4, x8, x7",
@@ -75,10 +89,12 @@ pub unsafe extern "C" fn bignum_mod_sm2(z: *mut u64, k: u64, x: *const u64) {
         "and x7, x13, x11",
         "adc x6, x10, x7",
         "cbnz x1, 2b",
+        // Finally write back [m3;m2;m1;m0] and return
         "3:",
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",
+        // Short case: just copy the input with zero-padding
         "4:",
         "mov x3, xzr",
         "mov x4, xzr",

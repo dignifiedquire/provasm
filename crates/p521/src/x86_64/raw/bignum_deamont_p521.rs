@@ -40,10 +40,13 @@
 pub unsafe extern "sysv64" fn bignum_deamont_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push r12",
         "push r13",
         "push rbp",
+        // Stash the lowest 55 bits at the top of c, then shift the whole 576-bit
+        // input right by 9*64 - 521 = 576 - 521 = 55 bits.
         "mov rdx, [rsi]",
         "mov rax, rdx",
         "shl rax, 9",
@@ -64,6 +67,12 @@ pub unsafe extern "sysv64" fn bignum_deamont_p521(z: *mut u64, x: *const u64) {
         "mov rbp, [rsi+64]",
         "shrd r13, rbp, 55",
         "shr rbp, 55",
+        // Now writing x = 2^55 * h + l (so here [d8;..d0] = h and c = 2^9 * l)
+        // we want (h + 2^{521-55} * l) mod p_521 = s mod p_521. Since s < 2 * p_521
+        // this is just "if s >= p_521 then s - p_521 else s". First get
+        // s + 1, but pad up the top to get a top-bit carry-out from it, so now
+        // CF <=> s + 1 >= 2^521 <=> s >= p_521, while the digits [d8;...d0] are
+        // now s + 1 except for bits above 521.
         "mov rbx, rax",
         "shr rax, 55",
         "shl rbx, 9",
@@ -77,6 +86,8 @@ pub unsafe extern "sysv64" fn bignum_deamont_p521(z: *mut u64, x: *const u64) {
         "adc r12, 0",
         "adc r13, rbx",
         "adc rbp, rax",
+        // We want "if CF then (s + 1) - 2^521 else (s + 1) - 1" so subtract ~CF
+        // and mask to 521 bits, writing digits back as they are created.
         "cmc",
         "sbb rdx, 0",
         "mov [rdi], rdx",
@@ -97,6 +108,7 @@ pub unsafe extern "sysv64" fn bignum_deamont_p521(z: *mut u64, x: *const u64) {
         "sbb rbp, 0",
         "and rbp, 0x1FF",
         "mov [rdi+64], rbp",
+        // Restore registers and return
         "pop rbp",
         "pop r13",
         "pop r12",

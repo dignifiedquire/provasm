@@ -44,6 +44,7 @@
 pub unsafe extern "sysv64" fn bignum_demont_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Rotate, as a 521-bit quantity, by 9*64 - 521 = 55 bits right.
         "mov rdx, [rsi]",
         "mov rax, rdx",
         "mov rcx, [rsi+8]",

@@ -42,8 +42,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mux16(k: u64, z: *mut u64, xs: *const u64, i: u64) {
     core::arch::naked_asm!(
+        // Copy size into decrementable counter, skip everything if k = 0
         "adds x7, x0, xzr",
         "beq 3f",
+        // Multiply i by k so we can compare pointer offsets directly with it
         "mul x3, x3, x0",
         "2:",
         "ldr x4, [x2]",

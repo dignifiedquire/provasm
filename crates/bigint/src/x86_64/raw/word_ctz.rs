@@ -32,7 +32,9 @@
 pub unsafe extern "sysv64" fn word_ctz(a: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // First just do rax = bsf(a), which is right except (maybe) for zero inputs
         "bsf rax, rdi",
+        // Force return of 64 in the zero-input case
         "mov edx, 64",
         "test rdi, rdi",
         "cmove rax, rdx",

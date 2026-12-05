@@ -40,6 +40,7 @@
 pub unsafe extern "sysv64" fn bignum_sqr(k: u64, z: *mut u64, n: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // We use too many registers, and also we need rax:rdx for multiplications
         "push rbx",
         "push rbp",
         "push r12",
@@ -47,12 +48,20 @@ pub unsafe extern "sysv64" fn bignum_sqr(k: u64, z: *mut u64, n: u64, x: *const 
         "push r14",
         "push r15",
         "mov r8, rdx",
+        // If p = 0 the result is trivial and nothing needs doing
         "test rdi, rdi",
         "jz 6f",
+        // initialize (hh,ll) = 0
         "xor ebp, ebp",
         "xor r9, r9",
+        // Iterate outer loop from k = 0 ... k = p - 1 producing result digits
         "xor r10, r10",
         "2:",
+        // First let bot = MAX 0 (k + 1 - n) and top = MIN (k + 1) n
+        // We want to accumulate all x[i] * x[k - i] for bot <= i < top
+        // For the optimization of squaring we avoid duplication and do
+        // 2 * x[i] * x[k - i] for i < htop, where htop = MIN ((k+1)/2) n
+        // Initialize i = bot; in fact just compute bot as i directly.
         "xor r15, r15",
         "lea rbx, [r10+1]",
         "mov r12, rbx",
@@ -61,13 +70,17 @@ pub unsafe extern "sysv64" fn bignum_sqr(k: u64, z: *mut u64, n: u64, x: *const 
         "cmovc rbx, r15",
         "cmp r12, r8",
         "cmovnc r12, r8",
+        // Initialize the three-part local sum (c,h,l); c was already done above
         "xor r13, r13",
         "xor r14, r14",
+        // If htop <= bot then main doubled part of the sum is empty
         "cmp rbx, r12",
         "jnc 4f",
+        // Use a moving pointer for [y] = x[k-i] for the cofactor
         "mov rax, r10",
         "sub rax, rbx",
         "lea r11, [rcx+8*rax]",
+        // Do the main part of the sum x[i] * x[k - i] for 2 * i < k
         "3:",
         "mov rax, [rcx+8*rbx]",
         "mul QWORD PTR [r11]",
@@ -78,9 +91,11 @@ pub unsafe extern "sysv64" fn bignum_sqr(k: u64, z: *mut u64, n: u64, x: *const 
         "inc rbx",
         "cmp rbx, r12",
         "jc 3b",
+        // Now double it
         "add r13, r13",
         "adc r14, r14",
         "adc r15, r15",
+        // If k is even (which means 2 * i = k) and i < n add the extra x[i]^2 term
         "4:",
         "test r10, 1",
         "jnz 5f",
@@ -91,6 +106,7 @@ pub unsafe extern "sysv64" fn bignum_sqr(k: u64, z: *mut u64, n: u64, x: *const 
         "add r13, rax",
         "adc r14, rdx",
         "adc r15, 0",
+        // Now add the local sum into the global sum, store and shift
         "5:",
         "add r13, rbp",
         "mov [rsi+8*r10], r13",
@@ -101,6 +117,7 @@ pub unsafe extern "sysv64" fn bignum_sqr(k: u64, z: *mut u64, n: u64, x: *const 
         "inc r10",
         "cmp r10, rdi",
         "jc 2b",
+        // Restore registers and return
         "6:",
         "pop r15",
         "pop r14",

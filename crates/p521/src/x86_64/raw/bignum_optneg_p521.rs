@@ -39,6 +39,7 @@
 pub unsafe extern "sysv64" fn bignum_optneg_p521(z: *mut u64, p: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load most inputs (into the limited registers) and OR all of them to get q
         "mov rcx, [rdx]",
         "mov rax, rcx",
         "mov r8, [rdx+8]",
@@ -53,10 +54,14 @@ pub unsafe extern "sysv64" fn bignum_optneg_p521(z: *mut u64, p: u64, x: *const 
         "or rax, [rdx+48]",
         "or rax, [rdx+56]",
         "or rax, [rdx+64]",
+        // Turn q into a bitmask for "input is nonzero and p is nonzero", so that
+        // we avoid doing -0 = p_521 and hence maintain strict modular reduction
         "neg rax",
         "sbb rax, rax",
         "test rsi, rsi",
         "cmovz rax, rsi",
+        // Since p_521 is all 1s, the subtraction is just an exclusive-or with q
+        // to give an optional inversion, with a slight fiddle for the top digit.
         "xor rcx, rax",
         "mov [rdi], rcx",
         "xor r8, rax",
@@ -80,6 +85,7 @@ pub unsafe extern "sysv64" fn bignum_optneg_p521(z: *mut u64, p: u64, x: *const 
         "and rax, 0x1FF",
         "xor r10, rax",
         "mov [rdi+64], r10",
+        // Return
         "ret",
     )
 }

@@ -43,11 +43,14 @@
 pub unsafe extern "sysv64" fn bignum_demont_p256_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up an initial 4-word window [r11,r10,r9,r8] = x
         "mov r8, [rsi]",
         "mov r9, [rsi+8]",
         "mov r10, [rsi+16]",
         "mov r11, [rsi+24]",
+        // Load constant 2^32; rcx toggles between this and (1 - rcx) below
         "mov rcx, 0x0000000100000000",
+        // Montgomery reduce windows 0 and 1 together as [r8;rsi;r11;r10]
         "mov rax, r8",
         "mul rcx",
         "add r9, rax",
@@ -72,6 +75,7 @@ pub unsafe extern "sysv64" fn bignum_demont_p256_alt(z: *mut u64, x: *const u64)
         "mul rcx",
         "add rsi, rax",
         "adc r8, rdx",
+        // Montgomery reduce windows 2 and 3 together as [r10;r9;r8;rsi]
         "neg rcx",
         "inc rcx",
         "mov rax, r10",
@@ -98,6 +102,11 @@ pub unsafe extern "sysv64" fn bignum_demont_p256_alt(z: *mut u64, x: *const u64)
         "mul rcx",
         "add r9, rax",
         "adc r10, rdx",
+        // Since the input was assumed reduced modulo, i.e. < p, we actually know that
+        // 2^256 * [carries; r10;r9;r8;rsi] is <= (p - 1) + (2^256 - 1) p
+        // and hence [carries; r10;r9;r8;rsi] < p. This means in fact carries = 0
+        // and [r10;r9;r8;rsi] is already our answer, without further correction.
+        // Write that back.
         "mov [rdi], rsi",
         "mov [rdi+8], r8",
         "mov [rdi+16], r9",

@@ -48,15 +48,19 @@
 pub unsafe extern "sysv64" fn bignum_amontsqr(k: u64, z: *mut u64, x: *const u64, m: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // If k = 0 the whole operation is trivial
         "test rdi, rdi",
         "jz 8f",
+        // Move x input into its permanent home, since we need rdx for multiplications
         "mov r9, rdx",
+        // Compute word-level negated modular inverse w for m == m[0].
         "mov rax, [rcx]",
         "mov rdx, rax",
         "mov r8, rax",
@@ -81,6 +85,9 @@ pub unsafe extern "sysv64" fn bignum_amontsqr(k: u64, z: *mut u64, x: *const u64
         "mov eax, 1",
         "add rax, rdx",
         "imul r8, rax",
+        // Initialize the output c0::z to zero so we can then consistently add rows.
+        // It would be a bit more efficient to special-case the zeroth row, but
+        // this keeps the code slightly simpler.
         "xor r13, r13",
         "xor rbx, rbx",
         "2:",
@@ -89,7 +96,11 @@ pub unsafe extern "sysv64" fn bignum_amontsqr(k: u64, z: *mut u64, x: *const u64
         "cmp rbx, rdi",
         "jc 2b",
         "xor r14, r14",
+        // Outer loop pulling down digits d=x[i], multiplying by x and reducing
         "3:",
+        // Multiply-add loop where we always have CF + previous high part h to add in.
+        // Note that in general we do need yet one more carry in this phase and hence
+        // initialize c1 with the top carry.
         "mov rbp, [r9+8*r13]",
         "xor rbx, rbx",
         "xor r10, r10",
@@ -109,6 +120,7 @@ pub unsafe extern "sysv64" fn bignum_amontsqr(k: u64, z: *mut u64, x: *const u64
         "jnz 4b",
         "adc r14, r10",
         "adc r15, r15",
+        // Montgomery reduction loop, similar but offsetting writebacks
         "mov r11, [rsi]",
         "mov rbp, r8",
         "imul rbp, r11",
@@ -137,9 +149,12 @@ pub unsafe extern "sysv64" fn bignum_amontsqr(k: u64, z: *mut u64, x: *const u64
         "adc r15, 0",
         "mov r14, r15",
         "mov [rsi+8*rbx-8], r10",
+        // End of outer loop.
         "inc r13",
         "cmp r13, rdi",
         "jc 3b",
+        // Now convert carry word, which is always in {0,1}, into a mask "d"
+        // and do a masked subtraction of m for the final almost-Montgomery result.
         "xor rbp, rbp",
         "sub rbp, r14",
         "xor r11, r11",

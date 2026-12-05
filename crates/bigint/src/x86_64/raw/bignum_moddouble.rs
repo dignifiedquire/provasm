@@ -40,8 +40,10 @@
 pub unsafe extern "sysv64" fn bignum_moddouble(k: u64, z: *mut u64, x: *const u64, m: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // If k = 0 do nothing
         "test rdi, rdi",
         "jz 4f",
+        // Do (_::z) = 2 * x - m and generate a mask in c for 2 * x < m
         "xor rax, rax",
         "xor r8, r8",
         "xor r10, r10",
@@ -58,6 +60,7 @@ pub unsafe extern "sysv64" fn bignum_moddouble(k: u64, z: *mut u64, x: *const u6
         "jc 2b",
         "shr rax, 63",
         "add rax, r10",
+        // Now do a corrective masked addition z := z + [c] * m
         "xor r8, r8",
         "xor r10, r10",
         "3:",

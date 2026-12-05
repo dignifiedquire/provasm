@@ -44,12 +44,15 @@
 pub unsafe extern "sysv64" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Set up an initial window [rcx;r15;...r9] = [34;05;03;01]
+        // Note that we are using rcx as the first step past the rotating window
         "mov rbx, [rsi]",
         "mov rax, [rsi+8]",
         "mul rbx",
@@ -67,6 +70,8 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64
         "mul QWORD PTR [rsi+32]",
         "mov r15, rax",
         "mov rcx, rdx",
+        // Chain in the addition of 02 + 12 + 13 + 14 + 15 to that window
+        // (no carry-out possible)
         "mov rbx, [rsi+16]",
         "mov rax, [rsi]",
         "mul rbx",
@@ -98,6 +103,10 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64
         "add r14, rax",
         "adc r15, rdx",
         "adc rcx, 0",
+        // Now chain in the 04 + 23 + 24 + 25 + 35 + 45 terms
+        // We are running out of registers in our rotating window, so we start
+        // using rbx (and hence need care with using mulpadd after this). Thus
+        // our result so far is in [rbp;rbx;rcx;r15;...r9]
         "mov rbx, [rsi+32]",
         "mov rax, [rsi]",
         "mul rbx",
@@ -135,6 +144,7 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64
         "mul QWORD PTR [rsi+40]",
         "add rbx, rax",
         "adc rbp, rdx",
+        // Double the window as [r8;rbp;rbx;rcx;r15;...r9]
         "xor r8d, r8d",
         "add r9, r9",
         "adc r10, r10",
@@ -147,6 +157,12 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64
         "adc rbx, rbx",
         "adc rbp, rbp",
         "adc r8d, r8d",
+        // Add the doubled window to the 00 + 11 + 22 + 33 + 44 + 55 terms
+        // For one glorious moment the entire squaring result is all in the
+        // register file as [rsi;rbp;rbx;rcx;r15;...;r8]
+        // (since we've now finished with x we can re-use rsi). But since
+        // we are so close to running out of registers, we do a bit of
+        // reshuffling and temporary storage in the output buffer.
         "mov rax, [rsi]",
         "mul rax",
         "mov [rdi], r8",
@@ -185,7 +201,11 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64
         "adc rdx, [rdi]",
         "mov rbp, rax",
         "mov rsi, rdx",
+        // We need just *one* more register as a temp for the Montgomery steps.
+        // Since we are writing to the z buffer anyway, make use of that again
+        // to stash rbx.
         "mov [rdi], rbx",
+        // Montgomery reduce the r13,...,r8 window 6 times
         "mov rbx, r8",
         "shl rbx, 32",
         "add rbx, r8",
@@ -300,6 +320,7 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64
         "sbb r12, 0",
         "mov r13, rbx",
         "sbb r13, 0",
+        // Now we can safely restore rbx before accumulating
         "mov rbx, [rdi]",
         "add r14, r8",
         "adc r15, r9",
@@ -309,6 +330,10 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64
         "adc rsi, r13",
         "mov r8d, 0",
         "adc r8, r8",
+        // We now have a pre-reduced 7-word form z = [r8; rsi;rbp;rbx;rcx;r15;r14]
+        // Next, accumulate in different registers z - p_384, or more precisely
+        //
+        // [r8; r13;r12;r11;r10;r9;rax] = z + (2^384 - p_384)
         "xor r11, r11",
         "xor r12, r12",
         "xor r13, r13",
@@ -322,18 +347,22 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64
         "adc r12, rbp",
         "adc r13, rsi",
         "adc r8, 0",
+        // ~ZF <=> r12 >= 1 <=> z + (2^384 - p_384) >= 2^384 <=> z >= p_384, which
+        // determines whether to use the further reduced argument or the original z.
         "cmovnz r14, rax",
         "cmovnz r15, r9",
         "cmovnz rcx, r10",
         "cmovnz rbx, r11",
         "cmovnz rbp, r12",
         "cmovnz rsi, r13",
+        // Write back the result
         "mov [rdi], r14",
         "mov [rdi+8], r15",
         "mov [rdi+16], rcx",
         "mov [rdi+24], rbx",
         "mov [rdi+32], rbp",
         "mov [rdi+40], rsi",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

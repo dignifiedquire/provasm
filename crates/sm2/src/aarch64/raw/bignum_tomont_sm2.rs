@@ -31,8 +31,12 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_tomont_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the input
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
+        // Do an initial reduction to make sure this is < p_sm2, using just
+        // a copy of the bignum_mod_sm2_4 code. This is needed to set up the
+        // invariant "input < p_sm2" for the main modular reduction steps.
         "subs x1, x2, #-1",
         "mov x6, #0xffffffff00000000",
         "sbcs x6, x3, x6",
@@ -43,6 +47,7 @@ pub unsafe extern "C" fn bignum_tomont_sm2(z: *mut u64, x: *const u64) {
         "csel x3, x3, x6, cc",
         "csel x4, x4, x7, cc",
         "csel x5, x5, x8, cc",
+        // Now do 4 iterations of a basic x |-> (2^64 * x) mod p_sm2 step.
         "adds x8, x4, x5",
         "mov x7, #1",
         "adc x6, x5, x7",
@@ -127,6 +132,7 @@ pub unsafe extern "C" fn bignum_tomont_sm2(z: *mut u64, x: *const u64) {
         "adcs x4, x7, x9",
         "and x1, x9, #0xfffffffeffffffff",
         "adc x5, x8, x1",
+        // Store the result and return
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

@@ -35,11 +35,13 @@
 pub unsafe extern "sysv64" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Result term 0
         "mov rax, [rsi]",
         "mul rax",
         "mov [rdi], rax",
         "mov r8, rdx",
         "xor r9, r9",
+        // Result term 1
         "xor r10, r10",
         "mov rax, [rsi]",
         "mul QWORD PTR [rsi+8]",
@@ -50,6 +52,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "adc r9, rdx",
         "adc r10, 0",
         "mov [rdi+8], r8",
+        // Result term 2
         "xor r8, r8",
         "mov rax, [rsi+8]",
         "mul rax",
@@ -65,6 +68,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "adc r10, rdx",
         "adc r8, 0",
         "mov [rdi+16], r9",
+        // Result term 3
         "mov rax, [rsi]",
         "mul QWORD PTR [rsi+24]",
         "xor r9, r9",
@@ -82,6 +86,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "adc r8, r11",
         "adc r9, 0",
         "mov [rdi+24], r10",
+        // Result term 4
         "mov rax, [rsi]",
         "mul QWORD PTR [rsi+32]",
         "xor r10, r10",
@@ -104,6 +109,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "adc r9, rdx",
         "adc r10, 0",
         "mov [rdi+32], r8",
+        // Result term 5
         "mov rax, [rsi]",
         "mul QWORD PTR [rsi+40]",
         "xor r8, r8",
@@ -126,6 +132,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "adc r10, r11",
         "adc r8, 0",
         "mov [rdi+40], r9",
+        // Result term 6
         "mov rax, [rsi+8]",
         "mul QWORD PTR [rsi+40]",
         "xor r9, r9",
@@ -148,6 +155,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "adc r8, rdx",
         "adc r9, 0",
         "mov [rdi+48], r10",
+        // Result term 7
         "mov rax, [rsi+16]",
         "mul QWORD PTR [rsi+40]",
         "xor r10, r10",
@@ -165,6 +173,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "adc r9, r11",
         "adc r10, 0",
         "mov [rdi+56], r8",
+        // Result term 8
         "xor r8, r8",
         "mov rax, [rsi+24]",
         "mul QWORD PTR [rsi+40]",
@@ -180,6 +189,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "adc r10, rdx",
         "adc r8, 0",
         "mov [rdi+64], r9",
+        // Result term 9
         "xor r9, r9",
         "mov rax, [rsi+32]",
         "mul QWORD PTR [rsi+40]",
@@ -190,12 +200,15 @@ pub unsafe extern "sysv64" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "adc r8, rdx",
         "adc r9, 0",
         "mov [rdi+72], r10",
+        // Result term 10
         "mov rax, [rsi+40]",
         "mul rax",
         "add r8, rax",
         "adc r9, rdx",
         "mov [rdi+80], r8",
+        // Result term 11
         "mov [rdi+88], r9",
+        // Return
         "ret",
     )
 }

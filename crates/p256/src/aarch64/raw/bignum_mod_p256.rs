@@ -32,15 +32,19 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_p256(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // If the input is already <= 3 words long, go to a trivial "copy" path
         "cmp x1, #4",
         "bcc 4f",
+        // Otherwise load the top 4 digits (top-down) and reduce k by 4
         "sub x1, x1, #4",
         "lsl x7, x1, #3",
         "add x7, x7, x2",
         "ldp x5, x6, [x7, #16]",
         "ldp x3, x4, [x7]",
+        // Load the complicated words of p_256 = [n3;0;n1;-1]
         "mov x12, #0x00000000ffffffff",
         "mov x13, #0xffffffff00000001",
+        // Reduce the top 4 digits mod p_256 (a conditional subtraction of p_256)
         "subs x7, x3, #-1",
         "sbcs x8, x4, x12",
         "sbcs x9, x5, xzr",
@@ -49,10 +53,16 @@ pub unsafe extern "C" fn bignum_mod_p256(z: *mut u64, k: u64, x: *const u64) {
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
         "csel x6, x6, x10, cc",
+        // Now do (k-4) iterations of 5->4 word modular reduction
         "cbz x1, 3f",
         "2:",
+        // Decrement k and load the next digit as t0. We then want to reduce
+        // [m3;m2;m1;m0;t0] |-> [m3;m2;m1;m0]; the shuffling downwards is absorbed
+        // into the various ALU operations
         "sub x1, x1, #1",
         "ldr x7, [x2, x1, lsl #3]",
+        // Writing the input as z = 2^256 * h + 2^192 * l + t = 2^192 * hl + t, our
+        // intended quotient approximation is MIN ((hl + hl>>32 + 1)>>64) (2^64 - 1).
         "subs xzr, xzr, xzr",
         "extr x14, x6, x5, #32",
         "adcs xzr, x5, x14",
@@ -60,18 +70,23 @@ pub unsafe extern "C" fn bignum_mod_p256(z: *mut u64, k: u64, x: *const u64) {
         "adcs x14, x6, x14",
         "csetm x8, cs",
         "orr x14, x14, x8",
+        // First do [t2;t1] = 2^32 * q, which we use twice
         "lsl x8, x14, #32",
         "lsr x9, x14, #32",
+        // Add 2^224 * q to sum
         "adds x10, x5, x8",
         "adc x11, x6, x9",
+        // Accumulate [t2;t1;m3] = (2^96 - 1) * q, using m3 briefly as a temporary
         "subs x6, xzr, x14",
         "sbcs x8, x8, xzr",
         "sbc x9, x9, xzr",
+        // Subtract (2^256 + 2^192 + 2^96 - 1) * q
         "subs x7, x7, x6",
         "sbcs x8, x3, x8",
         "sbcs x9, x4, x9",
         "sbcs x10, x10, x14",
         "sbc x11, x11, x14",
+        // Use top word as mask to correct
         "adds x3, x7, x11",
         "and x7, x12, x11",
         "adcs x4, x8, x7",
@@ -79,10 +94,12 @@ pub unsafe extern "C" fn bignum_mod_p256(z: *mut u64, k: u64, x: *const u64) {
         "and x7, x13, x11",
         "adc x6, x10, x7",
         "cbnz x1, 2b",
+        // Finally write back [m3;m2;m1;m0] and return
         "3:",
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",
+        // Short case: just copy the input with zero-padding
         "4:",
         "mov x3, xzr",
         "mov x4, xzr",

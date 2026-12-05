@@ -42,12 +42,15 @@
 pub unsafe extern "sysv64" fn bignum_optneg(k: u64, z: *mut u64, p: u64, x: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // If k = 0 do nothing, but need to set zero return for the carry (c = rax)
         "xor rax, rax",
         "test rdi, rdi",
         "jz 3f",
+        // Convert p into a strict bitmask and set initial carry-in in c
         "neg rdx",
         "sbb rdx, rdx",
         "sub rax, rdx",
+        // Main loop
         "xor r9, r9",
         "2:",
         "mov r8, [rcx+8*r9]",
@@ -59,6 +62,7 @@ pub unsafe extern "sysv64" fn bignum_optneg(k: u64, z: *mut u64, p: u64, x: *con
         "inc r9",
         "cmp r9, rdi",
         "jc 2b",
+        // Return carry flag, fixing up inversion for negative case
         "xor rax, rdx",
         "and rax, 1",
         "3:",

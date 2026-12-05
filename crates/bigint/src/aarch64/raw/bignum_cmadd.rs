@@ -51,11 +51,16 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmadd(k: u64, z: *mut u64, c: u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // First clamp the input size n := min(p,n) since we can never need to read
+        // past the p'th term of the input to generate p-digit output.
+        // Subtract p := p - min(n,p) so it holds the size of the extra tail needed
         "cmp x3, x0",
         "csel x3, x0, x3, cs",
         "sub x0, x0, x3",
+        // Initialize high part h = 0; if n = 0 do nothing but return that zero
         "adds x6, xzr, xzr",
         "cbz x3, 5f",
+        // Initialization of the loop: 2^64 * CF + [h,z_0'] = z_0 + c * x_0
         "ldr x8, [x4]",
         "mul x7, x2, x8",
         "umulh x6, x2, x8",
@@ -65,6 +70,7 @@ pub unsafe extern "C" fn bignum_cmadd(k: u64, z: *mut u64, c: u64, n: u64, y: *c
         "mov x5, #8",
         "sub x3, x3, #1",
         "cbz x3, 3f",
+        // Main loop, where we always have CF + previous high part h to add in
         "2:",
         "ldr x8, [x4, x5]",
         "ldr x9, [x1, x5]",
@@ -77,6 +83,7 @@ pub unsafe extern "C" fn bignum_cmadd(k: u64, z: *mut u64, c: u64, n: u64, y: *c
         "add x5, x5, #8",
         "sub x3, x3, #1",
         "cbnz x3, 2b",
+        // Propagate the carry all the way to the end with h as extra carry word
         "3:",
         "cbz x0, 5f",
         "ldr x9, [x1, x5]",
@@ -92,6 +99,10 @@ pub unsafe extern "C" fn bignum_cmadd(k: u64, z: *mut u64, c: u64, n: u64, y: *c
         "str x9, [x1, x5]",
         "sub x0, x0, #1",
         "cbnz x0, 4b",
+        // Return the high/carry word. This gives the top word of the result provided
+        // n <= p and the result fits in p + 1 digits. More generally, indeed, the
+        // 2^64 * CF + return = the top part of the result whenever n <= p, though this
+        // is not very exploitable from a C call.
         "5:",
         "adcs x0, x6, xzr",
         "ret",

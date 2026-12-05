@@ -38,7 +38,9 @@
 pub unsafe extern "sysv64" fn bignum_sub_p256k1(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Zero a register first
         "xor eax, eax",
+        // Load and subtract the two inputs as [d3;d2;d1;d0] = x - y (modulo 2^256)
         "mov r8, [rsi]",
         "sub r8, [rdx]",
         "mov r9, [rsi+8]",
@@ -47,8 +49,12 @@ pub unsafe extern "sysv64" fn bignum_sub_p256k1(z: *mut u64, x: *const u64, y: *
         "sbb r10, [rdx+16]",
         "mov r11, [rsi+24]",
         "sbb r11, [rdx+24]",
+        // Now if x < y we want to add back p_256k1, which staying within 4 digits
+        // means subtracting 4294968273, since p_256k1 = 2^256 - 4294968273.
+        // Let c be that constant 4294968273 when x < y, zero otherwise.
         "mov rcx, 4294968273",
         "cmovnc rcx, rax",
+        // Now correct by adding masked p_256k1, i.e. subtracting c, and write back
         "sub r8, rcx",
         "mov [rdi], r8",
         "sbb r9, rax",

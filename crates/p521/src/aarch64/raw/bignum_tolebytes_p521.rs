@@ -38,6 +38,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_tolebytes_p521(z: *mut u8, x: *const u64) {
     core::arch::naked_asm!(
+        // word 0
         "ldr x2, [x1]",
         "strb w2, [x0]",
         "lsr x2, x2, #8",
@@ -54,6 +55,7 @@ pub unsafe extern "C" fn bignum_tolebytes_p521(z: *mut u8, x: *const u64) {
         "strb w2, [x0, #6]",
         "lsr x2, x2, #8",
         "strb w2, [x0, #7]",
+        // word 1
         "ldr x2, [x1, #8]",
         "strb w2, [x0, #8]",
         "lsr x2, x2, #8",
@@ -70,6 +72,7 @@ pub unsafe extern "C" fn bignum_tolebytes_p521(z: *mut u8, x: *const u64) {
         "strb w2, [x0, #14]",
         "lsr x2, x2, #8",
         "strb w2, [x0, #15]",
+        // word 2
         "ldr x2, [x1, #16]",
         "strb w2, [x0, #16]",
         "lsr x2, x2, #8",
@@ -86,6 +89,7 @@ pub unsafe extern "C" fn bignum_tolebytes_p521(z: *mut u8, x: *const u64) {
         "strb w2, [x0, #22]",
         "lsr x2, x2, #8",
         "strb w2, [x0, #23]",
+        // word 3
         "ldr x2, [x1, #24]",
         "strb w2, [x0, #24]",
         "lsr x2, x2, #8",
@@ -102,6 +106,7 @@ pub unsafe extern "C" fn bignum_tolebytes_p521(z: *mut u8, x: *const u64) {
         "strb w2, [x0, #30]",
         "lsr x2, x2, #8",
         "strb w2, [x0, #31]",
+        // word 4
         "ldr x2, [x1, #32]",
         "strb w2, [x0, #32]",
         "lsr x2, x2, #8",
@@ -118,6 +123,7 @@ pub unsafe extern "C" fn bignum_tolebytes_p521(z: *mut u8, x: *const u64) {
         "strb w2, [x0, #38]",
         "lsr x2, x2, #8",
         "strb w2, [x0, #39]",
+        // word 5
         "ldr x2, [x1, #40]",
         "strb w2, [x0, #40]",
         "lsr x2, x2, #8",
@@ -134,6 +140,7 @@ pub unsafe extern "C" fn bignum_tolebytes_p521(z: *mut u8, x: *const u64) {
         "strb w2, [x0, #46]",
         "lsr x2, x2, #8",
         "strb w2, [x0, #47]",
+        // word 6
         "ldr x2, [x1, #48]",
         "strb w2, [x0, #48]",
         "lsr x2, x2, #8",
@@ -150,6 +157,7 @@ pub unsafe extern "C" fn bignum_tolebytes_p521(z: *mut u8, x: *const u64) {
         "strb w2, [x0, #54]",
         "lsr x2, x2, #8",
         "strb w2, [x0, #55]",
+        // word 7
         "ldr x2, [x1, #56]",
         "strb w2, [x0, #56]",
         "lsr x2, x2, #8",
@@ -166,6 +174,7 @@ pub unsafe extern "C" fn bignum_tolebytes_p521(z: *mut u8, x: *const u64) {
         "strb w2, [x0, #62]",
         "lsr x2, x2, #8",
         "strb w2, [x0, #63]",
+        // word 8
         "ldr x2, [x1, #64]",
         "strb w2, [x0, #64]",
         "lsr x2, x2, #8",

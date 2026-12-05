@@ -47,17 +47,21 @@
 pub unsafe extern "sysv64" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Start the window as [r10;r9;r8] with 00 product
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx]",
         "mov r8, rax",
         "mov r9, rdx",
         "xor r10, r10",
+        // Column 1
         "xor r11, r11",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+8]",
@@ -68,6 +72,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64,
         "add r9, rax",
         "adc r10, rdx",
         "adc r11, r11",
+        // Column 2
         "xor r12, r12",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+16]",
@@ -84,6 +89,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64,
         "add r10, rax",
         "adc r11, rdx",
         "adc r12, 0",
+        // Column 3
         "xor r13, r13",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+24]",
@@ -105,6 +111,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64,
         "add r11, rax",
         "adc r12, rdx",
         "adc r13, 0",
+        // Column 4
         "xor r14, r14",
         "mov rax, [rsi+8]",
         "mul QWORD PTR [rcx+24]",
@@ -121,6 +128,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64,
         "add r12, rax",
         "adc r13, rdx",
         "adc r14, 0",
+        // Column 5
         "xor r15, r15",
         "mov rax, [rsi+16]",
         "mul QWORD PTR [rcx+24]",
@@ -132,10 +140,12 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64,
         "add r13, rax",
         "adc r14, rdx",
         "adc r15, 0",
+        // Final work for columns 6 and 7
         "mov rax, [rsi+24]",
         "mul QWORD PTR [rcx+24]",
         "add r14, rax",
         "adc r15, rdx",
+        // Multiplication complete. Perform 4 Montgomery steps to rotate the lower half
         "mov rax, r8",
         "shl rax, 32",
         "mov rcx, r8",
@@ -184,12 +194,15 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64,
         "sbb r9, rcx",
         "sbb r10, rdx",
         "sbb r11, rbx",
+        // Add high and low parts, catching carry in rax
         "xor eax, eax",
         "add r12, r8",
         "adc r13, r9",
         "adc r14, r10",
         "adc r15, r11",
         "adc rax, rax",
+        // Load [r8;r11;rbx;rdx;rcx] = 2^320 - p_sm2 then do
+        // [r8;r11;rbx;rdx;rcx] = [rax;r15;r14;r13;r12] + (2^320 - p_sm2)
         "mov ecx, 1",
         "mov edx, 0x00000000FFFFFFFF",
         "xor ebx, ebx",
@@ -200,14 +213,19 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2_alt(z: *mut u64, x: *const u64,
         "adc rbx, r14",
         "adc r11, r15",
         "adc r8, rax",
+        // Now carry is set if r + (2^320 - p_sm2) >= 2^320, i.e. r >= p_sm2
+        // where r is the pre-reduced form. So conditionally select the
+        // output accordingly.
         "cmovc r12, rcx",
         "cmovc r13, rdx",
         "cmovc r14, rbx",
         "cmovc r15, r11",
+        // Write back reduced value
         "mov [rdi], r12",
         "mov [rdi+8], r13",
         "mov [rdi+16], r14",
         "mov [rdi+24], r15",
+        // Restore saved registers and return
         "pop r15",
         "pop r14",
         "pop r13",

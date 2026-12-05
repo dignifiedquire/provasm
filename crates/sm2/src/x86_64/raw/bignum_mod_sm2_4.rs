@@ -33,6 +33,8 @@
 pub unsafe extern "sysv64" fn bignum_mod_sm2_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the input and subtract to get [d3;d3;d1;d1] = x - p_sm2 (modulo 2^256)
+        // The constants n1 and n3 in [n3; -1; n1; -1] = p_sm2 are saved for later
         "mov rdx, [rsi]",
         "sub rdx, -1",
         "mov rcx, [rsi+8]",
@@ -43,9 +45,12 @@ pub unsafe extern "sysv64" fn bignum_mod_sm2_4(z: *mut u64, x: *const u64) {
         "mov r11, 0xfffffffeffffffff",
         "mov r9, [rsi+24]",
         "sbb r9, r11",
+        // Capture the carry to determine whether to add back p_sm2, and use
+        // it to create a masked p_sm2' = [n3; c; n1; c]
         "sbb rax, rax",
         "and r10, rax",
         "and r11, rax",
+        // Do the corrective addition and copy to output
         "add rdx, rax",
         "mov [rdi], rdx",
         "adc rcx, r10",

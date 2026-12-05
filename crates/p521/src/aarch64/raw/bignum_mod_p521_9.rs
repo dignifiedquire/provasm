@@ -31,8 +31,17 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_p521_9(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load top digit first and get its upper bits in h so that we
+        // separate out x = 2^521 * H + L with h = H. Now x mod p_521 =
+        // (H + L) mod p_521 = if H + L >= p_521 then H + L - p_521 else H + L.
         "ldr x12, [x1, #64]",
         "lsr x2, x12, #9",
+        // Load in the other digits and decide whether H + L >= p_521. This is
+        // equivalent to H + L + 1 >= 2^521, and since this can only happen if
+        // digits d7,...,d1 consist entirely of 1 bits, we can condense the
+        // carry chain by ANDing digits together, perhaps reducing its latency.
+        // This condenses only three pairs; the payoff beyond that seems limited.
+        // By stuffing in 1 bits from 521 position upwards, get CF directly
         "subs xzr, xzr, xzr",
         "ldp x4, x5, [x1]",
         "adcs xzr, x4, x2",
@@ -48,6 +57,9 @@ pub unsafe extern "C" fn bignum_mod_p521_9(z: *mut u64, x: *const u64) {
         "adcs xzr, x3, xzr",
         "orr x3, x12, #~0x1FF",
         "adcs x3, x3, xzr",
+        // Now H + L >= p_521 <=> H + L + 1 >= 2^521 <=> CF from this comparison.
+        // So if CF is set we want (H + L) - p_521 = (H + L + 1) - 2^521
+        // while otherwise we want just H + L. So mask H + L + CF to 521 bits.
         "adcs x4, x4, x2",
         "adcs x5, x5, xzr",
         "adcs x6, x6, xzr",
@@ -58,6 +70,7 @@ pub unsafe extern "C" fn bignum_mod_p521_9(z: *mut u64, x: *const u64) {
         "adcs x11, x11, xzr",
         "adc x12, x12, xzr",
         "and x12, x12, #0x1FF",
+        // Store the result
         "stp x4, x5, [x0]",
         "stp x6, x7, [x0, #16]",
         "stp x8, x9, [x0, #32]",

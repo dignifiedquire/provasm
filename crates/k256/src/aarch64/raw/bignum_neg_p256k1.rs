@@ -34,20 +34,25 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_neg_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the 4 digits of x and let c be an OR of all the digits
         "ldp x3, x4, [x1]",
         "orr x7, x3, x4",
         "ldp x5, x6, [x1, #16]",
         "orr x7, x7, x5",
         "orr x7, x7, x6",
+        // Turn q into a strict bitmask, and c a masked constant -4294968273,
+        // computing it in effect as ~4294968272 = ~(2^32 + 976)
         "cmp x7, xzr",
         "csetm x2, ne",
         "mov x7, #976",
         "orr x7, x7, #0x100000000",
         "bic x7, x2, x7",
+        // Now just do [2^256 - 4294968273] - x where the constant is masked
         "subs x3, x7, x3",
         "sbcs x4, x2, x4",
         "sbcs x5, x2, x5",
         "sbc x6, x2, x6",
+        // Write back result and return
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",

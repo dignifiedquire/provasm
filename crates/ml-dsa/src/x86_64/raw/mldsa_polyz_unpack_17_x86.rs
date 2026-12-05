@@ -47,6 +47,8 @@
 pub unsafe extern "sysv64" fn mldsa_polyz_unpack_17_x86(r: *mut i32, b: *const u8) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up the shuffle table (ymm1), the per-lane shift counts (ymm2), the
+        // 18-bit field mask (ymm3), and the GAMMA1 = 2^17 broadcast (ymm4).
         "movabs rax, 0xff040302ff020100",
         "vmovq xmm1, rax",
         "movabs rax, 0xff080706ff060504",
@@ -67,6 +69,8 @@ pub unsafe extern "sysv64" fn mldsa_polyz_unpack_17_x86(r: *mut i32, b: *const u
         "mov eax, 0x20000",
         "vmovd xmm4, eax",
         "vpbroadcastd ymm4, xmm4",
+        // Process all 256 coefficients (32 blocks of 8 int32 each). Each input block
+        // is 18 bytes; each output block is 32 bytes.
         "vmovdqu xmm0, [rsi + 0]",
         "vmovdqu xmm5, [rsi + 0 + 2]",
         "vinserti128 ymm0, ymm0, xmm5, 1",

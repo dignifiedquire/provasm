@@ -34,9 +34,12 @@
 pub unsafe extern "sysv64" fn bignum_copy(k: u64, z: *mut u64, n: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Replace RDX = n with RDX = min(k,n) so we are definitely safe copying those
+        // Initialize the element counter to 0
         "cmp rdi, rdx",
         "cmovc rdx, rdi",
         "xor r8, r8",
+        // If min(k,n) = 0 jump to the padding stage
         "test rdx, rdx",
         "jz 3f",
         "2:",

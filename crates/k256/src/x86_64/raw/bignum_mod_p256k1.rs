@@ -34,21 +34,29 @@
 pub unsafe extern "sysv64" fn bignum_mod_p256k1(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save extra registers
         "push rbx",
         "push r12",
+        // If the input is already <= 3 words long, go to a trivial "copy" path
         "cmp rsi, 4",
         "jc 4f",
+        // Otherwise load the top 4 digits (top-down) and reduce k by 4
         "sub rsi, 4",
         "mov r11, [rdx+8*rsi+24]",
         "mov r10, [rdx+8*rsi+16]",
         "mov r9, [rdx+8*rsi+8]",
         "mov r8, [rdx+8*rsi]",
+        // Move x into another register to leave rdx free for multiplies
         "mov rcx, rdx",
+        // Load the constant c = 4294968273, i.e. p_256k1 = 2^256 - c
         "mov rbx, 0x1000003D1",
+        // Reduce the top 4 digits mod p_256k1 (conditional subtraction of p_256k1).
+        // We add c = 2^256 - p_256k1; if this carries, value >= p_256k1 so keep.
         "add r8, rbx",
         "adc r9, 0",
         "adc r10, 0",
         "adc r11, 0",
+        // If no carry (CF=0), the value was < p_256k1, so undo the addition
         "sbb rax, rax",
         "not rax",
         "and rax, rbx",
@@ -56,38 +64,53 @@ pub unsafe extern "sysv64" fn bignum_mod_p256k1(z: *mut u64, k: u64, x: *const u
         "sbb r9, 0",
         "sbb r10, 0",
         "sbb r11, 0",
+        // Now do (k-4) iterations of 5->4 word modular reduction
         "test rsi, rsi",
         "jz 3f",
         "2:",
+        // Writing the input as z = 2^256 * m3 + rest, our quotient approximation is
+        // q = min(m3 + 1, 2^64 - 1). This is accurate because p_256k1 = 2^256 - c
+        // with c only 33 bits, so the true quotient is m3 or m3 + 1.
         "mov rax, r11",
         "add rax, 1",
         "sbb rdx, rdx",
         "or rax, rdx",
+        // Load the next digit so current m to reduce = [m3;m2;m1;m0;d]
         "mov r12, [rcx+8*rsi-8]",
+        // Now form [m3;m2;m1;m0;d] = m - q * p_256k1
+        // = m - q * (2^256 - c) = m - q*2^256 + q*c
+        // First compensate for the 2^256 * q term
         "sub r11, rax",
+        // Now [rdx;rax] = q * c (mul uses rax as implicit source, q is still in rax)
         "mul rbx",
+        // [m3;m2;m1;m0;d] += [0;0;0;rdx;rax]
         "add r12, rax",
         "adc r8, rdx",
         "adc r9, 0",
         "adc r10, 0",
         "adc r11, 0",
+        // Now our top word m3 is either zero or all 1s. Use it for a masked
+        // subtraction of c (equivalently a masked addition of p_256k1)
         "mov rax, rbx",
         "and rax, r11",
         "sub r12, rax",
         "sbb r8, 0",
         "sbb r9, 0",
         "sbb r10, 0",
+        // Shuffle registers up and loop
         "mov r11, r10",
         "mov r10, r9",
         "mov r9, r8",
         "mov r8, r12",
         "dec rsi",
         "jnz 2b",
+        // Write back
         "3:",
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r12",
         "pop rbx",
         "ret",

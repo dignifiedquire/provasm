@@ -42,10 +42,14 @@
 pub unsafe extern "sysv64" fn bignum_demont_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up an initial 4-word window [r11,r10,r9,r8] = x
         "mov r8, [rsi]",
         "mov r9, [rsi+8]",
         "mov r10, [rsi+16]",
         "mov r11, [rsi+24]",
+        // Systematically scroll left doing 1-step reductions. This process
+        // keeps things reduced < p_sm2 at each stage, since we have
+        // w * p_sm2 + x <= (2^64 - 1) * p_sm2 + (p_sm2 - 1) < 2^64 * p_sm2
         "mov rax, r8",
         "shl rax, 32",
         "mov rcx, r8",
@@ -94,6 +98,7 @@ pub unsafe extern "sysv64" fn bignum_demont_sm2(z: *mut u64, x: *const u64) {
         "sbb r9, rcx",
         "sbb r10, rdx",
         "sbb r11, rsi",
+        // Write back result
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",

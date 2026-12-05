@@ -41,8 +41,11 @@
 pub unsafe extern "sysv64" fn bignum_modoptneg(k: u64, z: *mut u64, p: u64, x: *const u64, m: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Do nothing if k = 0
         "test rdi, rdi",
         "jz 4f",
+        // Make an additional check for zero input, and force p to zero in this case.
+        // This can be skipped if the input is known not to be zero a priori.
         "xor r11, r11",
         "xor r9, r9",
         "2:",
@@ -52,8 +55,10 @@ pub unsafe extern "sysv64" fn bignum_modoptneg(k: u64, z: *mut u64, p: u64, x: *
         "jc 2b",
         "cmp r9, 0",
         "cmovz rdx, r9",
+        // Turn the input p into a strict bitmask
         "neg rdx",
         "sbb rdx, rdx",
+        // Main loop
         "xor r11, r11",
         "mov rax, rdx",
         "3:",

@@ -31,8 +31,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sqr_4_8(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load all the elements
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
+        // Compute L = [s3;s2;s1;s0] = square of lower half
         "umull x6, w2, w2",
         "lsr x16, x2, #32",
         "umull x7, w16, w16",
@@ -55,6 +57,7 @@ pub unsafe extern "C" fn bignum_sqr_4_8(z: *mut u64, x: *const u64) {
         "adds x7, x7, x15",
         "adcs x8, x8, x14",
         "adc x9, x9, xzr",
+        // Compute H = [s7;s6;s5;s4] = square of upper half
         "umull x10, w4, w4",
         "lsr x16, x4, #32",
         "umull x11, w16, w16",
@@ -77,6 +80,7 @@ pub unsafe extern "C" fn bignum_sqr_4_8(z: *mut u64, x: *const u64) {
         "adds x11, x11, x15",
         "adcs x12, x12, x14",
         "adc x13, x13, xzr",
+        // Let [a1;a0] = |[a3;a2] - [a1;a0]| be the absolute difference
         "subs x2, x2, x4",
         "sbcs x3, x3, x5",
         "csetm x14, cc",
@@ -84,10 +88,12 @@ pub unsafe extern "C" fn bignum_sqr_4_8(z: *mut u64, x: *const u64) {
         "subs x2, x2, x14",
         "eor x3, x3, x14",
         "sbc x3, x3, x14",
+        // Form H' = H + L_hi (which fits in 4 words)
         "adds x10, x10, x8",
         "adcs x11, x11, x9",
         "adcs x12, x12, xzr",
         "adc x13, x13, xzr",
+        // Let M = [d2;d1;a3;a2] = ([a3;a2] - [a1;a0])^2
         "umull x4, w2, w2",
         "lsr x9, x2, #32",
         "umull x5, w9, w9",
@@ -110,17 +116,20 @@ pub unsafe extern "C" fn bignum_sqr_4_8(z: *mut u64, x: *const u64) {
         "adds x5, x5, x8",
         "adcs x15, x15, x14",
         "adc x16, x16, xzr",
+        // Now form (2^64 + 1) * (H'::L), with a bit of carry-shortening
         "adds x8, x6, x10",
         "adcs x9, x7, x11",
         "adcs x10, x10, x12",
         "adcs x11, x11, x13",
         "csetm x14, cc",
+        // Subtract the middle term M
         "subs x8, x8, x4",
         "sbcs x9, x9, x5",
         "sbcs x10, x10, x15",
         "sbcs x11, x11, x16",
         "adcs x12, x12, x14",
         "adc x13, x13, x14",
+        // Store back
         "stp x6, x7, [x0]",
         "stp x8, x9, [x0, 16]",
         "stp x10, x11, [x0, 32]",

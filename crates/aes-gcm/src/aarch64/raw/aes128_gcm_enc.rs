@@ -199,7 +199,9 @@ pub unsafe extern "C" fn aes128_gcm_enc(r#in: *const u8, len_bits: u64, out: *mu
         "movi v7.8b, #0xc2",
         "shl d7, d7, #56",
         "3:",
+        // ===== SWP main loop, de-interleaved into clean B;A =====
         "cbz x1, 6f",
+        // A_1 prologue: produce group 1 keystream
         "add w14, w13, #3",
         "add w19, w13, #0",
         "add w24, w13, #2",
@@ -289,6 +291,7 @@ pub unsafe extern "C" fn aes128_gcm_enc(r#in: *const u8, len_bits: u64, out: *mu
         "sub x1, x1, #1",
         "cbz x1, 5f",
         "4:",
+        // S: interleaved SWP steady body {B_i; A_{i+1}}
         "ldr q0, [sp, #160]",
         "aese v9.16b, v25.16b",
         "aesmc v9.16b, v9.16b",
@@ -468,6 +471,7 @@ pub unsafe extern "C" fn aes128_gcm_enc(r#in: *const u8, len_bits: u64, out: *mu
         "sub x1, x1, #1",
         "cbnz x1, 4b",
         "5:",
+        // B_n epilogue
         "ldr q0, [sp, #160]",
         "aese v9.16b, v25.16b",
         "aesmc v9.16b, v9.16b",
@@ -565,6 +569,7 @@ pub unsafe extern "C" fn aes128_gcm_enc(r#in: *const u8, len_bits: u64, out: *mu
         "cbz x16, 8f",
         "7:",
         "ldp x22, x23, [x0], #16",
+        // Encrypt one block in counter mode
         "add w14, w13, #(0)",
         "rev w14, w14",
         "orr x14, x12, x14, lsl #32",
@@ -617,11 +622,16 @@ pub unsafe extern "C" fn aes128_gcm_enc(r#in: *const u8, len_bits: u64, out: *mu
         "sub x16, x16, #1",
         "cbnz x16, 7b",
         "8:",
+        // Return number of bytes processed
         "mov x0, x15",
+        // Store new authentication tag
         "rev64 v30.16b, v30.16b",
         "str q30, [x3]",
+        // Store updated counter
         "rev w14, w13",
         "str w14, [x4, #12]",
+        // Clear the counter-block slots, which also held plaintext XOR
+        // the last round key.
         "stp xzr, xzr, [sp, #160]",
         "stp xzr, xzr, [sp, #(160+16)]",
         "stp xzr, xzr, [sp, #(160+32)]",

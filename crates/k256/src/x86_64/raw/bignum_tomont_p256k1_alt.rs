@@ -34,7 +34,13 @@
 pub unsafe extern "sysv64" fn bignum_tomont_p256k1_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Since 2^256 == 4294968273 (mod p_256k1) we more or less just set
+        // m = 4294968273 then devolve to a variant of bignum_cmul_p256k1;
+        // the logic that q = h + 1 < 2^64 and hence doesn't wrap still holds
+        // since the multiplier 4294968273 is known to be much less than 2^64.
+        // We keep this constant in rcx throughout as it's used repeatedly.
         "mov rcx, 4294968273",
+        // Multiply, accumulating the result as 2^256 * h + [d3;d2;d1;d0]
         "mov rax, [rsi]",
         "mul rcx",
         "mov r8, rax",
@@ -53,12 +59,17 @@ pub unsafe extern "sysv64" fn bignum_tomont_p256k1_alt(z: *mut u64, x: *const u6
         "mul rcx",
         "add rsi, rax",
         "adc rdx, 0",
+        // Now the quotient estimate is q = h + 1, and then we do the reduction,
+        // writing z = [d3;d2;d1;d0], as z' = (2^256 * h + z) - q * p_256k1 =
+        // (2^256 * h + z) - q * (2^256 - 4294968273) = -2^256 + (z + 4294968273 * q)
         "lea rax, [rdx+1]",
         "mul rcx",
         "add r8, rax",
         "adc r9, rdx",
         "adc r10, 0",
         "adc rsi, 0",
+        // Because of the implicit -2^256, CF means >= 0 so z' is the answer; ~CF
+        // means z' < 0 so we add p_256k1, which in 4 digits means subtracting c.
         "mov rax, 0",
         "cmovc rcx, rax",
         "sub r8, rcx",

@@ -52,12 +52,19 @@ pub unsafe extern "sysv64" fn bignum_cdiv_exact(k: u64, z: *mut u64, n: u64, x: 
         "push r12",
         "push r13",
         "push r14",
+        // If k = 0 then there's nothing to be done
         "test rdi, rdi",
         "jz 4f",
+        // Move parameters that need a new home
         "mov r9, rdx",
         "mov r10, rcx",
+        // Let e be the number of trailing zeros in m (we can ignore m = 0)
         "bsf rcx, r8",
+        // Now just shift m right by e bits. So hereafter we can assume m is odd
+        // but we first need to shift the input right by e bits then divide by m.
         "shr r8, cl",
+        // Compute the negated modular inverse w with w * m + 1 == 0 (mod 2^64)
+        // This is essentially the same as word_negmodinv.
         "mov rax, r8",
         "mov r11, r8",
         "shl rax, 2",
@@ -81,8 +88,24 @@ pub unsafe extern "sysv64" fn bignum_cdiv_exact(k: u64, z: *mut u64, n: u64, x: 
         "mov edx, 1",
         "add rdx, rax",
         "imul r11, rdx",
+        // Consider x' = x + m and do a Montgomery reduction, keeping the cofactor z.
+        // This gives us x' + m * z = 2^{64k} * c where c <= m. Assuming x = m * y
+        // we then have m * y + m + m * z = 2^{64k} * c, i.e.
+        //
+        // m * (y + z + 1) = 2^{64k} * c
+        //
+        // This means m * (y + z + 1) == 0 (mod 2^{64k}), even when we truncate
+        // x to k digits (if in fact k < n). Since m is odd, it's coprime to
+        // 2^{64k} so we can cancel and get y + z + 1 == 0 (mod 2^{64k}), and
+        // hence using logical complement y == ~z (mod 2^{64k}). Thus we can
+        // write back the logical complements of the cofactor as the answer.
+        // Start with carry word c = m to make the initial tweak x' = x + m.
         "mov r13, r8",
         "xor ebx, ebx",
+        // Unless n = 0, preload the zeroth digit and bump up the x pointer by
+        // 8 and n down by 1, to ease indexing and comparison using the same
+        // variable i in the main loop. When n = 0 we leave it alone, as the
+        // comparison i < n will always fail and the x pointer is unused.
         "xor r12, r12",
         "test r9, r9",
         "jz 2f",
@@ -90,6 +113,7 @@ pub unsafe extern "sysv64" fn bignum_cdiv_exact(k: u64, z: *mut u64, n: u64, x: 
         "add r10, 8",
         "dec r9",
         "2:",
+        // Load the next digit up to get [t,d] then shift right e places
         "xor r14, r14",
         "cmp rbx, r9",
         "jnc 3f",
@@ -99,6 +123,9 @@ pub unsafe extern "sysv64" fn bignum_cdiv_exact(k: u64, z: *mut u64, n: u64, x: 
         "add r12, r13",
         "sbb r13, r13",
         "neg r13",
+        // Now the effective sum is [c,a] where the carry-in has been absorbed.
+        // Do the main Montgomery step with the (odd) m, writing back ~q. Finally
+        // set d to the next digit ready for the following iteration.
         "mov rax, r11",
         "imul rax, r12",
         "not rax",

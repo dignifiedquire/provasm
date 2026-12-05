@@ -65,11 +65,18 @@ macro_rules! table_offset {
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_x25519base_byte(res: *mut u8, scalar: *const u8) {
     core::arch::naked_asm!(
+        // Save regs and make room for temporaries
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "sub sp, sp, #(14*32+0)",
+        // Move the output pointer to a stable place
         "mov x23, x0",
+        // Copy the input scalar to its local variable while mangling it.
+        // In principle the mangling is into 01xxx...xxx000, but actually
+        // we only clear the top two bits so 00xxx...xxxxxx. The additional
+        // 2^254 * G is taken care of by the starting value for the addition
+        // chain below, while we never look at the three low bits at all.
         "ldrb w10, [x1]",
         "ldrb w0, [x1, #1]",
         "orr x10, x10, x0, lsl #8",
@@ -133,6 +140,16 @@ pub unsafe extern "C" fn curve25519_x25519base_byte(res: *mut u8, scalar: *const
         "orr x13, x13, x0, lsl #56",
         "bic x13, x13, #0xc000000000000000",
         "stp x12, x13, [sp, #(0*32)+16]",
+        // The main part of the computation is on the edwards25519 curve in
+        // extended-projective coordinates (X,Y,Z,T), representing a point
+        // (x,y) via x = X/Z, y = Y/Z and x * y = T/Z (so X * Y = T * Z).
+        // Only at the very end do we translate back to curve25519. So G
+        // below means the generator within edwards25519 corresponding to
+        // (9,...) for curve25519, via the standard isomorphism.
+        //
+        // Initialize accumulator "acc" to either (2^254 + 8) * G or just 2^254 * G
+        // depending on bit 3 of the scalar, the only nonzero bit of the bottom 4.
+        // Thus, we have effectively dealt with bits 0, 1, 2, 3, 254 and 255.
         "ldr x0, [sp, #(0*32)]",
         "ands xzr, x0, #8",
         concat!("adrp x19, ", table_page!()),
@@ -170,10 +187,27 @@ pub unsafe extern "C" fn curve25519_x25519base_byte(res: *mut u8, scalar: *const
         "csel x0, x0, x2, eq",
         "csel x1, x1, x3, eq",
         "stp x0, x1, [sp, #(4*32)+7*16]",
+        // The counter "i" tracks the bit position for which the scalar has
+        // already been absorbed, starting at 4 and going up in chunks of 4.
+        //
+        // The pointer "tab" points at the current block of the table for
+        // multiples (2^i * j) * G at the current bit position i; 1 <= j <= 8.
+        //
+        // The bias is always either 0 and 1 and needs to be added to the
+        // partially processed scalar implicitly. This is used to absorb 4 bits
+        // of scalar per iteration from 3-bit table indexing by exploiting
+        // negation: (16 * h + l) * G = (16 * (h + 1) - (16 - l)) * G is used
+        // when l >= 9. Note that we can't have any bias left over at the
+        // end because of the clearing of bit 255 of the scalar, meaning the
+        // l >= 9 case cannot arise on the last iteration.
         "mov x20, 4",
         "add x19, x19, #192",
         "mov x21, xzr",
+        // Start of the main loop, repeated 63 times for i = 4, 8, ..., 252
         "2:",
+        // Look at the next 4-bit field "bf", adding the previous bias as well.
+        // Choose the table index "ix" as bf when bf <= 8 and 16 - bf for bf >= 9,
+        // setting the bias to 1 for the next iteration in the latter case.
         "lsr x0, x20, #6",
         "ldr x2, [sp, x0, lsl #3]",
         "lsr x2, x2, x20",
@@ -185,6 +219,10 @@ pub unsafe extern "C" fn curve25519_x25519base_byte(res: *mut u8, scalar: *const
         "sub x0, x0, x22",
         "cmp x21, xzr",
         "csel x22, x0, x22, ne",
+        // Perform constant-time lookup in the table to get element number "ix".
+        // The table entry for the affine point (x,y) is actually a triple
+        // (y - x,x + y,2 * d * x * y) to precompute parts of the addition.
+        // Note that "ix" can be 0, so we set up the appropriate identity first.
         "mov x0, #1",
         "mov x1, xzr",
         "mov x2, xzr",
@@ -357,6 +395,22 @@ pub unsafe extern "C" fn curve25519_x25519base_byte(res: *mut u8, scalar: *const
         "csel x10, x10, x12, ne",
         "csel x11, x11, x13, ne",
         "add x19, x19, #96",
+        // We now have the triple from the table in registers as follows
+        //
+        // [x3;x2;x1;x0] = y - x
+        // [x7;x6;x5;x4] = x + y
+        // [x11;x10;x9;x8] = 2 * d * x * y
+        //
+        // In case bias = 1 we need to negate this. For Edwards curves
+        // -(x,y) = (-x,y), i.e. we need to negate the x coordinate.
+        // In this processed encoding, that amounts to swapping the
+        // first two fields and negating the third.
+        //
+        // The optional negation here also pretends bias = 0 whenever
+        // ix = 0 so that it doesn't need to handle the case of zero
+        // inputs, since no non-trivial table entries are zero. Note
+        // that in the zero case the whole negation is trivial, and
+        // so indeed is the swapping.
         "cmp x21, #0",
         "csel x12, x0, x4, eq",
         "csel x13, x1, x5, eq",
@@ -385,6 +439,12 @@ pub unsafe extern "C" fn curve25519_x25519base_byte(res: *mut u8, scalar: *const
         "csel x2, x2, x10, ne",
         "csel x3, x3, x11, ne",
         "stp x2, x3, [sp, #(1*32)+80]",
+        // Extended-projective and precomputed mixed addition.
+        // This is effectively the same as calling the standalone
+        // function edwards25519_pepadd(acc,acc,tabent), but we
+        // only retain slightly weaker normalization < 2 * p_25519
+        // throughout the inner loop, so the computation is
+        // slightly different, and faster overall.
         "ldp x3, x4, [sp, #(6*32)]",
         "adds x3, x3, x3",
         "adcs x4, x4, x4",
@@ -1699,9 +1759,34 @@ pub unsafe extern "C" fn curve25519_x25519base_byte(res: *mut u8, scalar: *const
         "adc x10, x10, x3",
         "stp x7, x8, [sp, #(7*32)]",
         "stp x9, x10, [sp, #(7*32)+16]",
+        // End of the main loop; move on by 4 bits.
         "add x20, x20, 4",
         "cmp x20, 256",
         "bcc 2b",
+        // Now we need to translate from Edwards curve edwards25519 back
+        // to the Montgomery form curve25519. The mapping in the affine
+        // representations is
+        //
+        // (x,y) |-> ((1 + y) / (1 - y), c * (1 + y) / ((1 - y) * x))
+        //
+        // For x25519, we only need the x coordinate, and we compute this as
+        //
+        // (1 + y) / (1 - y) = (x + x * y) / (x - x * y)
+        // = (X/Z + T/Z) / (X/Z - T/Z)
+        // = (X + T) / (X - T)
+        // = (X + T) * inverse(X - T)
+        //
+        // We could equally well use (Z + Y) / (Z - Y), but the above has the
+        // same cost, and it more explicitly forces zero output whenever X = 0,
+        // regardless of how the modular inverse behaves on zero inputs. In
+        // the present setting (base point 9, mangled scalar) that doesn't
+        // really matter anyway since X = 0 never arises, but it seems a
+        // little bit tidier. Note that both Edwards point (0,1) which maps to
+        // the Montgomery point at infinity, and Edwards (0,-1) which maps to
+        // Montgomery (0,0) [this is the 2-torsion point] are both by definition
+        // mapped to 0 by the X coordinate mapping used to define curve25519.
+        //
+        // First the addition and subtraction:
         "ldp x3, x4, [sp, #(4*32)]",
         "ldp x7, x8, [sp, #(7*32)]",
         "adds x3, x3, x7",
@@ -1734,8 +1819,17 @@ pub unsafe extern "C" fn curve25519_x25519base_byte(res: *mut u8, scalar: *const
         "sbc x8, x8, xzr",
         "stp x5, x6, [sp, #(10*32)]",
         "stp x7, x8, [sp, #(10*32)+16]",
+        // Prepare to call the modular inverse function to get t0 = 1/t2
+        // Note that this works for the weakly normalized z_3 equally well.
+        // The non-coprime case z_3 == 0 (mod p_25519) cannot arise anyway.
         "add x0, sp, #(8*32)",
         "add x1, sp, #(10*32)",
+        // Inline copy of bignum_inv_p25519, identical except for stripping out
+        // the prologue and epilogue saving and restoring registers and making
+        // and reclaiming room on the stack. For more details and explanations see
+        // "arm/curve25519/bignum_inv_p25519.S". Note that the stack it uses for
+        // its own temporaries is 128 bytes, so it has no effect on variables
+        // that are needed in the rest of our computation here: res, t0, t1, t2.
         "mov x20, x0",
         "mov x10, #0xffffffffffffffed",
         "mov x11, #0xffffffffffffffff",
@@ -2764,6 +2858,10 @@ pub unsafe extern "C" fn curve25519_x25519base_byte(res: *mut u8, scalar: *const
         "mov x4, x20",
         "stp x0, x1, [x4]",
         "stp x2, x5, [x4, #16]",
+        // The final result is (X + T) / (X - T)
+        // This is the only operation in the whole computation that
+        // fully reduces modulo p_25519 since now we want the canonical
+        // answer as output.
         "ldp x3, x4, [sp, #(9*32)]",
         "ldp x5, x6, [sp, #(8*32)]",
         "umull x7, w3, w5",
@@ -3006,6 +3104,7 @@ pub unsafe extern "C" fn curve25519_x25519base_byte(res: *mut u8, scalar: *const
         "strb w13, [x23, #(0*32)+30]",
         "lsr x13, x13, #8",
         "strb w13, [x23, #(0*32)+31]",
+        // Restore stack and registers
         "add sp, sp, #(14*32+0)",
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",

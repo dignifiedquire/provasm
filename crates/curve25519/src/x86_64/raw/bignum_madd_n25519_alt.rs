@@ -48,12 +48,16 @@
 pub unsafe extern "sysv64" fn bignum_madd_n25519_alt(z: *mut u64, x: *const u64, y: *const u64, c: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save some additional registers for use
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // First compute [r15;r14;r13;r12;r11;r10;r9;r8] = x * y + c. This inserts
+        // some addition terms for c into a core Comba multiplier similar to
+        // the start of bignum_mul_p256k1_alt.
         "mov rbp, rdx",
         "mov rax, [rsi]",
         "mul QWORD PTR [rbp]",
@@ -146,6 +150,7 @@ pub unsafe extern "sysv64" fn bignum_madd_n25519_alt(z: *mut u64, x: *const u64,
         "mul QWORD PTR [rbp+0x18]",
         "add r14, rax",
         "adc r15, rdx",
+        // Now do the modular reduction and write back
         "mov rbx, r15",
         "shr rbx, 60",
         "shl r15, 4",
@@ -293,6 +298,7 @@ pub unsafe extern "sysv64" fn bignum_madd_n25519_alt(z: *mut u64, x: *const u64,
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

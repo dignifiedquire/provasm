@@ -62,11 +62,19 @@
 pub unsafe extern "C" fn sha3_keccak_f1600_alt(a: *mut u64, rc: *const u64) {
     core::arch::naked_asm!(
         ".arch armv8.4-a+sha3",
+        // This is very similar to the vector code in the mlkem-native
+        // repository here:
+        //
+        //
+        // The main difference is the use of ldp/stp dx,dy in place of
+        // ld2, the variant used being currently unsupported by the
+        // s2n-bignum formal model.
         "sub sp, sp, #(64+0)",
         "stp d8, d9, [sp, #(0+0)]",
         "stp d10, d11, [sp, #(16+0)]",
         "stp d12, d13, [sp, #(32+0)]",
         "stp d14, d15, [sp, #(48+0)]",
+        // Load the Keccak initial state into registers Q0..Q24
         "ldp d0, d1, [x0]",
         "ldp d2, d3, [x0, #0x10]",
         "ldp d4, d5, [x0, #0x20]",
@@ -80,6 +88,7 @@ pub unsafe extern "C" fn sha3_keccak_f1600_alt(a: *mut u64, rc: *const u64) {
         "ldp d20, d21, [x0, #0xa0]",
         "ldp d22, d23, [x0, #0xb0]",
         "ldr d24, [x0, #0xc0]",
+        // Now 24 rounds of the iteration
         "mov x2, #24",
         "2:",
         "eor3 v30.16b, v0.16b, v5.16b, v10.16b",
@@ -151,6 +160,7 @@ pub unsafe extern "C" fn sha3_keccak_f1600_alt(a: *mut u64, rc: *const u64) {
         "eor v0.16b, v0.16b, v31.16b",
         "sub x2, x2, #0x1",
         "cbnz x2, 2b",
+        // Store back the state
         "stp d0, d1, [x0]",
         "stp d2, d3, [x0, #0x10]",
         "stp d4, d5, [x0, #0x20]",
@@ -164,6 +174,7 @@ pub unsafe extern "C" fn sha3_keccak_f1600_alt(a: *mut u64, rc: *const u64) {
         "stp d20, d21, [x0, #0xa0]",
         "stp d22, d23, [x0, #0xb0]",
         "str d24, [x0, #0xc0]",
+        // Restore registers and return
         "ldp d8, d9, [sp, #(0+0)]",
         "ldp d10, d11, [sp, #(16+0)]",
         "ldp d12, d13, [sp, #(32+0)]",

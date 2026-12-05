@@ -38,6 +38,8 @@
 pub unsafe extern "sysv64" fn bignum_add_p25519(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Add as [d3; d2; d1; d0] = x + y; since we assume x, y < 2^255 - 19
+        // this sum fits in 256 bits.
         "mov r8, [rsi]",
         "add r8, [rdx]",
         "mov r9, [rsi+8]",
@@ -46,6 +48,8 @@ pub unsafe extern "sysv64" fn bignum_add_p25519(z: *mut u64, x: *const u64, y: *
         "adc r10, [rdx+16]",
         "mov r11, [rsi+24]",
         "adc r11, [rdx+24]",
+        // Now x + y >= 2^255 - 19 <=> x + y + 19 >= 2^255.
+        // Form [c3; c2; c1; c0] = (x + y) + 19
         "mov eax, 19",
         "xor ecx, ecx",
         "xor esi, esi",
@@ -54,11 +58,15 @@ pub unsafe extern "sysv64" fn bignum_add_p25519(z: *mut u64, x: *const u64, y: *
         "adc rcx, r9",
         "adc rsi, r10",
         "adc rdx, r11",
+        // Test the top bit to see if this is >= 2^255, and clear it as a masking
+        // so that in that case the result is exactly (x + y) - (2^255 - 19).
+        // Then select the output according to that top bit as that or just x + y.
         "btr rdx, 63",
         "cmovc r8, rax",
         "cmovc r9, rcx",
         "cmovc r10, rsi",
         "cmovc r11, rdx",
+        // Store the result
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",

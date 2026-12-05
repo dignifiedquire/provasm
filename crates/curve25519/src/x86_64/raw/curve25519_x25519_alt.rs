@@ -63,6 +63,7 @@
 pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers, make room for temps, preserve input arguments.
         "push rbx",
         "push rbp",
         "push r12",
@@ -70,7 +71,16 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "push r14",
         "push r15",
         "sub rsp, 13*32",
+        // Move the output pointer to a stable place
         "mov QWORD PTR [rsp+12*32], rdi",
+        // Copy the inputs to the local variables with minimal mangling:
+        //
+        // - The scalar is in principle turned into 01xxx...xxx000 but
+        // in the structure below the special handling of these bits is
+        // explicit in the main computation; the scalar is just copied.
+        //
+        // - The point x coord is reduced mod 2^255 by masking off the
+        // top bit. In the main loop we only need reduction < 2 * p_25519.
         "mov rax, [rsi]",
         "mov [rsp], rax",
         "mov rax, [rsi+8]",
@@ -88,6 +98,12 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+40], r9",
         "mov [rsp+48], r10",
         "mov [rsp+56], r11",
+        // Initialize with explicit doubling in order to handle set bit 254.
+        // Set swap = 1 and (xm,zm) = (x,1) then double as (xn,zn) = 2 * (x,1).
+        // We use the fact that the point x coordinate is still in registers.
+        // Since zm = 1 we could do the doubling with an operation count of
+        // 2 * S + M instead of 2 * S + 2 * M, but it doesn't seem worth
+        // the slight complication arising from a different linear combination.
         "mov eax, 1",
         "mov QWORD PTR [rsp+12*32+16], rax",
         "mov [rsp+256], r8",
@@ -651,9 +667,13 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(7*32)+0x8], r9",
         "mov [rsp+(7*32)+0x10], r10",
         "mov [rsp+(7*32)+0x18], r11",
+        // The main loop over unmodified bits from i = 253, ..., i = 3 (inclusive).
+        // This is a classic Montgomery ladder, with the main coordinates only
+        // reduced mod 2 * p_25519, some intermediate results even more loosely.
         "mov eax, 253",
         "mov QWORD PTR [rsp+12*32+8], rax",
         "2:",
+        // sm = xm + zm; sn = xn + zn; dm = xm - zm; dn = xn - zn
         "mov r8, [rsp+(8*32)]",
         "xor ebx, ebx",
         "sub r8, [rsp+(3*32)]",
@@ -730,6 +750,7 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(3*32)+0x8], r9",
         "mov [rsp+(3*32)+0x10], r10",
         "mov [rsp+(3*32)+0x18], r11",
+        // DOUBLING: mux d = xt - zt and s = xt + zt for appropriate choice of (xt,zt)
         "mov rdx, QWORD PTR [rsp+12*32+8]",
         "mov rcx, rdx",
         "shr rdx, 6",
@@ -770,6 +791,7 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov rcx, [rsp+(4*32)+24]",
         "cmovz rax, rcx",
         "mov [rsp+(10*32)+24], rax",
+        // ADDING: dmsn = dm * sn; dnsm = sm * dn
         "mov rax, [rsp+(3*32)]",
         "mul QWORD PTR [rsp+(5*32)]",
         "mov r8,rax",
@@ -996,6 +1018,7 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(6*32)+0x10], r10",
         "mov [rsp+(6*32)+0x18], r11",
         "mov [rsp+(6*32)+0x20], r12",
+        // DOUBLING: d = (xt - zt)^2
         "mov rax, [rsp+(11*32)]",
         "mul rax",
         "mov r8,rax",
@@ -1105,6 +1128,8 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(11*32)+0x8], r9",
         "mov [rsp+(11*32)+0x10], r10",
         "mov [rsp+(11*32)+0x18], r11",
+        // ADDING: dpro = (dmsn - dnsm)^2, spro = (dmsn + dnsm)^2
+        // DOUBLING: s = (xt + zt)^2
         "mov r8, [rsp+(6*32)]",
         "sub r8, [rsp+(8*32)]",
         "mov r9, [rsp+(6*32)+8]",
@@ -1375,6 +1400,7 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(3*32)+0x8], r9",
         "mov [rsp+(3*32)+0x10], r10",
         "mov [rsp+(3*32)+0x18], r11",
+        // DOUBLING: p = 4 * xt * zt = s - d
         "mov r8, [rsp+(10*32)]",
         "xor ebx, ebx",
         "sub r8, [rsp+(11*32)]",
@@ -1394,6 +1420,7 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(6*32)+8], r9",
         "mov [rsp+(6*32)+16], r10",
         "mov [rsp+(6*32)+24], rax",
+        // ADDING: xm' = (dmsn + dnsm)^2
         "mov rax, [rsp+(8*32)]",
         "mul rax",
         "mov r8,rax",
@@ -1503,6 +1530,7 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(8*32)+0x8], r9",
         "mov [rsp+(8*32)+0x10], r10",
         "mov [rsp+(8*32)+0x18], r11",
+        // DOUBLING: e = 121666 * p + d
         "mov rsi,0x1db42",
         "mov rax,[rsp+(6*32)]",
         "mul rsi",
@@ -1540,6 +1568,7 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(5*32)+0x8], r9",
         "mov [rsp+(5*32)+0x10], r10",
         "mov [rsp+(5*32)+0x18], r11",
+        // DOUBLING: xn' = (xt + zt)^2 * (xt - zt)^2 = s * d
         "mov rax, [rsp+(10*32)]",
         "mul QWORD PTR [rsp+(11*32)]",
         "mov r8,rax",
@@ -1660,6 +1689,8 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(10*32)+0x8], r9",
         "mov [rsp+(10*32)+0x10], r10",
         "mov [rsp+(10*32)+0x18], r11",
+        // DOUBLING: zn' = (4 * xt * zt) * ((xt - zt)^2 + 121666 * (4 * xt * zt))
+        // = p * (d + 121666 * p)
         "mov rax, [rsp+(6*32)]",
         "mul QWORD PTR [rsp+(5*32)]",
         "mov r8,rax",
@@ -1780,6 +1811,7 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(7*32)+0x8], r9",
         "mov [rsp+(7*32)+0x10], r10",
         "mov [rsp+(7*32)+0x18], r11",
+        // ADDING: zm' = x * (dmsn - dnsm)^2
         "mov rax, [rsp+(3*32)]",
         "mul QWORD PTR [rsp+(1*32)]",
         "mov r8,rax",
@@ -1900,11 +1932,15 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(3*32)+0x8], r9",
         "mov [rsp+(3*32)+0x10], r10",
         "mov [rsp+(3*32)+0x18], r11",
+        // Loop down as far as 3 (inclusive)
         "mov rax, QWORD PTR [rsp+12*32+8]",
         "sub rax, 1",
         "mov QWORD PTR [rsp+12*32+8], rax",
         "cmp rax, 3",
         "jnc 2b",
+        // Multiplex directly into (xn,zn) then do three pure doubling steps;
+        // this accounts for the implicit zeroing of the three lowest bits
+        // of the scalar.
         "mov rdx, QWORD PTR [rsp+12*32+16]",
         "test rdx, rdx",
         "mov rax, [rsp+(8*32)]",
@@ -3595,8 +3631,16 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rsp+(7*32)+0x8], r9",
         "mov [rsp+(7*32)+0x10], r10",
         "mov [rsp+(7*32)+0x18], r11",
+        // The projective result of the scalar multiplication is now (xn,zn).
+        // Prepare to call the modular inverse function to get zn' = 1/zn
         "lea rdi, [rsp+224]",
         "lea rsi, [rsp+224]",
+        // Inline copy of bignum_inv_p25519, identical except for stripping out
+        // the prologue and epilogue saving and restoring registers and making
+        // and reclaiming room on the stack. For more details and explanations see
+        // "x86/curve25519/bignum_inv_p25519.S". Note that the stack it uses for
+        // its own temporaries is 208 bytes, so it has no effect on variables
+        // that are needed in the rest of our computation here: res, xn and zn.
         "mov [rsp+0xc0], rdi",
         "xor eax, eax",
         "lea rcx, [rax-0x13]",
@@ -4942,6 +4986,11 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rdi+0x8], r13",
         "mov [rdi+0x10], r14",
         "mov [rdi+0x18], r15",
+        // Now the result is xn * (1/zn), fully reduced modulo p.
+        // Note that in the degenerate case zn = 0 (mod p_25519), the
+        // modular inverse code above will produce 1/zn = 0, giving
+        // the correct overall X25519 result of zero for the point at
+        // infinity.
         "mov rbp, QWORD PTR [rsp+12*32]",
         "mov rax, [rsp+(10*32)]",
         "mul QWORD PTR [rsp+(7*32)]",
@@ -5072,6 +5121,7 @@ pub unsafe extern "sysv64" fn curve25519_x25519_alt(res: *mut u64, scalar: *cons
         "mov [rbp+0+0x8],r9",
         "mov [rbp+0+0x10],r10",
         "mov [rbp+0+0x18],r11",
+        // Restore stack and registers
         "add rsp, 13*32",
         "pop r15",
         "pop r14",

@@ -37,7 +37,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mul_6_12_alt(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Save more registers
         "stp x19, x20, [sp, #-16]!",
+        // Load operands and set up row 0 = [u6;...;u0] = a0 * [b5;...;b0]
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x2]",
         "mul x12, x3, x5",
@@ -60,6 +62,7 @@ pub unsafe extern "C" fn bignum_mul_6_12_alt(z: *mut u64, x: *const u64, y: *con
         "umulh x19, x3, x10",
         "adcs x17, x17, x11",
         "adc x19, x19, xzr",
+        // Row 1 = [u7;...;u0] = [a1;a0] * [b5;...;b0]
         "mul x11, x4, x5",
         "adds x13, x13, x11",
         "mul x11, x4, x6",
@@ -86,6 +89,7 @@ pub unsafe extern "C" fn bignum_mul_6_12_alt(z: *mut u64, x: *const u64, y: *con
         "umulh x11, x4, x10",
         "adc x20, x20, x11",
         "stp x12, x13, [x0]",
+        // Row 2 = [u8;...;u0] = [a2;a1;a0] * [b5;...;b0]
         "ldp x3, x4, [x1, #16]",
         "mul x11, x3, x5",
         "adds x14, x14, x11",
@@ -112,6 +116,7 @@ pub unsafe extern "C" fn bignum_mul_6_12_alt(z: *mut u64, x: *const u64, y: *con
         "adcs x20, x20, x11",
         "umulh x11, x3, x10",
         "adc x12, x12, x11",
+        // Row 3 = [u9;...;u0] = [a3;a2;a1;a0] * [b5;...;b0]
         "mul x11, x4, x5",
         "adds x15, x15, x11",
         "mul x11, x4, x6",
@@ -138,6 +143,7 @@ pub unsafe extern "C" fn bignum_mul_6_12_alt(z: *mut u64, x: *const u64, y: *con
         "umulh x11, x4, x10",
         "adc x13, x13, x11",
         "stp x14, x15, [x0, #16]",
+        // Row 4 = [u10;...;u0] = [a4;a3;a2;a1;a0] * [b5;...;b0]
         "ldp x3, x4, [x1, #32]",
         "mul x11, x3, x5",
         "adds x16, x16, x11",
@@ -164,6 +170,7 @@ pub unsafe extern "C" fn bignum_mul_6_12_alt(z: *mut u64, x: *const u64, y: *con
         "adcs x13, x13, x11",
         "umulh x11, x3, x10",
         "adc x14, x14, x11",
+        // Row 5 = [u11;...;u0] = [a5;a4;a3;a2;a1;a0] * [b5;...;b0]
         "mul x11, x4, x5",
         "adds x17, x17, x11",
         "mul x11, x4, x6",
@@ -190,9 +197,11 @@ pub unsafe extern "C" fn bignum_mul_6_12_alt(z: *mut u64, x: *const u64, y: *con
         "umulh x11, x4, x10",
         "adc x15, x15, x11",
         "stp x16, x17, [x0, #32]",
+        // Store back remaining digits of final result
         "stp x19, x20, [x0, #48]",
         "stp x12, x13, [x0, #64]",
         "stp x14, x15, [x0, #80]",
+        // Restore registers and return
         "ldp x19, x20, [sp], #16",
         "ret",
     )

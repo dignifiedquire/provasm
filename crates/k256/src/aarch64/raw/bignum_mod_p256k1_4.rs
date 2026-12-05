@@ -32,18 +32,25 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_p256k1_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the inputs as [d3;d2;d1;d0] and let d be an AND of [d3;d2;d1] to
+        // condense the comparison below.
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "and x6, x3, x4",
         "and x6, x6, x5",
+        // Compare x >= p_256k1 = 2^256 - 4294968273 using condensed carry:
+        // we get a carry from the lowest digit and all other digits are 1.
+        // We end up with c and d as adjusted digits for x - p_256k1 if so.
         "mov x7, #977",
         "orr x7, x7, #0x100000000",
         "adds x7, x7, x2",
         "adcs x6, x6, xzr",
+        // If indeed x >= p_256k1 then x := x - p_256k1, using c and d
         "csel x2, x2, x7, cc",
         "csel x3, x3, x6, cc",
         "csel x4, x4, x6, cc",
         "csel x5, x5, x6, cc",
+        // Store the end result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

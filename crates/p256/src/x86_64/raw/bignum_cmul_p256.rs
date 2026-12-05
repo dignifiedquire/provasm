@@ -39,8 +39,10 @@
 pub unsafe extern "sysv64" fn bignum_cmul_p256(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Shuffle inputs (since we want multiplier in rdx)
         "mov rcx, rdx",
         "mov rdx, rsi",
+        // Multiply, accumulating the result as 2^256 * h + [d3;d2;d1;d0]
         "mulx r8, rsi, [rcx]",
         "mulx r9, rax, [rcx+8]",
         "add r8, rax",
@@ -49,6 +51,10 @@ pub unsafe extern "sysv64" fn bignum_cmul_p256(z: *mut u64, c: u64, x: *const u6
         "mulx r11,rax, [rcx+24]",
         "adc r10, rax",
         "adc r11, 0",
+        // Writing the product as z = 2^256 * h + 2^192 * d3 + t = 2^192 * hl + t, our
+        // intended quotient approximation is (hl + hl>>32 + 1)>>64. Note that by
+        // hypothesis our product is <= (2^64 - 1) * (p_256 - 1), so there is no need
+        // to max this out to avoid wrapping.
         "mov rax, r11",
         "shld rax, r10, 32",
         "mov rdx, r11",
@@ -57,6 +63,9 @@ pub unsafe extern "sysv64" fn bignum_cmul_p256(z: *mut u64, c: u64, x: *const u6
         "sub rcx, 1",
         "adc rax, r10",
         "adc rdx, r11",
+        // Now compute the initial pre-reduced result z - p_256 * q
+        // = z - (2^256 - 2^224 + 2^192 + 2^96 - 1) * q
+        // = z - 2^192 * 0xffffffff00000001 * q - 2^64 * 0x0000000100000000 * q + q
         "add rsi, rdx",
         "mov rax, 0x0000000100000000",
         "mulx rcx, rax, rax",
@@ -68,6 +77,9 @@ pub unsafe extern "sysv64" fn bignum_cmul_p256(z: *mut u64, c: u64, x: *const u6
         "mulx rcx, rax, rax",
         "sbb r10, rax",
         "sbb r11, rcx",
+        // Now our top word h is either zero or all 1s, and we use this to discriminate
+        // whether a correction is needed because our result is negative, as a bitmask
+        // Do a masked addition of p_256 and write back
         "mov eax, 0x00000000ffffffff",
         "and rax, r11",
         "xor rcx, rcx",

@@ -38,11 +38,15 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_deamont_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load all the inputs
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "ldp x6, x7, [x1, #32]",
         "ldp x8, x9, [x1, #48]",
         "ldr x10, [x1, #64]",
+        // Stash the lowest 55 bits at the top of c, then shift the whole 576-bit
+        // input right by 9*64 - 521 = 576 - 521 = 55 bits. As this is done,
+        // accumulate an AND of words d0..d6.
         "lsl x11, x2, #9",
         "extr x2, x3, x2, #55",
         "extr x3, x4, x3, #55",
@@ -59,12 +63,18 @@ pub unsafe extern "C" fn bignum_deamont_p521(z: *mut u64, x: *const u64) {
         "and x12, x12, x8",
         "extr x9, x10, x9, #55",
         "lsr x10, x10, #55",
+        // Now writing x = 2^55 * h + l (so here [d8;..d0] = h and c = 2^9 * l)
+        // we want (h + 2^{521-55} * l) mod p_521 = s mod p_521. Since s < 2 * p_521
+        // this is just "if s >= p_521 then s - p_521 else s". First get
+        // CF <=> s >= p_521, creating the digits [h,l] to add for the l part.
         "adds xzr, x12, #1",
         "lsl x12, x11, #9",
         "adcs xzr, x9, x12",
         "orr x10, x10, #~0x1FF",
         "lsr x11, x11, #55",
         "adcs xzr, x10, x11",
+        // Now the result = s mod p_521 = (if s >= p_521 then s - p_521 else s) =
+        // (s + CF) mod 2^521. So do the addition inheriting the carry-in.
         "adcs x2, x2, xzr",
         "adcs x3, x3, xzr",
         "adcs x4, x4, xzr",
@@ -75,6 +85,7 @@ pub unsafe extern "C" fn bignum_deamont_p521(z: *mut u64, x: *const u64) {
         "adcs x9, x9, x12",
         "adc x10, x10, x11",
         "and x10, x10, #0x1FF",
+        // Store back the result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "stp x6, x7, [x0, #32]",

@@ -36,12 +36,17 @@
 pub unsafe extern "sysv64" fn bignum_pow2(k: u64, z: *mut u64, n: u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // If k = 0 do nothing
         "test rdi, rdi",
         "jz 3f",
+        // Create the index n at which to write the nonzero word and the word w itself
+        // Note that the x86 manual explicitly says that shift counts are taken modulo
+        // the datasize, so we don't need to mask the lower 6 bits of n ourselves.
         "mov eax, 1",
         "mov rcx, rdx",
         "shl rax, cl",
         "shr rdx, 6",
+        // Now in a constant-time fashion set the n'th word to w and others to zero
         "xor rcx, rcx",
         "2:",
         "xor r8, r8",

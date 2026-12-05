@@ -32,10 +32,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sqr_8_16_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // It's convenient to have more registers to play with
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "stp x25, x26, [sp, #-16]!",
+        // Load all the elements as [a7;a6;a5;a4;a3;a2;a1;a0], set up an initial
+        // window [u8;u7;u6;u5;u4;u3;u2;u1] = 10 + 20 + 30 + 40 + 50 + 60 + 70
         "ldp x2, x3, [x1]",
         "mul x11, x2, x3",
         "umulh x12, x2, x3",
@@ -61,6 +64,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16_alt(z: *mut u64, x: *const u64) {
         "umulh x19, x2, x9",
         "adcs x17, x17, x10",
         "adc x19, x19, xzr",
+        // Add in the next diagonal = 21 + 31 + 41 + 51 + 61 + 71 + 54
         "mul x10, x3, x4",
         "adds x13, x13, x10",
         "mul x10, x3, x5",
@@ -90,6 +94,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16_alt(z: *mut u64, x: *const u64) {
         "umulh x21, x6, x7",
         "adds x20, x20, x10",
         "adc x21, x21, xzr",
+        // And the next one = 32 + 42 + 52 + 62 + 72 + 64 + 65
         "mul x10, x4, x5",
         "adds x15, x15, x10",
         "mul x10, x4, x6",
@@ -119,6 +124,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16_alt(z: *mut u64, x: *const u64) {
         "umulh x23, x7, x8",
         "adds x22, x22, x10",
         "adc x23, x23, xzr",
+        // And the final one = 43 + 53 + 63 + 73 + 74 + 75 + 76
         "mul x10, x5, x6",
         "adds x17, x17, x10",
         "mul x10, x5, x7",
@@ -148,6 +154,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16_alt(z: *mut u64, x: *const u64) {
         "umulh x25, x8, x9",
         "adds x24, x24, x10",
         "adc x25, x25, xzr",
+        // Double that, with u15 holding the top carry
         "adds x11, x11, x11",
         "adcs x12, x12, x12",
         "adcs x13, x13, x13",
@@ -163,6 +170,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16_alt(z: *mut u64, x: *const u64) {
         "adcs x24, x24, x24",
         "adcs x25, x25, x25",
         "cset x26, cs",
+        // Add the homogeneous terms 00 + 11 + 22 + 33 + 44 + 55 + 66 + 77
         "umulh x10, x2, x2",
         "mul x2, x2, x2",
         "adds x11, x11, x10",
@@ -194,6 +202,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16_alt(z: *mut u64, x: *const u64) {
         "adcs x25, x25, x10",
         "umulh x10, x9, x9",
         "adc x26, x26, x10",
+        // Store back final result
         "stp x2, x11, [x0]",
         "stp x12, x13, [x0, #16]",
         "stp x14, x15, [x0, #32]",
@@ -202,6 +211,7 @@ pub unsafe extern "C" fn bignum_sqr_8_16_alt(z: *mut u64, x: *const u64) {
         "stp x21, x22, [x0, #80]",
         "stp x23, x24, [x0, #96]",
         "stp x25, x26, [x0, #112]",
+        // Restore registers and return
         "ldp x25, x26, [sp], #16",
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",

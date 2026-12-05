@@ -54,6 +54,7 @@
 pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *const u64, pp: *const u64, b: u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers, make room for temps, preserve input arguments.
         "push rbx",
         "push rbp",
         "push r12",
@@ -64,6 +65,10 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "mov [rsp+(12*32)], rdi",
         "mov [rsp+(12*32)+8], rsi",
         "mov QWORD PTR [rsp+(12*32)+24], rcx",
+        // sm = xm + zm; sn = xn + zn; dm = xm - zm; dn = xn - zn
+        // The adds don't need any normalization as they're fed to muls
+        // Just make sure the subs fit in 4 digits. Keep pp in rdx
+        // here, after which we can forget about it.
         "mov r8, [rdx+(2*32)]",
         "sub r8, [rdx+(3*32)]",
         "mov r9, [rdx+(2*32)+8]",
@@ -122,6 +127,8 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "mov rax, [rdx+(2*32)+24]",
         "adc rax, [rdx+(3*32)+24]",
         "mov [rsp+(0*32)+24], rax",
+        // ADDING: dmsn = dm * sn; dnsm = sm * dn
+        // DOUBLING: mux d = xt - zt and s = xt + zt for appropriate choice of (xt,zt)
         "mov rax, [rsp+(2*32)]",
         "mul QWORD PTR [rsp+(1*32)]",
         "mov r8,rax",
@@ -382,6 +389,7 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "mov [rsp+(6*32)+0x10], r10",
         "mov [rsp+(6*32)+0x18], r11",
         "mov [rsp+(6*32)+0x20], r12",
+        // DOUBLING: d = (xt - zt)^2 normalized only to 4 digits
         "mov rax, [rsp+(9*32)]",
         "mul rax",
         "mov r8,rax",
@@ -491,6 +499,8 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "mov [rsp+(9*32)+0x8], r9",
         "mov [rsp+(9*32)+0x10], r10",
         "mov [rsp+(9*32)+0x18], r11",
+        // ADDING: dpro = (dmsn - dnsm)^2, spro = (dmsn + dnsm)^2
+        // DOUBLING: s = (xt + zt)^2, normalized only to 4 digits
         "mov r8, [rsp+(4*32)]",
         "sub r8, [rsp+(6*32)]",
         "mov r9, [rsp+(4*32)+8]",
@@ -761,6 +771,7 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "mov [rsp+(1*32)+0x8], r9",
         "mov [rsp+(1*32)+0x10], r10",
         "mov [rsp+(1*32)+0x18], r11",
+        // DOUBLING: p = 4 * xt * zt = s - d
         "mov r8, [rsp+(8*32)]",
         "xor ebx, ebx",
         "sub r8, [rsp+(9*32)]",
@@ -780,6 +791,7 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "mov [rsp+(10*32)+8], r9",
         "mov [rsp+(10*32)+16], r10",
         "mov [rsp+(10*32)+24], rax",
+        // ADDING: sumx = (dmsn + dnsm)^2
         "mov rax, [rsp+(6*32)]",
         "mul rax",
         "mov r8,rax",
@@ -898,6 +910,7 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "mov [rsp+(0*32)+0x8],r9",
         "mov [rsp+(0*32)+0x10],r10",
         "mov [rsp+(0*32)+0x18],r11",
+        // DOUBLING: e = 121666 * p + d
         "mov rsi,0x1db42",
         "mov rax,[rsp+(10*32)]",
         "mul rsi",
@@ -935,6 +948,7 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "mov [rsp+(3*32)+0x8], r9",
         "mov [rsp+(3*32)+0x10], r10",
         "mov [rsp+(3*32)+0x18], r11",
+        // DOUBLING: dubx = (xt + zt)^2 * (xt - zt)^2 = s * d
         "mov rax, [rsp+(8*32)]",
         "mul QWORD PTR [rsp+(9*32)]",
         "mov r8,rax",
@@ -1064,6 +1078,7 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "mov [rsp+(2*32)+0x8],r9",
         "mov [rsp+(2*32)+0x10],r10",
         "mov [rsp+(2*32)+0x18],r11",
+        // ADDING: sumz = x * (dmsn - dnsm)^2
         "mov rbp, [rsp+(12*32)+8]",
         "mov rax, [rsp+(1*32)]",
         "mul QWORD PTR [rbp+0]",
@@ -1194,6 +1209,8 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "mov [rsp+(1*32)+0x8],r9",
         "mov [rsp+(1*32)+0x10],r10",
         "mov [rsp+(1*32)+0x18],r11",
+        // DOUBLING: dubz = (4 * xt * zt) * ((xt - zt)^2 + 121666 * (4 * xt * zt))
+        // = p * (d + 121666 * p)
         "mov rax, [rsp+(10*32)]",
         "mul QWORD PTR [rsp+(3*32)]",
         "mov r8,rax",
@@ -1323,6 +1340,7 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "mov [rsp+(3*32)+0x8],r9",
         "mov [rsp+(3*32)+0x10],r10",
         "mov [rsp+(3*32)+0x18],r11",
+        // Multiplex the outputs
         "mov rax, QWORD PTR [rsp+(12*32)+24]",
         "mov rbp, [rsp+(12*32)]",
         "test rax, rax",
@@ -1382,6 +1400,7 @@ pub unsafe extern "sysv64" fn curve25519_ladderstep_alt(rr: *mut u64, point: *co
         "cmovnz rcx, rdx",
         "mov [rbp+32+24], rax",
         "mov [rbp+(3*32)+24], rcx",
+        // Restore stack and registers
         "add rsp, 13*32",
         "pop r15",
         "pop r14",

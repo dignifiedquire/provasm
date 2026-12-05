@@ -52,8 +52,12 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x30, [sp, #-16]!",
         "sub sp, sp, #(31*32+0)",
+        // Preserve the "res" and "point" input arguments. We load and process the
+        // scalar immediately so we don't bother preserving that input argument.
+        // Also, "point" is only needed early on and so its register gets re-used.
         "mov x19, x0",
         "mov x21, x2",
+        // Load the digits of group order n_256 = [x12;x13;x14;x15]
         "movz x12, #0x2551",
         "movk x12, #0xfc63, lsl #16",
         "movk x12, #0xcac2, lsl #32",
@@ -64,6 +68,7 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "movk x13, #0xbce6, lsl #48",
         "mov x14, #0xffffffffffffffff",
         "mov x15, #0xffffffff00000000",
+        // First, reduce the input scalar mod n_256, i.e. conditionally subtract n_256
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "subs x6, x2, x12",
@@ -74,6 +79,9 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "csel x3, x3, x7, cc",
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
+        // Now if the top bit of the reduced scalar is set, negate it mod n_256,
+        // i.e. do n |-> n_256 - n. Remember the sign as "sgn" so we can
+        // correspondingly negate the point below.
         "subs x6, x12, x2",
         "sbcs x7, x13, x3",
         "sbcs x8, x14, x4",
@@ -84,6 +92,8 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "csel x4, x4, x8, eq",
         "csel x5, x5, x9, eq",
         "cset x20, ne",
+        // In either case then add the recoding constant 0x08888...888 to allow
+        // signed digits.
         "mov x6, 0x8888888888888888",
         "adds x2, x2, x6",
         "adcs x3, x3, x6",
@@ -92,6 +102,8 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "adc x5, x5, x7",
         "stp x2, x3, [sp, #(0*32)]",
         "stp x4, x5, [sp, #(0*32)+16]",
+        // Set the tab[0] table entry to Montgomery-Jacobian point = 1 * P
+        // The z coordinate is just the Montgomery form of the constant 1.
         "add x0, sp, #(7*32)",
         "mov x1, x21",
         "bl 9f",
@@ -104,6 +116,7 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "mov x2, #0xffffffffffffffff",
         "mov x3, #0x00000000fffffffe",
         "stp x2, x3, [sp, #(7*32)+80]",
+        // If the top bit of the scalar was set, negate (y coordinate of) the point
         "ldp x4, x5, [sp, #(7*32)+32]",
         "ldp x6, x7, [sp, #(7*32)+48]",
         "mov x0, 0xffffffffffffffff",
@@ -120,6 +133,7 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "csel x7, x3, x7, ne",
         "stp x4, x5, [sp, #(7*32)+32]",
         "stp x6, x7, [sp, #(7*32)+48]",
+        // Compute and record tab[1] = 2 * p, ..., tab[7] = 8 * P
         "add x0, sp, #(7*32)+96*1",
         "add x1, sp, #(7*32)",
         "bl 13f",
@@ -144,6 +158,7 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "add x0, sp, #(7*32)+96*7",
         "add x1, sp, #(7*32)+96*3",
         "bl 13f",
+        // Initialize the accumulator as a table entry for top 4 bits (unrecoded)
         "ldr x14, [sp, #(0*32)+24]",
         "lsr x14, x14, #60",
         "mov x0, xzr",
@@ -326,6 +341,7 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "stp x8, x9, [sp, #(1*32)+64]",
         "stp x10, x11, [sp, #(1*32)+80]",
         "mov x20, #252",
+        // Main loop over size-4 bitfields: double 4 times then add signed digit
         "2:",
         "sub x20, x20, #4",
         "add x0, sp, #(1*32)",
@@ -347,6 +363,7 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "subs x14, x14, #8",
         "cset x16, lo",
         "cneg x14, x14, lo",
+        // Conditionally select the table entry tab[i-1] = i * P in constant time
         "mov x0, xzr",
         "mov x1, xzr",
         "mov x2, xzr",
@@ -520,6 +537,7 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "csel x10, x12, x10, eq",
         "csel x11, x13, x11, eq",
         "add x15, x15, #96",
+        // Store it to "tabent" with the y coordinate optionally negated
         "stp x0, x1, [sp, #(4*32)]",
         "stp x2, x3, [sp, #(4*32)+16]",
         "mov x0, 0xffffffffffffffff",
@@ -543,6 +561,9 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "add x2, sp, #(4*32)",
         "bl 12f",
         "cbnz x20, 2b",
+        // That's the end of the main loop, and we just need to translate
+        // back from the Jacobian representation to affine. First of all,
+        // let z2 = 1/z^2 and z3 = 1/z^3, both without Montgomery form
         "add x0, sp, #(7*32)",
         "add x1, sp, #(1*32)+64",
         "bl 8f",
@@ -560,6 +581,7 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "add x2, sp, #(8*32)",
         "add x1, sp, #(1*32)+64",
         "bl 7f",
+        // Convert back from Jacobian (X,Y,Z) |-> (X/Z^2, Y/Z^3)
         "add x1, sp, #(1*32)",
         "add x2, sp, #(7*32)",
         "mov x0, x19",
@@ -568,10 +590,12 @@ pub unsafe extern "C" fn p256_scalarmul(res: *mut u64, scalar: *const u64, point
         "add x1, sp, #(1*32)+32",
         "add x2, sp, #(8*32)",
         "bl 7f",
+        // Restore stack and registers and return
         "add sp, sp, #(31*32+0)",
         "ldp x21, x30, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // Local copies of subroutines, complete clones at the moment
         "3:",
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",

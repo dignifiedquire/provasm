@@ -58,6 +58,7 @@
 pub unsafe extern "sysv64" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const u64, t: *mut u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save all required registers and make room on stack for all the above vars
         "push rbp",
         "push rbx",
         "push r12",
@@ -65,13 +66,17 @@ pub unsafe extern "sysv64" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *
         "push r14",
         "push r15",
         "sub rsp, 48",
+        // Compute k = max(m,n), and if this is zero skip to the end. Note that
+        // in this case k is also in rax so serves as the right answer of "false"
         "mov rax, rdi",
         "cmp rax, rdx",
         "cmovc rax, rdx",
         "mov r14, rax",
         "test rax, rax",
         "jz 19f",
+        // Set up inside w two size-k buffers m and n
         "lea r15, [r8+8*r14]",
+        // Copy the input x into the buffer m, padding with zeros as needed
         "xor r9, r9",
         "test rdi, rdi",
         "jz 3f",
@@ -89,6 +94,7 @@ pub unsafe extern "sysv64" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *
         "cmp r9, r14",
         "jc 3b",
         "4:",
+        // Copy the input y into the buffer n, padding with zeros as needed
         "xor r9, r9",
         "test rdx, rdx",
         "jz 6f",
@@ -106,13 +112,21 @@ pub unsafe extern "sysv64" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *
         "cmp r9, r14",
         "jc 6b",
         "7:",
+        // Set up the outer loop count of 64 * sum of input sizes.
+        // The invariant is that m * n < 2^t at all times.
         "lea rax, [rdi+rdx]",
         "shl rax, 6",
         "mov QWORD PTR [rsp+32], rax",
+        // Record for the very end the OR of the lowest words.
+        // If the bottom bit is zero we know both are even so the answer is false.
+        // But since this is constant-time code we still execute all the main part.
         "mov rax, [r8]",
         "mov rbx, [r15]",
         "or rax, rbx",
         "mov QWORD PTR [rsp+40], rax",
+        // Now if n is even trigger a swap of m and n. This ensures that if
+        // one or other of m and n is odd then we make sure now that n is,
+        // as expected by our invariant later on.
         "and rbx, 1",
         "sub rbx, 1",
         "xor r9, r9",
@@ -129,17 +143,27 @@ pub unsafe extern "sysv64" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *
         "inc r9",
         "cmp r9, r14",
         "jnz 8b",
+        // Start of the main outer loop iterated t / CHUNKSIZE times
         "9:",
+        // We need only bother with sharper l = min k (ceil(t/64)) digits
+        // Either both m and n fit in l digits, or m has become zero and so
+        // nothing happens in the loop anyway and this makes no difference.
         "mov r13, QWORD PTR [rsp+32]",
         "add r13, 63",
         "shr r13, 6",
         "cmp r13, r14",
         "cmovnc r13, r14",
+        // Select upper and lower proxies for both m and n to drive the inner
+        // loop. The lower proxies are simply the lowest digits themselves,
+        // m_lo = m[0] and n_lo = n[0], while the upper proxies are bitfields
+        // of the two inputs selected so their top bit (63) aligns with the
+        // most significant bit of *either* of the two inputs.
         "xor r12, r12",
         "xor rdi, rdi",
         "xor rbp, rbp",
         "xor rsi, rsi",
         "xor r11, r11",
+        // and in this case h1 and h2 are those words
         "xor r9, r9",
         "12:",
         "mov rbx, [r8+8*r9]",
@@ -164,19 +188,49 @@ pub unsafe extern "sysv64" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *
         "xor rcx, 63",
         "shld r12, rdi, cl",
         "shld rbp, rsi, cl",
+        // m_lo = m[0], n_lo = n[0];
         "mov rax, [r8]",
         "mov rdi, rax",
         "mov rax, [r15]",
         "mov rsi, rax",
+        // Now the inner loop, with i as loop counter from CHUNKSIZE down.
+        // This records a matrix of updates to apply to the initial
+        // values of m and n with, at stage j:
+        //
+        // sgn * m' = (m_m * m - m_n * n) / 2^j
+        // -sgn * n' = (n_m * m - n_n * n) / 2^j
+        //
+        // where "sgn" is either +1 or -1, and we lose track of which except
+        // that both instance above are the same. This throwing away the sign
+        // costs nothing (since we have to correct in general anyway because
+        // of the proxied comparison) and makes things a bit simpler. But it
+        // is simply the parity of the number of times the first condition,
+        // used as the swapping criterion, fires in this loop.
         "mov r10d, 1",
         "mov r11d, 0",
         "mov ecx, 0",
         "mov edx, 1",
         "mov r9d, 58",
+        // Stash more variables over the inner loop to free up regs
         "mov QWORD PTR [rsp+8], r14",
         "mov QWORD PTR [rsp+16], r13",
         "mov QWORD PTR [rsp], r8",
         "mov QWORD PTR [rsp+24], r15",
+        // Conceptually in the inner loop we follow these steps:
+        //
+        // * If m_lo is odd and m_hi < n_hi, then swap the four pairs
+        // (m_hi,n_hi); (m_lo,n_lo); (m_m,n_m); (m_n,n_n)
+        //
+        // * Now, if m_lo is odd (old or new, doesn't matter as initial n_lo is odd)
+        // m_hi := m_hi - n_hi, m_lo := m_lo - n_lo
+        // m_m := m_m + n_m, m_n := m_n + n_n
+        //
+        // * Halve and double them
+        // m_hi := m_hi / 2, m_lo := m_lo / 2
+        // n_m := n_m * 2, n_n := n_n * 2
+        //
+        // The actual computation computes updates before actually swapping and
+        // then corrects as needed.
         "13:",
         "xor eax, eax",
         "xor ebx, ebx",
@@ -206,16 +260,27 @@ pub unsafe extern "sysv64" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *
         "shr r12, 1",
         "add rcx, rcx",
         "add rdx, rdx",
+        // End of the inner for-loop
         "dec r9",
         "jnz 13b",
+        // Unstash the temporary variables
         "mov r14,QWORD PTR [rsp+8]",
         "mov r13,QWORD PTR [rsp+16]",
         "mov r8,QWORD PTR [rsp]",
         "mov r15,QWORD PTR [rsp+24]",
+        // Put the matrix entries in memory since we're out of registers
+        // We pull them out repeatedly in the next loop
         "mov QWORD PTR [rsp], r10",
         "mov QWORD PTR [rsp+8], r11",
         "mov QWORD PTR [rsp+16], rcx",
         "mov QWORD PTR [rsp+24], rdx",
+        // Now actually compute the updates to m and n corresponding to that matrix,
+        // and correct the signs if they have gone negative. First we compute the
+        // (k+1)-sized updates with the following invariant (here h1 and h2 are in
+        // fact carry bitmasks, either 0 or -1):
+        //
+        // h1::l1::m = m_m * m - m_n * n
+        // h2::l2::n = n_m * m - n_n * n
         "xor r9, r9",
         "xor r12, r12",
         "xor rdi, rdi",
@@ -253,6 +318,7 @@ pub unsafe extern "sysv64" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *
         "inc r9",
         "cmp r9, r13",
         "jc 14b",
+        // Now fix the signs of m and n if they have gone negative
         "xor r9, r9",
         "mov r10, r12",
         "mov r11, rbp",
@@ -276,6 +342,7 @@ pub unsafe extern "sysv64" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *
         "jc 15b",
         "sub rdi, r10",
         "sub rsi, r11",
+        // Now shift them right CHUNKSIZE bits
         "mov r9, r13",
         "16:",
         "mov rax, [r8+8*r9-8]",
@@ -290,8 +357,14 @@ pub unsafe extern "sysv64" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *
         "mov rsi, rbp",
         "dec r9",
         "jnz 16b",
+        // End of main loop. We can stop if t' <= 0 since then m * n < 2^0, which
+        // since n is odd (in the main cases where we had one or other input odd)
+        // means that m = 0 and n is the final gcd. Moreover we do in fact need to
+        // maintain strictly t > 0 in the main loop, or the computation of the
+        // optimized digit bound l could collapse to 0.
         "sub QWORD PTR [rsp+32], 58",
         "jnbe 9b",
+        // Now compare n with 1 (OR of the XORs in a)
         "mov rax, [r15]",
         "xor rax, 1",
         "cmp r14, 1",
@@ -302,11 +375,14 @@ pub unsafe extern "sysv64" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *
         "inc r9",
         "cmp r9, r14",
         "jc 17b",
+        // Now combine that with original "evenor" oddness flag
+        // The final condition is lsb(evenor) = 1 AND a = 0
         "18:",
         "neg rax",
         "sbb rax, rax",
         "inc rax",
         "and rax, QWORD PTR [rsp+40]",
+        // The end
         "19:",
         "add rsp, 48",
         "pop r15",

@@ -68,8 +68,12 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x30, [sp, #-16]!",
         "sub sp, sp, #(31*32+0)",
+        // Preserve the "res" and "point" input arguments. We load and process the
+        // scalar immediately so we don't bother preserving that input argument.
+        // Also, "point" is only needed early on and so its register gets re-used.
         "mov x19, x0",
         "mov x21, x2",
+        // Load the digits of group order n_256 = [x12;x13;x14;x15]
         "movz x12, #0x2551",
         "movk x12, #0xfc63, lsl #16",
         "movk x12, #0xcac2, lsl #32",
@@ -80,6 +84,7 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "movk x13, #0xbce6, lsl #48",
         "mov x14, #0xffffffffffffffff",
         "mov x15, #0xffffffff00000000",
+        // First, reduce the input scalar mod n_256, i.e. conditionally subtract n_256
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "subs x6, x2, x12",
@@ -90,6 +95,9 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "csel x3, x3, x7, cc",
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
+        // Now if the top bit of the reduced scalar is set, negate it mod n_256,
+        // i.e. do n |-> n_256 - n. Remember the sign as "sgn" so we can
+        // correspondingly negate the point below.
         "subs x6, x12, x2",
         "sbcs x7, x13, x3",
         "sbcs x8, x14, x4",
@@ -100,6 +108,8 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "csel x4, x4, x8, eq",
         "csel x5, x5, x9, eq",
         "cset x20, ne",
+        // In either case then add the recoding constant 0x08888...888 to allow
+        // signed digits.
         "mov x6, 0x8888888888888888",
         "adds x2, x2, x6",
         "adcs x3, x3, x6",
@@ -108,6 +118,12 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "adc x5, x5, x7",
         "stp x2, x3, [sp, #(0*32)]",
         "stp x4, x5, [sp, #(0*32)+16]",
+        // Set the tab[0] table entry to the input point = 1 * P, except
+        // that we negate it if the top bit of the scalar was set. This
+        // negation takes care over the y = 0 case to maintain all the
+        // coordinates < p_256 throughout, even though triples (x,y,z)
+        // with y = 0 can only represent a point on the curve when z = 0
+        // and it represents the point at infinity regardless of x and y.
         "ldp x0, x1, [x21]",
         "stp x0, x1, [sp, #(7*32)]",
         "ldp x2, x3, [x21, #16]",
@@ -136,6 +152,7 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "stp x0, x1, [sp, #(7*32)+64]",
         "ldp x2, x3, [x21, #80]",
         "stp x2, x3, [sp, #(7*32)+80]",
+        // Compute and record tab[1] = 2 * p, ..., tab[7] = 8 * P
         "add x0, sp, #(7*32)+96*1",
         "add x1, sp, #(7*32)",
         "bl 4f",
@@ -160,6 +177,7 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "add x0, sp, #(7*32)+96*7",
         "add x1, sp, #(7*32)+96*3",
         "bl 4f",
+        // Initialize the accumulator as a table entry for top 4 bits (unrecoded)
         "ldr x14, [sp, #(0*32)+24]",
         "lsr x14, x14, #60",
         "mov x0, xzr",
@@ -342,6 +360,7 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "stp x8, x9, [sp, #(1*32)+64]",
         "stp x10, x11, [sp, #(1*32)+80]",
         "mov x20, #252",
+        // Main loop over size-4 bitfields: double 4 times then add signed digit
         "2:",
         "sub x20, x20, #4",
         "add x0, sp, #(1*32)",
@@ -363,6 +382,7 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "subs x14, x14, #8",
         "cset x16, lo",
         "cneg x14, x14, lo",
+        // Conditionally select the table entry tab[i-1] = i * P in constant time
         "mov x0, xzr",
         "mov x1, xzr",
         "mov x2, xzr",
@@ -536,6 +556,9 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "csel x10, x12, x10, eq",
         "csel x11, x13, x11, eq",
         "add x15, x15, #96",
+        // Store it to "tabent" with the y coordinate optionally negated
+        // Again, do it carefully to give coordinates < p_256 even in
+        // the degenerate case y = 0 (when z = 0 for points on the curve).
         "stp x0, x1, [sp, #(4*32)]",
         "stp x2, x3, [sp, #(4*32)+16]",
         "mov x0, 0xffffffffffffffff",
@@ -563,6 +586,8 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "add x2, sp, #(4*32)",
         "bl 3f",
         "cbnz x20, 2b",
+        // That's the end of the main loop, and we just need to copy the
+        // result in "acc" to the output.
         "ldp x0, x1, [sp, #(1*32)]",
         "stp x0, x1, [x19]",
         "ldp x0, x1, [sp, #(1*32)+16]",
@@ -575,10 +600,12 @@ pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "stp x0, x1, [x19, #64]",
         "ldp x0, x1, [sp, #(1*32)+80]",
         "stp x0, x1, [x19, #80]",
+        // Restore stack and registers and return
         "add sp, sp, #(31*32+0)",
         "ldp x21, x30, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // Local copies of subroutines, complete clones at the moment
         "3:",
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",

@@ -36,10 +36,12 @@
 pub unsafe extern "sysv64" fn bignum_half_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load lowest digit and get a mask for its lowest bit in d3
         "mov rax, [rsi]",
         "mov r9d, 1",
         "and r9, rax",
         "neg r9",
+        // Create a masked version of p_384 (top 3 words = the mask itself)
         "mov ecx, 0x00000000ffffffff",
         "and rcx, r9",
         "mov rdx, rcx",
@@ -49,6 +51,8 @@ pub unsafe extern "sysv64" fn bignum_half_p384(z: *mut u64, x: *const u64) {
         "and r8, r9",
         "mov r10, r9",
         "mov r11, r9",
+        // Perform addition with masked p_384. Catch the carry in a, as a bitmask
+        // for convenience though we only use its LSB below with SHRD
         "add rcx, rax",
         "adc rdx, [rsi+8]",
         "adc r8, [rsi+16]",
@@ -56,6 +60,7 @@ pub unsafe extern "sysv64" fn bignum_half_p384(z: *mut u64, x: *const u64) {
         "adc r10, [rsi+32]",
         "adc r11, [rsi+40]",
         "sbb rax, rax",
+        // Shift right, pushing the carry back down, and store back
         "shrd rcx, rdx, 1",
         "mov [rdi], rcx",
         "shrd rdx, r8, 1",
@@ -68,6 +73,7 @@ pub unsafe extern "sysv64" fn bignum_half_p384(z: *mut u64, x: *const u64) {
         "mov [rdi+32], r10",
         "shrd r11, rax, 1",
         "mov [rdi+40], r11",
+        // Return
         "ret",
     )
 }

@@ -43,11 +43,14 @@
 pub unsafe extern "sysv64" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Compute [r15;r8] = [00] which we use later, but mainly
+        // set up an initial window [r14;...;r9] = [23;03;01]
         "mov rax, [rsi]",
         "mov rbx, rax",
         "mul rax",
@@ -67,6 +70,8 @@ pub unsafe extern "sysv64" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64)
         "mul r13",
         "mov r13, rax",
         "mov r14, rdx",
+        // Chain in the addition of 02 + 12 + 13 to that window (no carry-out possible)
+        // This gives all the "heterogeneous" terms of the squaring ready to double
         "mov rax, [rsi]",
         "mul rbx",
         "add r10, rax",
@@ -85,6 +90,7 @@ pub unsafe extern "sysv64" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64)
         "add r12, rax",
         "adc r13, rdx",
         "adc r14, 0",
+        // Double the window [r14;...;r9], catching top carry in rcx
         "xor ecx, ecx",
         "add r9, r9",
         "adc r10, r10",
@@ -93,6 +99,7 @@ pub unsafe extern "sysv64" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64)
         "adc r13, r13",
         "adc r14, r14",
         "adc rcx, rcx",
+        // Add to the 00 + 11 + 22 + 33 terms
         "mov rax, [rsi+8]",
         "mul rax",
         "add r9, r15",
@@ -111,6 +118,7 @@ pub unsafe extern "sysv64" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64)
         "adc r14, rax",
         "adc rdx, rcx",
         "mov r15, rdx",
+        // Squaring complete. Perform 4 Montgomery steps to rotate the lower half
         "mov rax, r8",
         "shl rax, 32",
         "mov rcx, r8",
@@ -159,12 +167,15 @@ pub unsafe extern "sysv64" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64)
         "sbb r9, rcx",
         "sbb r10, rdx",
         "sbb r11, rbx",
+        // Add high and low parts, catching carry in rax
         "xor eax, eax",
         "add r12, r8",
         "adc r13, r9",
         "adc r14, r10",
         "adc r15, r11",
         "adc rax, rax",
+        // Load [r8;r11;rbx;rdx;rcx] = 2^320 - p_sm2 then do
+        // [r8;r11;rbx;rdx;rcx] = [rax;r15;r14;r13;r12] + (2^320 - p_sm2)
         "mov ecx, 1",
         "mov edx, 0x00000000FFFFFFFF",
         "xor ebx, ebx",
@@ -175,14 +186,19 @@ pub unsafe extern "sysv64" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64)
         "adc rbx, r14",
         "adc r11, r15",
         "adc r8, rax",
+        // Now carry is set if r + (2^320 - p_sm2) >= 2^320, i.e. r >= p_sm2
+        // where r is the pre-reduced form. So conditionally select the
+        // output accordingly.
         "cmovc r12, rcx",
         "cmovc r13, rdx",
         "cmovc r14, rbx",
         "cmovc r15, r11",
+        // Write back reduced value
         "mov [rdi], r12",
         "mov [rdi+8], r13",
         "mov [rdi+16], r14",
         "mov [rdi+24], r15",
+        // Restore saved registers and return
         "pop r15",
         "pop r14",
         "pop r13",

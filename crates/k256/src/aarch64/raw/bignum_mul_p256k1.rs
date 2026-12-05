@@ -33,6 +33,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Multiply the low halves using Karatsuba 2x2->4 to get [u3,u2,u1,u0]
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x2]",
         "mul x7, x3, x5",
@@ -58,6 +59,7 @@ pub unsafe extern "C" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *const
         "eor x3, x3, x16",
         "adcs x9, x3, x9",
         "adc x10, x10, x16",
+        // Multiply the high halves using Karatsuba 2x2->4 to get [u7,u6,u5,u4]
         "ldp x3, x4, [x1, #16]",
         "ldp x5, x6, [x2, #16]",
         "mul x11, x3, x5",
@@ -83,6 +85,9 @@ pub unsafe extern "C" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *const
         "eor x3, x3, x16",
         "adcs x13, x3, x13",
         "adc x14, x14, x16",
+        // Compute sgn,[a1,a0] = x_hi - x_lo
+        // and ysgn,[b1,b0] = y_lo - y_hi
+        // sign-magnitude differences
         "ldp x3, x4, [x1, #16]",
         "ldp x15, x16, [x1]",
         "subs x3, x3, x15",
@@ -100,11 +105,14 @@ pub unsafe extern "C" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *const
         "subs x5, x5, x17",
         "eor x6, x6, x17",
         "sbc x6, x6, x17",
+        // Save the correct sign for the sub-product
         "eor x16, x17, x16",
+        // Add H' = H + L_top, still in [u7,u6,u5,u4]
         "adds x11, x11, x9",
         "adcs x12, x12, x10",
         "adcs x13, x13, xzr",
         "adc x14, x14, xzr",
+        // Now compute the mid-product as [m3,m2,m1,m0]
         "mul x2, x3, x5",
         "umulh x17, x3, x5",
         "mul x15, x4, x6",
@@ -128,12 +136,14 @@ pub unsafe extern "C" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *const
         "eor x6, x6, x9",
         "adcs x15, x6, x15",
         "adc x1, x1, x9",
+        // Accumulate the positive mid-terms as [u7,u6,u5,u4,u3,u2]
         "adds x9, x11, x7",
         "adcs x10, x12, x8",
         "adcs x11, x13, x11",
         "adcs x12, x14, x12",
         "adcs x13, x13, xzr",
         "adc x14, x14, xzr",
+        // Add in the sign-adjusted complex term
         "adds xzr, x16, #1",
         "eor x2, x2, x16",
         "adcs x9, x2, x9",
@@ -145,6 +155,12 @@ pub unsafe extern "C" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *const
         "adcs x12, x1, x12",
         "adcs x13, x13, x16",
         "adc x14, x14, x16",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [u7,u6,u5,u4] and l = [u3,u2,u1,u0]
+        // and this is == 4294968273 * h + l (mod p_256k1)
+        // Some of the word products are done straightforwardly using mul + umulh
+        // while others are broken down in a more complicated way as
+        // (2^32 + 977) * (2^32 * h + l) = 2^64 * h + 2^32 * (d * h + l) + d * l
         "mov x16, #977",
         "orr x1, x16, #0x100000000",
         "mul x3, x1, x11",
@@ -174,6 +190,9 @@ pub unsafe extern "C" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *const
         "adcs x9, x9, x6",
         "adcs x10, x10, x13",
         "adc x11, x11, x14",
+        // Now we have reduced to 5 digits, 2^256 * h + l = [u4,u3,u2,u1,u0]
+        // Use q = h + 1 as the initial quotient estimate, either right or 1 too big.
+        // Since q <= 2^33 we do 4294968273 * q = (q<<32) + 977 * q to avoid umulh
         "add x17, x11, #1",
         "mul x3, x16, x17",
         "lsr x4, x17, #32",
@@ -183,11 +202,15 @@ pub unsafe extern "C" fn bignum_mul_p256k1(z: *mut u64, x: *const u64, y: *const
         "adcs x8, x8, x4",
         "adcs x9, x9, xzr",
         "adcs x10, x10, xzr",
+        // Now the effective answer is 2^256 * (CF - 1) + [u3,u2,u1,u0]
+        // So we correct if CF = 0 by subtracting 4294968273, i.e. by
+        // adding p_256k1 to the "full" answer
         "csel x1, x1, xzr, cc",
         "subs x7, x7, x1",
         "sbcs x8, x8, xzr",
         "sbcs x9, x9, xzr",
         "sbc x10, x10, xzr",
+        // Write back and return
         "stp x7, x8, [x0]",
         "stp x9, x10, [x0, #16]",
         "ret",

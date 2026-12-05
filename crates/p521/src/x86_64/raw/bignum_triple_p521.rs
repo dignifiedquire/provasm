@@ -38,13 +38,19 @@
 pub unsafe extern "sysv64" fn bignum_triple_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push r12",
+        // Load the top (short) word first to compute the initial carry-in
+        // Set OF according to bit 520, but *always* set CF to get a +1 bump
         "mov rbx, [rsi+64]",
         "mov rdx, rbx",
         "shl rbx, 54",
         "add rbx, rbx",
         "stc",
+        // Use a double carry chain to compute x' + x + 1 where x' is a
+        // 1-bit left rotation of x; this is then == 3 * x + 1 (mod p_521)
+        // This gives us s = [d8;d7;d6;d5;d4;d3;d2;d1;d0] = x + x' + 1.
         "mov rbx, [rsi]",
         "mov rax, rbx",
         "adcx rbx, rbx",
@@ -77,13 +83,22 @@ pub unsafe extern "sysv64" fn bignum_triple_p521(z: *mut u64, x: *const u64) {
         "mov rsi, rbx",
         "adcx rbx, rbx",
         "adox rsi, rbx",
+        // The last word is slightly more intricate: we naturally end up adding
+        // 2 * top bit when we shouldn't (because it's a rotation and we've already
+        // added it at the LSB position) but then compensate by subtracting it.
         "mov rbx, rdx",
         "adcx rbx, rbx",
         "adox rdx, rbx",
         "and rbx, 0x200",
         "sub rdx, rbx",
+        // Now x + x' >= p_521 <=> s = x + x' + 1 >= 2^521
+        // Make m = 512 * [x + x' >= p_521]
         "mov ebx, 512",
         "and rbx, rdx",
+        // Now if x + x' >= p_521, we want (x + x') - p_521 = s - 2^521
+        // while otherwise we want x + x' = s - 1
+        // We use the mask m both as an operand and to generate the dual carry
+        // Write back the results as generated
         "cmp rbx, 512",
         "sbb rax, 0",
         "mov [rdi], rax",
@@ -103,6 +118,7 @@ pub unsafe extern "sysv64" fn bignum_triple_p521(z: *mut u64, x: *const u64) {
         "mov [rdi+56], rsi",
         "sbb rdx, rbx",
         "mov [rdi+64], rdx",
+        // Restore registers and return
         "pop r12",
         "pop rbx",
         "ret",

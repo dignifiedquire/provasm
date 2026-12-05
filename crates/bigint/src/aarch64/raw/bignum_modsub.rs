@@ -44,6 +44,7 @@ pub unsafe extern "C" fn bignum_modsub(k: u64, z: *mut u64, x: *const u64, y: *c
         "adds x6, x0, xzr",
         "beq 4f",
         "subs x5, xzr, xzr",
+        // Subtract z := x - y and record a mask for the carry x - y < 0
         "2:",
         "ldr x7, [x2, x5]",
         "ldr x8, [x3, x5]",
@@ -53,6 +54,7 @@ pub unsafe extern "C" fn bignum_modsub(k: u64, z: *mut u64, x: *const u64, y: *c
         "sub x6, x6, #1",
         "cbnz x6, 2b",
         "csetm x9, cc",
+        // Now do a masked addition z := z + [c] * m
         "mov x6, x0",
         "adds x5, xzr, xzr",
         "3:",

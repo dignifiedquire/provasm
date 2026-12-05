@@ -60,6 +60,12 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn sha3_keccak_f1600(a: *mut u64, rc: *const u64) {
     core::arch::naked_asm!(
+        // This is almost exactly the same as the scalar code in the mlkem-native
+        // repository here:
+        //
+        //
+        // The only change is the use of simple 64-bit addressing in place of
+        // the unnecessary down-and-upcasting arising from [x9, w25, uxtw #3]
         "sub sp, sp, #(128+0)",
         "stp x19, x20, [sp, #(32+0)]",
         "stp x21, x22, [sp, #(48+0)]",
@@ -191,6 +197,10 @@ pub unsafe extern "C" fn sha3_keccak_f1600(a: *mut u64, rc: *const u64) {
         "eor x19, x0, x14, ror #12",
         "eor x14, x26, x6, ror #46",
         "eor x6, x27, x29, ror #41",
+        // Main loop maintains the invariant that there are deferred rotations to
+        // reach the full effect of i Keccak rounds. By absorbing rotations into
+        // shifted operands, the total number of rotation instructions is reduced
+        // relative to a naive implementation.
         "3:",
         "eor x0, x15, x11, ror #52",
         "eor x0, x0, x13, ror #48",
@@ -305,6 +315,7 @@ pub unsafe extern "C" fn sha3_keccak_f1600(a: *mut u64, rc: *const u64) {
         "eor x23, x3, x26, ror #52",
         "eor x3, x29, x30, ror #24",
         "ble 3b",
+        // Final rotations
         "ror x6, x6, #43",
         "ror x11, x11, #50",
         "ror x21, x21, #20",

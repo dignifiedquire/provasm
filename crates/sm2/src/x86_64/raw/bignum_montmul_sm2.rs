@@ -47,14 +47,18 @@
 pub unsafe extern "sysv64" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Zero a register, which also makes sure we don't get a fake carry-in
         "xor ebp, ebp",
+        // Do the zeroth row, which is a bit different
         "mov rdx, [rcx]",
         "mulx r9, r8, [rsi]",
         "mulx r10, rax, [rsi+8]",
@@ -64,6 +68,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: 
         "mulx r12, rax, [rsi+24]",
         "adc r11, rax",
         "adc r12, rbp",
+        // Add row 1
         "xor ebp, ebp",
         "mov rdx, [rcx+8]",
         "mulx rbx, rax, [rsi]",
@@ -79,6 +84,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: 
         "adcx r12, rax",
         "adox r13, rbp",
         "adcx r13, rbp",
+        // Add row 2
         "xor ebp, ebp",
         "mov rdx, [rcx+16]",
         "mulx rbx, rax, [rsi]",
@@ -94,6 +100,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: 
         "adcx r13, rax",
         "adox r14, rbp",
         "adcx r14, rbp",
+        // Add row 3
         "xor ebp, ebp",
         "mov rdx, [rcx+24]",
         "mulx rbx, rax, [rsi]",
@@ -109,6 +116,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: 
         "adcx r14, rax",
         "adox r15, rbp",
         "adcx r15, rbp",
+        // Multiplication complete. Perform 4 Montgomery steps to rotate the lower half
         "mov rax, r8",
         "shl rax, 32",
         "mov rcx, r8",
@@ -157,12 +165,15 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: 
         "sbb r9, rcx",
         "sbb r10, rdx",
         "sbb r11, rbx",
+        // Add high and low parts, catching carry in rax
         "xor eax, eax",
         "add r12, r8",
         "adc r13, r9",
         "adc r14, r10",
         "adc r15, r11",
         "adc rax, rax",
+        // Load [r8;r11;rbp;rdx;rcx] = 2^320 - p_sm2 then do
+        // [r8;r11;rbp;rdx;rcx] = [rax;r15;r14;r13;r12] + (2^320 - p_sm2)
         "mov ecx, 1",
         "mov edx, 0x00000000FFFFFFFF",
         "xor ebp, ebp",
@@ -173,14 +184,19 @@ pub unsafe extern "sysv64" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: 
         "adc rbp, r14",
         "adc r11, r15",
         "adc r8, rax",
+        // Now carry is set if r + (2^320 - p_sm2) >= 2^320, i.e. r >= p_sm2
+        // where r is the pre-reduced form. So conditionally select the
+        // output accordingly.
         "cmovc r12, rcx",
         "cmovc r13, rdx",
         "cmovc r14, rbp",
         "cmovc r15, r11",
+        // Write back reduced value
         "mov [rdi], r12",
         "mov [rdi+8], r13",
         "mov [rdi+16], r14",
         "mov [rdi+24], r15",
+        // Restore saved registers and return
         "pop r15",
         "pop r14",
         "pop r13",

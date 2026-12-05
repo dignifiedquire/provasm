@@ -37,9 +37,11 @@
 pub unsafe extern "sysv64" fn bignum_muladd10(k: u64, z: *mut u64, d: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Move carry input to permanent home, and if k = 0 skip the main loop
         "mov rcx, rdx",
         "test rdi, rdi",
         "jz 3f",
+        // Simple loop
         "xor r8, r8",
         "mov r9d, 10",
         "2:",
@@ -52,6 +54,7 @@ pub unsafe extern "sysv64" fn bignum_muladd10(k: u64, z: *mut u64, d: u64) -> u6
         "inc r8",
         "cmp r8, rdi",
         "jc 2b",
+        // Return the final carry
         "3:",
         "mov rax, rcx",
         "ret",

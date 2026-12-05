@@ -36,6 +36,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmul_p25519(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // First do the multiply, straightforwardly to get [d4;d3;d2;d1;d0]
         "ldp x7, x8, [x2]",
         "ldp x9, x10, [x2, #16]",
         "mul x3, x1, x7",
@@ -50,6 +51,8 @@ pub unsafe extern "C" fn bignum_cmul_p25519(z: *mut u64, c: u64, x: *const u64) 
         "adcs x5, x5, x8",
         "adcs x6, x6, x9",
         "adcs x10, x10, xzr",
+        // Let 2^255 * h + l = [d4,d3,d2,d1,d0] = c * x, and use q = h + 1
+        // as the initial quotient estimate, either right or 1 too big.
         "add x8, x10, 1",
         "adds xzr, x6, x6",
         "orr x6, x6, #0x8000000000000000",
@@ -61,12 +64,15 @@ pub unsafe extern "C" fn bignum_cmul_p25519(z: *mut u64, c: u64, x: *const u64) 
         "adcs x4, x4, x10",
         "adcs x5, x5, xzr",
         "adcs x6, x6, xzr",
+        // Correct if CF = 0 by subtracting 19, either way masking to
+        // 255 bits, i.e. by effectively adding p_25519 to the "full" answer
         "csel x9, x9, xzr, cc",
         "subs x3, x3, x9",
         "sbcs x4, x4, xzr",
         "sbcs x5, x5, xzr",
         "sbc x6, x6, xzr",
         "and x6, x6, #~0x8000000000000000",
+        // Finally store the result
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",

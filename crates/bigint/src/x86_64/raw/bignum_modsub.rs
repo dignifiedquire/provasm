@@ -43,8 +43,10 @@
 pub unsafe extern "sysv64" fn bignum_modsub(k: u64, z: *mut u64, x: *const u64, y: *const u64, m: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // If k = 0 do nothing
         "test rdi, rdi",
         "jz 4f",
+        // Subtract z := x - y and record a mask for the carry x - y < 0
         "xor r11, r11",
         "mov r10, rdi",
         "xor r9, r9",
@@ -56,6 +58,7 @@ pub unsafe extern "sysv64" fn bignum_modsub(k: u64, z: *mut u64, x: *const u64, 
         "dec r10",
         "jnz 2b",
         "sbb r11, r11",
+        // Now do a masked addition z := z + [c] * m
         "xor r9, r9",
         "3:",
         "mov rax, [r8+8*r9]",

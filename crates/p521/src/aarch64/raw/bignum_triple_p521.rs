@@ -35,8 +35,11 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_triple_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Pick out top bit to wrap to the zero position in the doubling step
         "ldr x12, [x1, #64]",
         "lsl x3, x12, #55",
+        // Rotate left to get x' == 2 * x (mod p_521) and add to x + 1 (carryin) to get
+        // s = [d8;d7;d6;d5;d4;d3;d2;d1;d0] = x + x' + 1 == 3 * x + 1 (mod p_521)
         "subs xzr, xzr, xzr",
         "ldp x4, x5, [x1]",
         "extr x3, x4, x3, #63",
@@ -61,8 +64,14 @@ pub unsafe extern "C" fn bignum_triple_p521(z: *mut u64, x: *const u64) {
         "adcs x11, x11, x2",
         "and x3, x3, #0x1FF",
         "adcs x12, x12, x3",
+        // We know x, x' < p_521 (they are the same bits except for the positions)
+        // so x + x' + 1 <= 2 * (p_521 - 1) + 1 < 2 * p_521.
+        // Note that x + x' >= p_521 <=> s = x + x' + 1 >= 2^521
+        // Set CF <=> s = x + x' + 1 >= 2^521 and make it a mask in l as well
         "subs x3, x12, #512",
         "csetm x3, cs",
+        // Now if CF is set (and l is all 1s), we want (x + x') - p_521 = s - 2^521
+        // while otherwise we want x + x' = s - 1 (from existing CF, which is nice)
         "sbcs x4, x4, xzr",
         "and x3, x3, #512",
         "sbcs x5, x5, xzr",
@@ -73,6 +82,7 @@ pub unsafe extern "C" fn bignum_triple_p521(z: *mut u64, x: *const u64) {
         "sbcs x10, x10, xzr",
         "sbcs x11, x11, xzr",
         "sbc x12, x12, x3",
+        // Store the result
         "stp x4, x5, [x0]",
         "stp x6, x7, [x0, #16]",
         "stp x8, x9, [x0, #32]",

@@ -43,16 +43,20 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u64) {
     core::arch::naked_asm!(
+        // Save extra registers and return address, store parameters safely
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x30, [sp, #-16]!",
         "mov x19, x0",
         "mov x20, x1",
         "mov x21, x2",
+        // Compute L = x_lo * y_lo in bottom half of buffer (size 16 x 16 -> 32)
         "bl 2f",
+        // Compute H = x_hi * y_hi in top half of buffer (size 16 x 16 -> 32)
         "add x0, x19, #16*16",
         "add x1, x20, #8*16",
         "mov x2, x21",
         "bl 2f",
+        // Compute H' = H + L_top in place of H (it cannot overflow)
         "ldp x0, x1, [x19, #16*16]",
         "ldp x2, x3, [x19, #16*8]",
         "adds x0, x0, x2",
@@ -125,6 +129,7 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "adcs x0, x0, xzr",
         "adc x1, x1, xzr",
         "stp x0, x1, [x19, #16*31]",
+        // Compute absolute difference [t..] = |x_lo - x_hi|
         "ldp x0, x1, [x20, #128]",
         "ldp x16, x17, [x20]",
         "subs x0, x0, x16",
@@ -199,10 +204,14 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "eor x15, x15, x16",
         "adc x15, x15, xzr",
         "stp x14, x15, [x21, #112]",
+        // Compute M = |x_lo - x_hi|^2, size 32
         "add x0, x21, #8*16",
         "mov x1, x21",
         "add x2, x21, #24*16",
         "bl 2f",
+        // Add the interlocking H' and L_bot terms
+        // Intercept the carry at the 3k position and store it in x.
+        // (Note that we no longer need the input x was pointing at.)
         "ldp x0, x1, [x19, #16*16]",
         "ldp x2, x3, [x19]",
         "adds x0, x0, x2",
@@ -284,6 +293,7 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "adcs x1, x1, x3",
         "stp x0, x1, [x19, #16*23]",
         "cset x20, cs",
+        // Subtract the mid-term cross product M
         "ldp x0, x1, [x19, #16*8]",
         "ldp x2, x3, [x21, #16*8]",
         "subs x0, x0, x2",
@@ -364,8 +374,11 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "sbcs x0, x0, x2",
         "sbcs x1, x1, x3",
         "stp x0, x1, [x19, #16*23]",
+        // Get the next digits effectively resulting so far starting at 3k
+        // [...,c,c,c,c,x]
         "sbcs x20, x20, xzr",
         "csetm x16, cc",
+        // Now propagate through the top quarter of the result
         "ldp x0, x1, [x19, #16*24]",
         "adds x0, x0, x20",
         "adcs x1, x1, x16",
@@ -398,9 +411,12 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "adcs x0, x0, x16",
         "adc x1, x1, x16",
         "stp x0, x1, [x19, #16*31]",
+        // Restore
         "ldp x21, x30, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // Local copy of bignum_ksqr_16_32, identical to main one.
+        // This includes in turn a copy of bignum_sqr_8_16.
         "2:",
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
@@ -579,6 +595,7 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "ldp x19, x20, [sp], #16",
         "ret",
         "3:",
+        // Load registers.
         "ldp x2, x3, [x1]",
         "ldr q20, [x1]",
         "ldp x4, x5, [x1, #16]",
@@ -590,6 +607,8 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "movi v30.2d, #0xffffffff",
         "mul x17, x2, x4",
         "mul x14, x3, x5",
+        // Scalar+NEON: square the lower half with a near-clone of bignum_sqr_4_8
+        // NEON: prepare 64x64->128 squaring of two 64-bit ints (x2, x3)
         "ext v1.16b, v20.16b, v20.16b, #8",
         "umulh x20, x2, x4",
         "shrn v2.2s, v20.2d, #32",
@@ -616,6 +635,7 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "adds x19, x17, x20",
         "usra v5.2d, v1.2d, #32",
         "adc x20, x20, xzr",
+        // NEON: prepare 64x64->128 squaring of two 64-bit ints (x4, x5)
         "ext v1.16b, v21.16b, v21.16b, #8",
         "umulh x21, x3, x5",
         "shrn v2.2s, v21.2d, #32",
@@ -665,6 +685,7 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "adcs x20, x20, xzr",
         "mov x12, v3.d[0]",
         "adcs x21, x21, xzr",
+        // NEON: prepare muls in the upper half
         "ext v1.16b, v22.16b, v22.16b, #8",
         "adc x10, x10, xzr",
         "shrn v2.2s, v22.2d, #32",
@@ -691,12 +712,14 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "adcs x11, x11, x21",
         "usra v5.2d, v1.2d, #32",
         "stp x12, x11, [x0, #32]",
+        // NEON: prepare muls in the upper half
         "ext v1.16b, v23.16b, v23.16b, #8",
         "adcs x13, x13, x10",
         "shrn v2.2s, v23.2d, #32",
         "adc x14, x14, xzr",
         "zip1 v0.2s, v23.2s, v1.2s",
         "stp x13, x14, [x0, #48]",
+        // Scalar: square the upper half with a slight variant of the previous block
         "mul x17, x6, x8",
         "umull v16.2d, v2.2s, v2.2s",
         "mul x14, x7, x9",
@@ -741,6 +764,7 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "adcs x20, x20, x20",
         "adcs x21, x21, x21",
         "adc x10, xzr, xzr",
+        // NEON: two mul+umulhs for the next stage
         "uzp2 v17.4s, v21.4s, v23.4s",
         "mul x15, x6, x7",
         "xtn v4.2s, v23.2d",
@@ -795,6 +819,7 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "adcs x13, x13, x10",
         "adc x14, x14, xzr",
         "stp x13, x14, [x0, #112]",
+        // Now get the cross-product in [s7,...,s0] and double it as [c,s7,...,s0]
         "mul x10, x2, x6",
         "mul x14, x3, x7",
         "umulh x17, x2, x6",
@@ -919,6 +944,7 @@ pub unsafe extern "C" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u
         "adcs x16, x16, x16",
         "adcs x17, x17, x17",
         "adc x19, xzr, xzr",
+        // Add it back to the buffer
         "ldp x2, x3, [x0, #32]",
         "adds x10, x10, x2",
         "adcs x11, x11, x3",

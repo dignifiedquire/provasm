@@ -38,6 +38,7 @@
 pub unsafe extern "sysv64" fn bignum_sub_p256(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load and subtract the two inputs as [d3;d2;d1;d0] = x - y (modulo 2^256)
         "mov rax, [rsi]",
         "sub rax, [rdx]",
         "mov rcx, [rsi+8]",
@@ -46,11 +47,14 @@ pub unsafe extern "sysv64" fn bignum_sub_p256(z: *mut u64, x: *const u64, y: *co
         "sbb r8, [rdx+16]",
         "mov r9, [rsi+24]",
         "sbb r9, [rdx+24]",
+        // Capture the carry, which indicates x < y, and create corresponding masked
+        // correction p_256' = [n3; 0; n1; c] to add
         "mov r10d, 0x00000000ffffffff",
         "sbb r11, r11",
         "xor rdx, rdx",
         "and r10, r11",
         "sub rdx, r10",
+        // Do the corrective addition and copy to output
         "add rax, r11",
         "mov [rdi], rax",
         "adc rcx, r10",

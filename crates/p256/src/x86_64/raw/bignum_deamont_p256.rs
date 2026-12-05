@@ -41,13 +41,17 @@
 pub unsafe extern "sysv64" fn bignum_deamont_p256(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save one more register to play with
         "push rbx",
+        // Set up an initial 4-word window [r11,r10,r9,r8] = x
         "mov r8, [rsi]",
         "mov r9, [rsi+8]",
         "mov r10, [rsi+16]",
         "mov r11, [rsi+24]",
+        // Fill in two zeros to the left
         "xor rbx, rbx",
         "xor rsi, rsi",
+        // Montgomery reduce windows 0 and 1 together
         "mov rdx, 0x0000000100000000",
         "mulx rcx, rax, r8",
         "adcx r9, rax",
@@ -64,7 +68,9 @@ pub unsafe extern "sysv64" fn bignum_deamont_p256(z: *mut u64, x: *const u64) {
         "adox rsi, rcx",
         "mov r8d, 0",
         "adcx rsi, r8",
+        // Append just one more leading zero (by the above r8 = 0 already).
         "xor r9, r9",
+        // Montgomery reduce windows 2 and 3 together
         "mov rdx, 0x0000000100000000",
         "mulx rcx, rax, r10",
         "adcx r11, rax",
@@ -81,8 +87,11 @@ pub unsafe extern "sysv64" fn bignum_deamont_p256(z: *mut u64, x: *const u64) {
         "adox r9, rcx",
         "mov r10d, 0",
         "adcx r9, r10",
+        // We now have a pre-reduced dd = [r9;r8;rsi;rbx]. Load non-trivial digits
+        // of p_256 = [v; 0; u; -1]
         "mov r10d, 0x00000000ffffffff",
         "mov r11, 0xffffffff00000001",
+        // Now do the subtraction (p_256-1) - (r9;r8;rsi;rbx) to get the carry
         "mov rdx, -2",
         "sub rdx, rbx",
         "mov rdx, r10",
@@ -91,6 +100,7 @@ pub unsafe extern "sysv64" fn bignum_deamont_p256(z: *mut u64, x: *const u64) {
         "sbb rdx, r8",
         "mov rdx, r11",
         "sbb rdx, r9",
+        // Convert the carry CF <=> dd >= p_256 to a bitmask and do a masked subtraction
         "sbb rdx, rdx",
         "and r10, rdx",
         "and r11, rdx",
@@ -98,10 +108,12 @@ pub unsafe extern "sysv64" fn bignum_deamont_p256(z: *mut u64, x: *const u64) {
         "sbb rsi, r10",
         "sbb r8, 0",
         "sbb r9, r11",
+        // Write back
         "mov [rdi], rbx",
         "mov [rdi+8], rsi",
         "mov [rdi+16], r8",
         "mov [rdi+24], r9",
+        // Restore saved register and return
         "pop rbx",
         "ret",
     )

@@ -50,6 +50,7 @@
 pub unsafe extern "sysv64" fn bignum_montmul_p521(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with and make temporary space on stack
         "push rbp",
         "push rbx",
         "push r12",
@@ -57,7 +58,10 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521(z: *mut u64, x: *const u64, y:
         "push r14",
         "push r15",
         "sub rsp, 64",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Clone of the main body of bignum_8_16, writing back the low 8 words
+        // to the stack and keeping the top half in r15,...,r8
         "xor ebp,ebp",
         "mov rdx, [rcx]",
         "mulx r9, r8, [rsi]",
@@ -273,6 +277,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521(z: *mut u64, x: *const u64, y:
         "adcx r14, rax",
         "adox r15, rbp",
         "adc r15, rbp",
+        // Accumulate x[8] * y[0..7], extending the window to rbp,r15,...,r8
         "mov rdx, [rsi+64]",
         "xor ebp, ebp",
         "mulx rbx, rax, [rcx]",
@@ -300,6 +305,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521(z: *mut u64, x: *const u64, y:
         "adcx r15, rax",
         "adox rbx, rbp",
         "adc rbp, rbx",
+        // Accumulate y[8] * x[0..8] within this extended window rbp,r15,...,r8
         "mov rdx, [rcx+64]",
         "xor eax, eax",
         "mulx rbx, rax, [rsi]",
@@ -328,6 +334,8 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521(z: *mut u64, x: *const u64, y:
         "adox rbp, rbx",
         "mulx rbx, rax, [rsi+64]",
         "adc rbp, rax",
+        // Rotate the upper portion right 9 bits since 2^512 == 2^-9 (mod p_521)
+        // Let rotated result rbp,r15,r14,...,r8 be h (high) and rsp[0..7] be l (low)
         "mov rax, r8",
         "and rax, 0x1FF",
         "shrd r8, r9, 9",
@@ -340,6 +348,8 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521(z: *mut u64, x: *const u64, y:
         "shrd r15, rbp, 9",
         "shr rbp, 9",
         "add rbp, rax",
+        // Force carry-in then add to get s = h + l + 1
+        // but actually add all 1s in the top 53 bits to get simple carry out
         "stc",
         "adc r8, [rsp]",
         "adc r9, [rsp+8]",
@@ -350,6 +360,11 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521(z: *mut u64, x: *const u64, y:
         "adc r14,[rsp+48]",
         "adc r15,[rsp+56]",
         "adc rbp, ~0x1FF",
+        // Now CF is set <=> h + l + 1 >= 2^521 <=> h + l >= p_521,
+        // in which case the lower 521 bits are already right. Otherwise if
+        // CF is clear, we want to subtract 1. Hence subtract the complement
+        // of the carry flag then mask the top word, which scrubs the
+        // padding in either case.
         "cmc",
         "sbb r8, 0",
         "sbb r9, 0",
@@ -361,6 +376,10 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521(z: *mut u64, x: *const u64, y:
         "sbb r15, 0",
         "sbb rbp, 0",
         "and rbp, 0x1FF",
+        // So far, this has been the same as a pure modular multiply.
+        // Now finally the Montgomery ingredient, which is just a 521-bit
+        // rotation by 9*64 - 521 = 55 bits right. Write digits back as
+        // they are created.
         "mov rax, r8",
         "shrd r8, r9, 55",
         "mov [rdi], r8",
@@ -382,6 +401,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521(z: *mut u64, x: *const u64, y:
         "mov [rdi+56], r15",
         "shr rbp, 55",
         "mov [rdi+64], rbp",
+        // Restore registers and return
         "add rsp, 64",
         "pop r15",
         "pop r14",

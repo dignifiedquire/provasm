@@ -35,6 +35,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_double_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the inputs and double top-down as z = 2^256 * c + [d3;d2;d1;d0]
+        // While doing this, create an AND dd of [d3;d2;d1] to condense comparison
         "ldp x4, x5, [x1, #16]",
         "lsr x6, x5, #63",
         "extr x5, x5, x4, #63",
@@ -44,16 +46,21 @@ pub unsafe extern "C" fn bignum_double_p256k1(z: *mut u64, x: *const u64) {
         "extr x3, x3, x2, #63",
         "and x7, x7, x3",
         "lsl x2, x2, #1",
+        // Let l = 4294968273 so that p_256k1 = 2^256 - l
         "mov x8, #977",
         "orr x8, x8, #0x100000000",
+        // Decide whether z >= p_256k1 <=> z + 4294968273 >= 2^256
         "adds xzr, x2, x8",
         "adcs xzr, x7, xzr",
         "adcs x6, x6, xzr",
+        // Now c <> 0 <=> z >= p_256k1, so mask the constant l accordingly
         "csel x8, x8, xzr, ne",
+        // If z >= p_256k1 do z := z - p_256k1, i.e. add l in 4 digits
         "adds x2, x2, x8",
         "adcs x3, x3, xzr",
         "adcs x4, x4, xzr",
         "adc x5, x5, xzr",
+        // Store the result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

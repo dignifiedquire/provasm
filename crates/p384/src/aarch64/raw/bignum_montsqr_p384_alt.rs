@@ -41,7 +41,12 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // It's convenient to have two more registers to play with
         "stp x19, x20, [sp, #-16]!",
+        // Load all the elements as [a5;a4;a3;a2;a1;a0], set up an initial
+        // window [u8;u7; u6;u5; u4;u3; u2;u1] = [34;05;03;01], and then
+        // chain in the addition of 02 + 12 + 13 + 14 + 15 to that window
+        // (no carry-out possible since we add it to the top of a product).
         "ldp x2, x3, [x1]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -76,6 +81,7 @@ pub unsafe extern "C" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64) {
         "umulh x8, x3, x7",
         "adcs x15, x15, x8",
         "adc x16, x16, xzr",
+        // Now chain in the 04 + 23 + 24 + 25 + 35 + 45 terms
         "mul x8, x2, x6",
         "adds x12, x12, x8",
         "mul x8, x4, x5",
@@ -101,6 +107,7 @@ pub unsafe extern "C" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64) {
         "umulh x8, x5, x7",
         "adcs x17, x17, x8",
         "adc x19, x19, xzr",
+        // Double that, with u11 holding the top carry
         "adds x9, x9, x9",
         "adcs x10, x10, x10",
         "adcs x11, x11, x11",
@@ -112,6 +119,7 @@ pub unsafe extern "C" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64) {
         "adcs x17, x17, x17",
         "adcs x19, x19, x19",
         "cset x20, cs",
+        // Add the homogeneous terms 00 + 11 + 22 + 33 + 44 + 55
         "umulh x8, x2, x2",
         "mul x2, x2, x2",
         "adds x9, x9, x8",
@@ -135,6 +143,7 @@ pub unsafe extern "C" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64) {
         "adcs x19, x19, x8",
         "umulh x8, x7, x7",
         "adc x20, x20, x8",
+        // Montgomery rotate the low half
         "lsl x5, x2, #32",
         "add x2, x5, x2",
         "mov x5, #0xffffffff00000001",
@@ -231,6 +240,7 @@ pub unsafe extern "C" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64) {
         "sbcs x11, x11, xzr",
         "sbcs x12, x12, xzr",
         "sbc x13, x13, xzr",
+        // Add up the high and low parts as [h; u5;u4;u3;u2;u1;u0] = z
         "adds x2, x2, x14",
         "adcs x9, x9, x15",
         "adcs x10, x10, x16",
@@ -238,6 +248,7 @@ pub unsafe extern "C" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64) {
         "adcs x12, x12, x19",
         "adcs x13, x13, x20",
         "adc x6, xzr, xzr",
+        // Now add [h; u11;u10;u9;u8;u7;u6] = z + (2^384 - p_384)
         "mov x8, #0xffffffff00000001",
         "adds x14, x2, x8",
         "mov x8, #0x00000000ffffffff",
@@ -248,15 +259,18 @@ pub unsafe extern "C" fn bignum_montsqr_p384_alt(z: *mut u64, x: *const u64) {
         "adcs x19, x12, xzr",
         "adcs x20, x13, xzr",
         "adcs x6, x6, xzr",
+        // Now z >= p_384 iff h is nonzero, so select accordingly
         "csel x2, x2, x14, eq",
         "csel x9, x9, x15, eq",
         "csel x10, x10, x16, eq",
         "csel x11, x11, x17, eq",
         "csel x12, x12, x19, eq",
         "csel x13, x13, x20, eq",
+        // Store back final result
         "stp x2, x9, [x0]",
         "stp x10, x11, [x0, #16]",
         "stp x12, x13, [x0, #32]",
+        // Restore registers
         "ldp x19, x20, [sp], #16",
         "ret",
     )

@@ -7,6 +7,9 @@ use std::{
 
 use crate::error::{Error, Result, read};
 
+/// The widest indentation of a comment describing the code below it.
+const MAX_COMMENT_INDENT: usize = 16;
+
 const MAX_INCLUDE_DEPTH: usize = 16;
 /// The preprocessor directives this module does not carry out.
 const DIRECTIVES: [&str; 8] = [
@@ -73,6 +76,8 @@ impl Position<'_> {
 pub(crate) struct Preprocessor {
     include_dir: PathBuf,
     macros: HashMap<String, Macro>,
+    /// Whether a comment on a line of its own in the file given to `run` stays in the output.
+    keeps_comments: bool,
 }
 
 impl Preprocessor {
@@ -87,7 +92,14 @@ impl Preprocessor {
         Self {
             include_dir: include_dir.to_owned(),
             macros,
+            keeps_comments: false,
         }
+    }
+
+    /// Keeps each `//` comment standing on a line of its own in the file given to `run`.
+    pub(crate) fn keep_comments(mut self) -> Self {
+        self.keeps_comments = true;
+        self
     }
 
     /// Returns the lines of `path` that remain after preprocessing.
@@ -102,7 +114,8 @@ impl Preprocessor {
         if depth > MAX_INCLUDE_DEPTH {
             return Err(Error::unsupported(name, "includes nest too deeply"));
         }
-        let text = strip_comments(&read(path)?.replace("\\\n", ""));
+        let keeps_comments = self.keeps_comments && depth == 0;
+        let text = strip_comments(&read(path)?.replace("\\\n", ""), keeps_comments);
         let mut branches: Vec<Branch> = Vec::new();
         for (index, line) in text.lines().enumerate() {
             let position = Position {
@@ -113,6 +126,16 @@ impl Preprocessor {
             match line.trim_start().strip_prefix('#') {
                 Some(directive) => {
                     self.directive(directive, is_active, &mut branches, depth, lines, &position)?;
+                }
+                None if is_active && line.trim_start().starts_with("//") => {
+                    // A comment far to the right, or one holding a second comment, is a
+                    // scheduling diagram or disabled code of an optimizer.
+                    let indent = line.len() - line.trim_start().len();
+                    let text = line.trim();
+                    let is_nested = text.get(2..).is_some_and(|rest| rest.contains("//"));
+                    if indent <= MAX_COMMENT_INDENT && !is_nested {
+                        lines.push(text.to_owned());
+                    }
                 }
                 None if is_active => {
                     let expanded = self.expand(&tokenize(line), &mut Vec::new(), &position)?;
@@ -449,10 +472,14 @@ fn tokenize(text: &str) -> Vec<Token> {
     tokens
 }
 
-fn strip_comments(text: &str) -> String {
+/// Removes the comments of `text`, except the `//` ones on a line of their own if asked to.
+fn strip_comments(text: &str, keeps_lines: bool) -> String {
     let mut stripped = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
+    let mut is_blank_so_far = true;
     while let Some(c) = chars.next() {
+        let is_kept = keeps_lines && is_blank_so_far;
+        is_blank_so_far = c == '\n' || (is_blank_so_far && c.is_whitespace());
         match c {
             '"' => {
                 stripped.push(c);
@@ -464,7 +491,14 @@ fn strip_comments(text: &str) -> String {
                 }
             }
             '/' if chars.next_if_eq(&'/').is_some() => {
-                while chars.next_if(|next| *next != '\n').is_some() {}
+                if is_kept {
+                    stripped.push_str("//");
+                }
+                while let Some(next) = chars.next_if(|next| *next != '\n') {
+                    if is_kept {
+                        stripped.push(next);
+                    }
+                }
             }
             '/' if chars.next_if_eq(&'*').is_some() => {
                 stripped.push(' ');
@@ -664,6 +698,32 @@ mod tests {
     fn version_comparison_with_suffix_is_evaluated() {
         let source = "#if !defined(V) || V < 199901L\nold\n#else\nnew\n#endif\n";
         assert_eq!(preprocess(source, &[("V", "199901L")]).unwrap(), ["new"]);
+    }
+
+    #[test]
+    fn comment_on_its_own_line_is_kept_only_on_request() {
+        let source = "// Step one\n        mov x0, x1 // trailing\n    // Step two\n#if 0\n// inactive\n#endif\n";
+        let dir = setup_source(source);
+        let path = dir.join("source.S");
+        let kept = Preprocessor::new(&dir, &[]).keep_comments().run(&path);
+        let trimmed: Vec<String> = kept
+            .unwrap()
+            .iter()
+            .map(|line| line.trim().to_owned())
+            .collect();
+        assert_eq!(trimmed, ["// Step one", "mov x0, x1", "// Step two"]);
+        assert_eq!(preprocess(source, &[]).unwrap(), ["mov x0, x1"]);
+    }
+
+    #[test]
+    fn optimizer_diagram_is_not_kept_as_a_comment() {
+        let far = " ".repeat(MAX_COMMENT_INDENT + 1);
+        let source = format!("// add x0, x1 // ..*..\n{far}// Instructions: 45\n// Add row 1\n");
+        let dir = setup_source(&source);
+        let kept = Preprocessor::new(&dir, &[])
+            .keep_comments()
+            .run(&dir.join("source.S"));
+        assert_eq!(kept.unwrap(), ["// Add row 1"]);
     }
 
     #[test]

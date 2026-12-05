@@ -44,14 +44,18 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room on stack for temporary variables
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "stp x25, x26, [sp, #-16]!",
         "sub sp, sp, #(48*7+0)",
+        // Move the input arguments to stable places
         "mov x24, x0",
         "mov x25, x1",
         "mov x26, x2",
+        // Main code, just a sequence of basic field operations
+        // 8 * multiply + 3 * square + 7 * subtract
         "ldp x2, x3, [x25, #(2*48)]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -4335,6 +4339,10 @@ pub unsafe extern "C" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2: *co
         "stp x5, x6, [sp, #(48*4)]",
         "stp x7, x8, [sp, #(48*4)+16]",
         "stp x9, x10, [sp, #(48*4)+32]",
+        // Load in the z coordinates of the inputs to check for P1 = 0 and P2 = 0
+        // The condition codes get set by a comparison (P2 != 0) - (P1 != 0)
+        // So "HI" <=> CF /\ ~ZF <=> P1 = 0 /\ ~(P2 = 0)
+        // and "LO" <=> ~CF <=> ~(P1 = 0) /\ P2 = 0
         "ldp x0, x1, [x25, #(2*48)]",
         "ldp x2, x3, [x25, #(2*48)+16]",
         "ldp x4, x5, [x25, #(2*48)+32]",
@@ -4356,6 +4364,7 @@ pub unsafe extern "C" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2: *co
         "cmp x21, xzr",
         "cset x21, ne",
         "cmp x21, x20",
+        // Multiplex the outputs accordingly, re-using the z's in registers
         "ldp x12, x13, [sp, #(48*5)]",
         "csel x12, x0, x12, lo",
         "csel x13, x1, x13, lo",
@@ -4413,6 +4422,7 @@ pub unsafe extern "C" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2: *co
         "ldp x20, x21, [x26, #48+32]",
         "csel x10, x20, x10, hi",
         "csel x11, x21, x11, hi",
+        // Finally store back the multiplexed values
         "stp x0, x1, [x24, #0]",
         "stp x2, x3, [x24, #0+16]",
         "stp x4, x5, [x24, #0+32]",
@@ -4422,6 +4432,7 @@ pub unsafe extern "C" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2: *co
         "stp x12, x13, [x24, #(2*48)]",
         "stp x14, x15, [x24, #(2*48)+16]",
         "stp x16, x17, [x24, #(2*48)+32]",
+        // Restore stack and registers
         "add sp, sp, #(48*7+0)",
         "ldp x25, x26, [sp], #16",
         "ldp x23, x24, [sp], #16",

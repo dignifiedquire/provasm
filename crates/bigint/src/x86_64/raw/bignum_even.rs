@@ -33,9 +33,11 @@
 pub unsafe extern "sysv64" fn bignum_even(k: u64, x: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set default return value of 1 and finish if k = 0 (trivially even)
         "mov eax, 1",
         "test rdi, rdi",
         "jz 2f",
+        // Otherwise XOR that initial 1 with the lowest bit of the input
         "xor rax, [rsi]",
         "and rax, 1",
         "2:",

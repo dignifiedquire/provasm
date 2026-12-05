@@ -38,8 +38,15 @@
 pub unsafe extern "sysv64" fn bignum_cmul_p384_alt(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // We seem to need (just!) one extra register, which we need to save and restore
         "push r12",
+        // Shuffle inputs (since we want rdx for the high parts of products)
         "mov rcx, rdx",
+        // Multiply, accumulating the result as 2^384 * h + [d5;d4;d3;d2;d1;d0]
+        // but actually immediately producing q = h + 1, our quotient approximation,
+        // by adding 1 to it. Note that by hypothesis x is reduced mod p_384, so our
+        // product is <= (2^64 - 1) * (p_384 - 1) and hence h <= 2^64 - 2, meaning
+        // there is no danger this addition of 1 could wrap.
         "mov rax, [rcx]",
         "mul rsi",
         "mov r8, rax",
@@ -69,6 +76,15 @@ pub unsafe extern "sysv64" fn bignum_cmul_p384_alt(z: *mut u64, c: u64, x: *cons
         "mov ecx, 1",
         "add rsi, rax",
         "adc rcx, rdx",
+        // It's easy to see -p_384 <= z - q * p_384 < p_384, so we just need to
+        // subtract q * p_384 and then correct if that is negative by adding p_384.
+        //
+        // Write p_384 = 2^384 - r where r = 2^128 + 2^96 - 2^32 + 1
+        //
+        // We want z - q * (2^384 - r)
+        // = (2^384 * h + l) - q * (2^384 - r)
+        // = 2^384 * (h - q) + (l + q * r)
+        // = 2^384 * (-1) + (l + q * r)
         "mov rax, 0xffffffff00000001",
         "mul rcx",
         "add r8, rax",
@@ -86,6 +102,11 @@ pub unsafe extern "sysv64" fn bignum_cmul_p384_alt(z: *mut u64, c: u64, x: *cons
         "adc rsi, 0",
         "sbb rcx, rcx",
         "not rcx",
+        // The net c value is now the top word of the 7-word answer, hence will
+        // be -1 if we need a corrective addition, 0 otherwise, usable as a mask.
+        // Now use that mask for a masked addition of p_384, which again is in
+        // fact done by a masked subtraction of 2^384 - p_384, so that we only
+        // have three nonzero digits and so can avoid using another register.
         "mov edx, 0x00000000ffffffff",
         "xor rax, rax",
         "and rdx, rcx",
@@ -103,6 +124,7 @@ pub unsafe extern "sysv64" fn bignum_cmul_p384_alt(z: *mut u64, c: u64, x: *cons
         "mov [rdi+32], r12",
         "sbb rsi, 0",
         "mov [rdi+40], rsi",
+        // Return
         "pop r12",
         "ret",
     )

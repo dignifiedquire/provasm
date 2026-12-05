@@ -31,11 +31,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_nonzero_4(x: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // Generate a = an OR of all the words in the bignum
         "ldp x1, x2, [x0]",
         "orr x1, x1, x2",
         "ldp x3, x2, [x0, #16]",
         "orr x3, x3, x2",
         "orr x1, x1, x3",
+        // Set a standard C condition based on whether a is nonzero
         "cmp x1, xzr",
         "cset x0, ne",
         "ret",

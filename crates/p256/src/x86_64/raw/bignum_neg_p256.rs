@@ -36,6 +36,9 @@
 pub unsafe extern "sysv64" fn bignum_neg_p256(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the input digits as [d3;d2;d1;d0] and also set a bitmask q
+        // for the input being nonzero, so that we avoid doing -0 = p_256
+        // and hence maintain strict modular reduction
         "mov rax, [rsi]",
         "mov rcx, [rsi+8]",
         "mov r10, rax",
@@ -47,15 +50,18 @@ pub unsafe extern "sysv64" fn bignum_neg_p256(z: *mut u64, x: *const u64) {
         "or r11, r10",
         "neg r11",
         "sbb rdx, rdx",
+        // Load the non-trivial words of p_256 = [n3;0;n1;-1] and mask them with q
         "mov r10d, 0x00000000ffffffff",
         "mov r11, 0xffffffff00000001",
         "and r10, rdx",
         "and r11, rdx",
+        // Do the subtraction, getting it as [n3;d0;n1;q] to avoid moves
         "sub rdx, rax",
         "mov eax, 0",
         "sbb r10, rcx",
         "sbb rax, r8",
         "sbb r11, r9",
+        // Write back
         "mov [rdi], rdx",
         "mov [rdi+8], r10",
         "mov [rdi+16], rax",

@@ -35,7 +35,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_muladd10(k: u64, z: *mut u64, d: u64) -> u64 {
     core::arch::naked_asm!(
+        // If k = 0 just return the input d as the carry (out of zero digits)
         "cbz x0, 3f",
+        // Simple loop
         "mov x3, xzr",
         "2:",
         "ldr x5, [x1, x3, lsl #3]",
@@ -50,6 +52,7 @@ pub unsafe extern "C" fn bignum_muladd10(k: u64, z: *mut u64, d: u64) -> u64 {
         "add x3, x3, 1",
         "cmp x3, x0",
         "bcc 2b",
+        // Return the final carry
         "3:",
         "mov x0, x2",
         "ret",

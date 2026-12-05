@@ -48,13 +48,18 @@
 pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Do row 0 computation, which is a bit different:
+        // set up initial window [r14,r13,r12,r11,r10,r9,r8] = y[0] * x
+        // Unlike later, we only need a single carry chain
         "mov rdx, [rcx]",
         "xor r15d, r15d",
         "mulx r9, r8, [rsi]",
@@ -69,6 +74,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "mulx r14, rbx, [rsi+40]",
         "adc r13, rbx",
         "adc r14, r15",
+        // Montgomery reduce the zeroth window
         "mov rdx, r8",
         "shl rdx, 32",
         "add rdx, r8",
@@ -88,6 +94,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "sbb rdx, 0",
         "add r14, rdx",
         "adc r15, 0",
+        // Add row 1
         "mov rdx, [rcx+8]",
         "xor r8d, r8d",
         "mulx rbx, rax, [rsi]",
@@ -110,6 +117,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "adc r14, rax",
         "adc r15, rbx",
         "adc r8, r8",
+        // Montgomery reduce window 1
         "mov rdx, r9",
         "shl rdx, 32",
         "add rdx, r9",
@@ -129,6 +137,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "sbb rdx, 0",
         "add r15, rdx",
         "adc r8, 0",
+        // Add row 2
         "mov rdx, [rcx+16]",
         "xor r9d, r9d",
         "mulx rbx, rax, [rsi]",
@@ -151,6 +160,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "adc r15, rax",
         "adc r8, rbx",
         "adc r9, r9",
+        // Montgomery reduce window 2
         "mov rdx, r10",
         "shl rdx, 32",
         "add rdx, r10",
@@ -170,6 +180,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "sbb rdx, 0",
         "add r8, rdx",
         "adc r9, 0",
+        // Add row 3
         "mov rdx, [rcx+24]",
         "xor r10d, r10d",
         "mulx rbx, rax, [rsi]",
@@ -192,6 +203,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "adc r8, rax",
         "adc r9, rbx",
         "adc r10, r10",
+        // Montgomery reduce window 3
         "mov rdx, r11",
         "shl rdx, 32",
         "add rdx, r11",
@@ -211,6 +223,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "sbb rdx, 0",
         "add r9, rdx",
         "adc r10, 0",
+        // Add row 4
         "mov rdx, [rcx+32]",
         "xor r11d, r11d",
         "mulx rbx, rax, [rsi]",
@@ -233,6 +246,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "adc r9, rax",
         "adc r10, rbx",
         "adc r11, r11",
+        // Montgomery reduce window 4
         "mov rdx, r12",
         "shl rdx, 32",
         "add rdx, r12",
@@ -252,6 +266,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "sbb rdx, 0",
         "add r10, rdx",
         "adc r11, 0",
+        // Add row 5
         "mov rdx, [rcx+40]",
         "xor r12d, r12d",
         "mulx rbx, rax, [rsi]",
@@ -274,6 +289,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "adc r10, rax",
         "adc r11, rbx",
         "adc r12, r12",
+        // Montgomery reduce window 5
         "mov rdx, r13",
         "shl rdx, 32",
         "add rdx, r13",
@@ -293,6 +309,10 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "sbb rdx, 0",
         "add r11, rdx",
         "adc r12, 0",
+        // We now have a pre-reduced 7-word form z = [r12; r11;r10;r9;r8;r15;r14]
+        // Next, accumulate in different registers z - p_384, or more precisely
+        //
+        // [r12; r13;rbp;rdx;rcx;rbx;rax] = z + (2^384 - p_384)
         "xor edx, edx",
         "xor ebp, ebp",
         "xor r13d, r13d",
@@ -306,18 +326,22 @@ pub unsafe extern "sysv64" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y:
         "adc rbp, r10",
         "adc r13, r11",
         "adc r12, 0",
+        // ~ZF <=> r12 >= 1 <=> z + (2^384 - p_384) >= 2^384 <=> z >= p_384, which
+        // determines whether to use the further reduced argument or the original z.
         "cmovnz r14, rax",
         "cmovnz r15, rbx",
         "cmovnz r8, rcx",
         "cmovnz r9, rdx",
         "cmovnz r10, rbp",
         "cmovnz r11, r13",
+        // Write back the result
         "mov [rdi], r14",
         "mov [rdi+8], r15",
         "mov [rdi+16], r8",
         "mov [rdi+24], r9",
         "mov [rdi+32], r10",
         "mov [rdi+40], r11",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

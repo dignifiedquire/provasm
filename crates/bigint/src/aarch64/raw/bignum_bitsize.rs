@@ -41,7 +41,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_bitsize(k: u64, x: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // If the bignum is zero-length, x0 is already the right answer of 0
         "cbz x0, 3f",
+        // Use w = a[i-1] to store nonzero words in a bottom-up sweep
+        // Set the initial default to be as if we had a 11...11 word directly below
         "mov x2, xzr",
         "mov x3, #-1",
         "mov x5, xzr",
@@ -53,6 +56,10 @@ pub unsafe extern "C" fn bignum_bitsize(k: u64, x: *const u64) -> u64 {
         "csel x3, x4, x3, ne",
         "cmp x5, x0",
         "bne 2b",
+        // Now w = a[i-1] is the highest nonzero word, or in the zero case the
+        // default of the "extra" 11...11 = a[0-1]. We now want 64* i - clz(w).
+        // Note that this code does not rely on the behavior of the clz instruction
+        // for zero inputs, though the ARM manual does in fact guarantee clz(0) = 64.
         "lsl x2, x2, #6",
         "clz x4, x3",
         "sub x0, x2, x4",

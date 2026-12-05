@@ -38,12 +38,19 @@
 pub unsafe extern "sysv64" fn bignum_of_word(k: u64, z: *mut u64, n: u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // If k = 0 do nothing
         "test rdi, rdi",
         "jz 4f",
         "2:",
+        // Write lowest word and jump to end if k = 1
         "mov [rsi],rdx",
         "dec rdi",
         "jz 4f",
+        // Zero rdx and write it to all z[i] for i = k-1 down to 1
+        // It's a bit more compact to iterate "high to low" like this.
+        // But at the cost of bumping up rsi by lea rsi, [rsi+8]
+        // each time round the loop (which also modifies one more reg)
+        // we could go "low to high" if it helps with prefetch etc.
         "xor rdx, rdx",
         "3:",
         "mov [rsi+8*rdi],rdx",

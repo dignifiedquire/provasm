@@ -481,6 +481,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Save some registers
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
@@ -890,6 +891,7 @@ pub unsafe extern "C" fn bignum_montmul_p384(z: *mut u64, x: *const u64, y: *con
         "stp x14, x5, [x0, #16]",
         "adc x12, x15, x23",
         "stp x21, x12, [x0, #32]",
+        // Restore registers and return
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",

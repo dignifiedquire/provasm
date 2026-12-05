@@ -41,9 +41,11 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_demont_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Set up an initial window with the input x and an extra leading zero
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "ldp x6, x7, [x1, #32]",
+        // Systematically scroll left doing 1-step reductions
         "lsl x10, x2, #32",
         "add x2, x10, x2",
         "lsr x10, x2, #32",
@@ -134,6 +136,7 @@ pub unsafe extern "C" fn bignum_demont_p384(z: *mut u64, x: *const u64) {
         "sbcs x5, x5, xzr",
         "sbcs x6, x6, xzr",
         "sbc x7, x7, xzr",
+        // This is already our answer with no correction needed
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "stp x6, x7, [x0, #32]",

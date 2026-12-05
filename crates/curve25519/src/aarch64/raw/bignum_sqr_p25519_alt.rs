@@ -32,6 +32,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sqr_p25519_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load all the elements, set up an initial window [u6;...u1] = [23;03;01]
+        // and chain in the addition of 02 + 12 + 13 (no carry-out is possible).
+        // This gives all the "heterogeneous" terms of the squaring ready to double
         "ldp x2, x3, [x1]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -55,6 +58,7 @@ pub unsafe extern "C" fn bignum_sqr_p25519_alt(z: *mut u64, x: *const u64) {
         "adds x12, x12, x7",
         "adcs x13, x13, x6",
         "adc x14, x14, xzr",
+        // Now just double it; this simple approach seems to work better than extr
         "adds x9, x9, x9",
         "adcs x10, x10, x10",
         "adcs x11, x11, x11",
@@ -62,6 +66,7 @@ pub unsafe extern "C" fn bignum_sqr_p25519_alt(z: *mut u64, x: *const u64) {
         "adcs x13, x13, x13",
         "adcs x14, x14, x14",
         "cset x6, cs",
+        // Add the homogeneous terms 00 + 11 + 22 + 33
         "umulh x7, x2, x2",
         "mul x8, x2, x2",
         "adds x9, x9, x7",
@@ -77,6 +82,9 @@ pub unsafe extern "C" fn bignum_sqr_p25519_alt(z: *mut u64, x: *const u64) {
         "adcs x14, x14, x7",
         "umulh x7, x5, x5",
         "adc x6, x6, x7",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [u7,u6,u5,u4] and l = [u3,u2,u1,u0]
+        // and this is == 38 * h + l (mod p_25519)
         "mov x3, #38",
         "mul x7, x3, x12",
         "umulh x4, x3, x12",
@@ -91,8 +99,13 @@ pub unsafe extern "C" fn bignum_sqr_p25519_alt(z: *mut u64, x: *const u64) {
         "umulh x6, x3, x6",
         "adcs x11, x11, x7",
         "cset x12, cs",
+        // Compute the top part deferring the [u5,t] addition till the following
+        // carry chain. This is enough to get a good quotient estimate and saves
+        // a couple of instructions.
         "adds x11, x11, x14",
         "adc x12, x12, x6",
+        // Now we have reduced to 5 digits, 2^255 * H + L = [u4,u3,u2,u1,u0]
+        // Use q = H + 1 as the initial quotient estimate, either right or 1 too big.
         "adds xzr, x11, x11",
         "orr x11, x11, #0x8000000000000000",
         "adc x2, x12, x12",
@@ -102,12 +115,16 @@ pub unsafe extern "C" fn bignum_sqr_p25519_alt(z: *mut u64, x: *const u64) {
         "adcs x9, x9, x4",
         "adcs x10, x10, x13",
         "adcs x11, x11, xzr",
+        // Now the effective answer is 2^256 * (CF - 1) + [u3,u2,u1,u0]
+        // So we correct if CF = 0 by subtracting 19, either way masking to
+        // 255 bits, i.e. by effectively adding p_25519 to the "full" answer
         "csel x3, x3, xzr, cc",
         "subs x8, x8, x3",
         "sbcs x9, x9, xzr",
         "sbcs x10, x10, xzr",
         "sbc x11, x11, xzr",
         "bic x11, x11, #0x8000000000000000",
+        // Write back and return
         "stp x8, x9, [x0]",
         "stp x10, x11, [x0, #16]",
         "ret",

@@ -44,12 +44,16 @@
 pub unsafe extern "sysv64" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and make room on stack for temporary variables
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
         "sub rsp, 32*6",
+        // Main code, just a sequence of basic field operations
+        // z2 = z^2
+        // y2 = y^2
         "mov rdx, [rsi+(2*32)]",
         "mulx r15, r8, rdx",
         "mulx r10, r9, [rsi+(2*32)+0x8]",
@@ -276,6 +280,7 @@ pub unsafe extern "sysv64" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*1)+0x8], r13",
         "mov [rsp+(32*1)+0x10], r14",
         "mov [rsp+(32*1)+0x18], r15",
+        // x2p = x^2 - z^4 = (x + z^2) * (x - z^2)
         "mov rax, [rsi+0]",
         "sub rax, [rsp+(32*0)]",
         "mov rcx, [rsi+0+0x8]",
@@ -445,6 +450,9 @@ pub unsafe extern "sysv64" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*3)+0x8], r13",
         "mov [rsp+(32*3)+0x10], r14",
         "mov [rsp+(32*3)+0x18], r15",
+        // t1 = y + z
+        // xy2 = x * y^2
+        // x4p = x2p^2
         "xor r11, r11",
         "mov rax, [rsi+32]",
         "add rax, [rsi+(2*32)]",
@@ -712,6 +720,7 @@ pub unsafe extern "sysv64" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*5)+0x8], r13",
         "mov [rsp+(32*5)+0x10], r14",
         "mov [rsp+(32*5)+0x18], r15",
+        // t1 = (y + z)^2
         "mov rdx, [rsp+(32*2)]",
         "mulx r15, r8, rdx",
         "mulx r10, r9, [rsp+(32*2)+0x8]",
@@ -825,6 +834,8 @@ pub unsafe extern "sysv64" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*2)+0x8], r13",
         "mov [rsp+(32*2)+0x10], r14",
         "mov [rsp+(32*2)+0x18], r15",
+        // d = 12 * xy2 - 9 * x4p
+        // t1 = y^2 + 2 * y * z
         "mov r8,0xffffffffffffffff",
         "mov r10, r8",
         "sub r8,[rsp+(32*5)]",
@@ -901,6 +912,7 @@ pub unsafe extern "sysv64" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*2)+0x10], r8",
         "adc r9, rdx",
         "mov [rsp+(32*2)+0x18], r9",
+        // y4 = y^4
         "mov rdx, [rsp+(32*1)]",
         "mulx r15, r8, rdx",
         "mulx r10, r9, [rsp+(32*1)+0x8]",
@@ -1014,6 +1026,7 @@ pub unsafe extern "sysv64" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*0)+0x8], r13",
         "mov [rsp+(32*0)+0x10], r14",
         "mov [rsp+(32*0)+0x18], r15",
+        // dx2 = d * x2p
         "xor ecx, ecx",
         "mov rdx, [rsp+(32*3)]",
         "mulx r9, r8, [rsp+(32*5)]",
@@ -1141,6 +1154,7 @@ pub unsafe extern "sysv64" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*3)+0x8], r13",
         "mov [rsp+(32*3)+0x10], r14",
         "mov [rsp+(32*3)+0x18], r15",
+        // z_3' = 2 * y * z
         "mov rax, [rsp+(32*2)]",
         "sub rax, [rsp+(32*1)]",
         "mov rcx, [rsp+(32*2)+0x8]",
@@ -1162,6 +1176,7 @@ pub unsafe extern "sysv64" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "mov [rdi+(2*32)+0x10], r8",
         "adc r9, rdx",
         "mov [rdi+(2*32)+0x18], r9",
+        // x' = 4 * xy2 - d
         "mov r11,[rsp+(32*4)+0x18]",
         "mov rdx, r11",
         "mov r10,[rsp+(32*4)+0x10]",
@@ -1200,6 +1215,7 @@ pub unsafe extern "sysv64" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "mov [rdi+0+0x10], r10",
         "adc r11, rcx",
         "mov [rdi+0+0x18], r11",
+        // y' = 3 * dx2 - 8 * y4
         "mov r8,0xffffffffffffffff",
         "mov r10, r8",
         "sub r8,[rsp+(32*0)]",
@@ -1251,6 +1267,7 @@ pub unsafe extern "sysv64" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "mov [rdi+32+0x10], r10",
         "adc r11, rcx",
         "mov [rdi+32+0x18], r11",
+        // Restore stack and registers
         "add rsp, 32*6",
         "pop r15",
         "pop r14",

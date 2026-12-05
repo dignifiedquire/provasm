@@ -40,10 +40,15 @@
 pub unsafe extern "sysv64" fn bignum_deamont_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up an initial 4-word window [r11,r10,r9,r8] = x
         "mov r8, [rsi]",
         "mov r9, [rsi+8]",
         "mov r10, [rsi+16]",
         "mov r11, [rsi+24]",
+        // Systematically scroll left doing 1-step reductions. This process
+        // keeps things inside 4 digits (i.e. < 2^256) at each stage, since
+        // we have w * p_sm2 + x <= (2^64 - 1) * p_sm2 + (2 EXP 256 - 1)
+        // <= (2^64 - 1) * (2^256 - 1) + (2 EXP 256 - 1) <= 2^64 * (2^256 - 1)
         "mov rax, r8",
         "shl rax, 32",
         "mov rcx, r8",
@@ -92,15 +97,20 @@ pub unsafe extern "sysv64" fn bignum_deamont_sm2(z: *mut u64, x: *const u64) {
         "sbb r9, rcx",
         "sbb r10, rdx",
         "sbb r11, rsi",
+        // Let [r11;r10;r9;r8] := [r11;r10;r9;r8] - p_sm2, saving constants
+        // n1 and n3 in [n3; -1; n1; -1] = p_sm2 for later use.
         "sub r8, -1",
         "mov rax, 0xffffffff00000000",
         "sbb r9, rax",
         "sbb r10, -1",
         "mov rdx, 0xfffffffeffffffff",
         "sbb r11, rdx",
+        // Capture the carry to determine whether to add back p_sm2, and use
+        // it to create a masked p_sm2' = [n3; c; n1; c]
         "sbb rcx, rcx",
         "and rax, rcx",
         "and rdx, rcx",
+        // Do the corrective addition and copy to output
         "add r8, rcx",
         "mov [rdi], r8",
         "adc r9, rax",

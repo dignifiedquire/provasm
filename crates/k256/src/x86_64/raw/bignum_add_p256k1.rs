@@ -38,6 +38,7 @@
 pub unsafe extern "sysv64" fn bignum_add_p256k1(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load and add the two inputs as 2^256 * (-c) + [d3;d2;d1;d0] = x + y
         "mov rcx, [rsi]",
         "add rcx, [rdx]",
         "mov r8, [rsi+8]",
@@ -47,15 +48,22 @@ pub unsafe extern "sysv64" fn bignum_add_p256k1(z: *mut u64, x: *const u64, y: *
         "mov r10, [rsi+24]",
         "adc r10, [rdx+24]",
         "sbb rdx, rdx",
+        // Create dd = d3 AND d2 AND d1 to condense the later comparison
+        // We hope this will interleave with the addition, though we can't
+        // express that directly as the AND operation destroys the carry flag.
         "mov rax, r8",
         "and rax, r9",
         "and rax, r10",
+        // Decide whether z >= p_256k1 <=> z + 4294968273 >= 2^256.
+        // For the lowest word use d0 + 4294968273 >= 2^64 <=> ~4294968273 < d0
         "mov rsi, ~4294968273",
         "cmp rsi, rcx",
         "adc rax, 0",
         "sbb rdx, 0",
+        // Now c <> 0 <=> z >= p_256k1, so mask the constant l accordingly
         "not rsi",
         "cmovz rsi, rdx",
+        // If z >= p_256k1 do z := z - p_256k1, i.e. add l in 4 digits
         "add rcx, rsi",
         "mov [rdi], rcx",
         "adc r8, 0",

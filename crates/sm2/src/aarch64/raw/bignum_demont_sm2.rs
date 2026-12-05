@@ -40,8 +40,12 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_demont_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Set up an initial window with the input x
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
+        // Systematically scroll left doing 1-step reductions. This process
+        // keeps things reduced < p_sm2 at each stage, since we have
+        // w * p_sm2 + x <= (2^64 - 1) * p_sm2 + (p_sm2 - 1) < 2^64 * p_sm2
         "lsl x7, x2, #32",
         "lsr x6, x2, #32",
         "subs x9, x7, x2",
@@ -74,6 +78,7 @@ pub unsafe extern "C" fn bignum_demont_sm2(z: *mut u64, x: *const u64) {
         "sbcs x3, x3, x8",
         "sbcs x4, x4, x7",
         "sbc x5, x5, x6",
+        // Write back result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

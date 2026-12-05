@@ -40,6 +40,8 @@
 pub unsafe extern "sysv64" fn bignum_triple_sm2_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // First do the multiplication by 3, getting z = [h; d3; ...; d0]
+        // but immediately form the quotient estimate q = h + 1
         "mov ecx, 3",
         "mov rax, [rsi]",
         "mul rcx",
@@ -58,7 +60,12 @@ pub unsafe extern "sysv64" fn bignum_triple_sm2_alt(z: *mut u64, x: *const u64) 
         "mov rax, [rsi+24]",
         "mul rcx",
         "add r11, rax",
+        // For this limited range a simple quotient estimate of q = h + 1 works, where
+        // h = floor(z / 2^256). Then -p_sm2 <= z - q * p_sm2 < p_sm2, so we just need
+        // to subtract q * p_sm2 and then if that's negative, add back p_sm2.
         "adc rdx, 1",
+        // Now compute the initial pre-reduced [h;d3;d2;d1;d0] = z - p_sm2 * q
+        // = z - (2^256 - 2^224 - 2^96 + 2^64 - 1) * q
         "mov rax, rdx",
         "shl rax, 32",
         "mov rcx, rax",
@@ -69,6 +76,9 @@ pub unsafe extern "sysv64" fn bignum_triple_sm2_alt(z: *mut u64, x: *const u64) 
         "adc r11, rcx",
         "sbb rdx, rdx",
         "not rdx",
+        // Now our top word h is either zero or all 1s, and we use this to discriminate
+        // whether a correction is needed because our result is negative, as a bitmask
+        // Do a masked addition of p_sm2
         "mov rax, 0xffffffff00000000",
         "and rax, rdx",
         "mov rcx, 0xfffffffeffffffff",

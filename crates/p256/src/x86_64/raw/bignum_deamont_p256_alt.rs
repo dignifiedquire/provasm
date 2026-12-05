@@ -40,11 +40,14 @@
 pub unsafe extern "sysv64" fn bignum_deamont_p256_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up an initial 4-word window [r11,r10,r9,r8] = x
         "mov r8, [rsi]",
         "mov r9, [rsi+8]",
         "mov r10, [rsi+16]",
         "mov r11, [rsi+24]",
+        // Load constant 2^32; rcx toggles between this and (1 - rcx) below
         "mov rcx, 0x0000000100000000",
+        // Montgomery reduce windows 0 and 1 together as [r8;rsi;r11;r10]
         "mov rax, r8",
         "mul rcx",
         "add r9, rax",
@@ -69,6 +72,7 @@ pub unsafe extern "sysv64" fn bignum_deamont_p256_alt(z: *mut u64, x: *const u64
         "mul rcx",
         "add rsi, rax",
         "adc r8, rdx",
+        // Montgomery reduce windows 2 and 3 together as [r10;r9;r8;rsi]
         "neg rcx",
         "inc rcx",
         "mov rax, r10",
@@ -95,6 +99,10 @@ pub unsafe extern "sysv64" fn bignum_deamont_p256_alt(z: *mut u64, x: *const u64
         "mul rcx",
         "add r9, rax",
         "adc r10, rdx",
+        // We now have a pre-reduced result z = [r10;r9;r8;rsi].
+        // From the above we have rcx = 0xffffffff00000001, which we use to generate
+        // [0x00000000fffffffe; -1; 0xffffffff00000000; 1] = 2^256 - p_256 and
+        // then compute [rcx;rdx;r11;rax] = z + (2^256 - p_256)
         "xor edx, edx",
         "lea rax, [rdx+1]",
         "add rax, rsi",
@@ -104,10 +112,13 @@ pub unsafe extern "sysv64" fn bignum_deamont_p256_alt(z: *mut u64, x: *const u64
         "adc rdx, r9",
         "not rcx",
         "adc rcx, r10",
+        // CF is set iff z + (2^256 - p_256) >= 2^256, i.e. if z >= p_256.
+        // If so we want the result of the subtraction (in 4 words)
         "cmovc rsi, rax",
         "cmovc r8, r11",
         "cmovc r9, rdx",
         "cmovc r10, rcx",
+        // Write back
         "mov [rdi], rsi",
         "mov [rdi+8], r8",
         "mov [rdi+16], r9",

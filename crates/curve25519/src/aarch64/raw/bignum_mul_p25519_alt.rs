@@ -34,6 +34,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mul_p25519_alt(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Load operands and set up row 0 = [u4;...;u0] = a0 * [b3;...;b0]
         "ldp x3, x4, [x1]",
         "ldp x7, x8, [x2]",
         "mul x12, x3, x7",
@@ -50,6 +51,7 @@ pub unsafe extern "C" fn bignum_mul_p25519_alt(z: *mut u64, x: *const u64, y: *c
         "adcs x15, x15, x11",
         "adc x16, x16, xzr",
         "ldp x5, x6, [x1, #16]",
+        // Row 1 = [u5;...;u0] = [a1;a0] * [b3;...;b0]
         "mul x11, x4, x7",
         "adds x13, x13, x11",
         "mul x11, x4, x8",
@@ -67,6 +69,7 @@ pub unsafe extern "C" fn bignum_mul_p25519_alt(z: *mut u64, x: *const u64, y: *c
         "umulh x11, x4, x9",
         "adcs x16, x16, x11",
         "adc x3, x3, xzr",
+        // Row 2 = [u6;...;u0] = [a2;a1;a0] * [b3;...;b0]
         "mul x11, x5, x7",
         "adds x14, x14, x11",
         "mul x11, x5, x8",
@@ -84,6 +87,7 @@ pub unsafe extern "C" fn bignum_mul_p25519_alt(z: *mut u64, x: *const u64, y: *c
         "umulh x11, x5, x9",
         "adcs x3, x3, x11",
         "adc x4, x4, xzr",
+        // Row 3 = [u7;...;u0] = [a3;...a0] * [b3;...;b0]
         "mul x11, x6, x7",
         "adds x15, x15, x11",
         "mul x11, x6, x8",
@@ -101,6 +105,9 @@ pub unsafe extern "C" fn bignum_mul_p25519_alt(z: *mut u64, x: *const u64, y: *c
         "umulh x11, x6, x9",
         "adcs x4, x4, x11",
         "adc x5, x5, xzr",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [u7,u6,u5,u4] and l = [u3,u2,u1,u0]
+        // and this is == 38 * h + l (mod p_25519)
         "mov x7, #38",
         "mul x11, x7, x16",
         "umulh x9, x7, x16",
@@ -115,8 +122,13 @@ pub unsafe extern "C" fn bignum_mul_p25519_alt(z: *mut u64, x: *const u64, y: *c
         "umulh x5, x7, x5",
         "adcs x15, x15, x11",
         "cset x16, cs",
+        // Compute the top part deferring the [u5,h] addition till the following
+        // carry chain. This is enough to get a good quotient estimate and saves
+        // a couple of instructions.
         "adds x15, x15, x4",
         "adc x16, x16, x5",
+        // Now we have reduced to 5 digits, 2^255 * H + L = [u4,u3,u2,u1,u0]
+        // Use q = H + 1 as the initial quotient estimate, either right or 1 too big.
         "adds xzr, x15, x15",
         "orr x15, x15, #0x8000000000000000",
         "adc x8, x16, x16",
@@ -126,12 +138,16 @@ pub unsafe extern "C" fn bignum_mul_p25519_alt(z: *mut u64, x: *const u64, y: *c
         "adcs x13, x13, x9",
         "adcs x14, x14, x3",
         "adcs x15, x15, xzr",
+        // Now the effective answer is 2^256 * (CF - 1) + [u3,u2,u1,u0]
+        // So we correct if CF = 0 by subtracting 19, either way masking to
+        // 255 bits, i.e. by effectively adding p_25519 to the "full" answer
         "csel x7, x7, xzr, cc",
         "subs x12, x12, x7",
         "sbcs x13, x13, xzr",
         "sbcs x14, x14, xzr",
         "sbc x15, x15, xzr",
         "bic x15, x15, #0x8000000000000000",
+        // Write back and return
         "stp x12, x13, [x0]",
         "stp x14, x15, [x0, #16]",
         "ret",

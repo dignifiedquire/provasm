@@ -49,6 +49,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room on stack for temporary variables
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
@@ -56,9 +57,11 @@ pub unsafe extern "C" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const u64)
         "stp x27, x28, [sp, #-16]!",
         "stp x29, x30, [sp, #-16]!",
         "sub sp, sp, #(72*8+0)",
+        // Move the input arguments to stable places
         "mov x26, x0",
         "mov x27, x1",
         "mov x28, x2",
+        // Main code, just a sequence of basic field operations
         "add x0, sp, #(72*0)",
         "add x1, x27, #(2*72)",
         "bl 3f",
@@ -147,6 +150,11 @@ pub unsafe extern "C" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const u64)
         "add x1, sp, #(72*4)",
         "add x2, sp, #(72*3)",
         "bl 4f",
+        // Load in the z coordinates of the inputs to check for P1 = 0 and P2 = 0
+        // The condition codes get set by a comparison (P2 != 0) - (P1 != 0)
+        // So "HI" <=> CF /\ ~ZF <=> P1 = 0 /\ ~(P2 = 0)
+        // and "LO" <=> ~CF <=> ~(P1 = 0) /\ P2 = 0
+        // Multiplex the z outputs accordingly and re-store in resz
         "ldp x0, x1, [x27, #(2*72)]",
         "ldp x2, x3, [x27, #(2*72)+16]",
         "ldp x4, x5, [x27, #(2*72)+32]",
@@ -206,6 +214,7 @@ pub unsafe extern "C" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const u64)
         "stp x4, x5, [sp, #(72*5)+32]",
         "stp x6, x7, [sp, #(72*5)+48]",
         "str x8, [sp, #(72*5)+64]",
+        // Multiplex the x and y outputs too, keeping the results in registers
         "ldp x20, x21, [x27, #0]",
         "ldp x0, x1, [sp, #(72*0)]",
         "csel x0, x20, x0, lo",
@@ -272,6 +281,7 @@ pub unsafe extern "C" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const u64)
         "csel x19, x20, x19, lo",
         "ldr x21, [x28, #72+64]",
         "csel x19, x21, x19, hi",
+        // Finally store back the multiplexed values
         "stp x0, x1, [x26, #0]",
         "stp x2, x3, [x26, #0+16]",
         "stp x4, x5, [x26, #0+32]",
@@ -292,6 +302,7 @@ pub unsafe extern "C" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const u64)
         "stp x4, x5, [x26, #(2*72)+32]",
         "stp x6, x7, [x26, #(2*72)+48]",
         "str x8, [x26, #(2*72)+64]",
+        // Restore stack and registers
         "add sp, sp, #(72*8+0)",
         "ldp x29, x30, [sp], #16",
         "ldp x27, x28, [sp], #16",
@@ -300,6 +311,8 @@ pub unsafe extern "C" fn p521_jadd(p3: *mut u64, p1: *const u64, p2: *const u64)
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // Local versions of the three field operations, identical to
+        // bignum_mul_p521, bignum_sqr_p521 and bignum_sub_p521.
         "2:",
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",

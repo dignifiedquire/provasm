@@ -36,6 +36,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sub_p256(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // First just subtract the numbers as [d3; d2; d1; d0]
+        // Set a mask based on (inverted) carry indicating x < y = correction is needed
         "ldp x5, x6, [x1]",
         "ldp x4, x3, [x2]",
         "subs x5, x5, x4",
@@ -44,13 +46,16 @@ pub unsafe extern "C" fn bignum_sub_p256(z: *mut u64, x: *const u64, y: *const u
         "ldp x4, x3, [x2, #16]",
         "sbcs x7, x7, x4",
         "sbcs x8, x8, x3",
+        // Create a mask for the condition x < y, when we need to correct
         "csetm x3, cc",
+        // Now correct by adding masked p_256
         "adds x5, x5, x3",
         "and x4, x3, #0x00000000ffffffff",
         "adcs x6, x6, x4",
         "adcs x7, x7, xzr",
         "and x4, x3, #0xffffffff00000001",
         "adc x8, x8, x4",
+        // Store the result
         "stp x5, x6, [x0]",
         "stp x7, x8, [x0, #16]",
         "ret",

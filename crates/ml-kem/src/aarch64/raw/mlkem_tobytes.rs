@@ -43,6 +43,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_tobytes(r: *mut u8, a: *const i16) {
     core::arch::naked_asm!(
+        // This code is essentially a verbatim copy of the mlkem-native version
         "mov x2, #0x10",
         "ldr q6, [x1], #0x20",
         "ldur q24, [x1, #-0x10]",

@@ -67,10 +67,15 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u64 {
     core::arch::naked_asm!(
+        // Save registers and make room for temporaries
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x30, [sp, #-16]!",
         "sub sp, sp, #(24*8+0)",
+        // Save the return pointer for the end so we can overwrite x0 later
         "mov x19, x0",
+        // Load the inputs, using byte operations in case of big-endian setting.
+        // Let y be the lowest 255 bits of the input and sgnbit the desired parity.
+        // If y >= p_25519 then already flag the input as invalid (badun = 1).
         "ldrb w0, [x1]",
         "lsl x4, x0, #56",
         "ldrb w0, [x1, #1]",
@@ -144,6 +149,9 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "adcs xzr, x6, xzr",
         "adcs xzr, x7, xzr",
         "cset x21, mi",
+        // u = y^2 - 1 (actually y + 2^255-20, not reduced modulo)
+        // v = 1 + d * y^2 (not reduced modulo from the +1)
+        // w = u * v
         "add x0, sp, #(16*8)",
         "mov x1, 1",
         "add x2, sp, #0",
@@ -191,6 +199,8 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "add x1, sp, #(12*8)",
         "add x2, sp, #(16*8)",
         "bl 2f",
+        // Get s = w^{252-3} as a candidate inverse square root 1/sqrt(w).
+        // This power tower computation is the same as bignum_invsqrt_p25519
         "add x0, sp, #(8*8)",
         "mov x1, 1",
         "add x2, sp, #(20*8)",
@@ -279,6 +289,8 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "add x1, sp, #(4*8)",
         "add x2, sp, #(20*8)",
         "bl 2f",
+        // Compute v' = s^2 * w to discriminate whether the square root sqrt(u/v)
+        // exists, in which case we should get 0, 1 or -1.
         "add x0, sp, #(16*8)",
         "mov x1, 1",
         "add x2, sp, #(4*8)",
@@ -287,6 +299,8 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "add x1, sp, #(16*8)",
         "add x2, sp, #(20*8)",
         "bl 2f",
+        // Get the two candidates for sqrt(u / v), one being s = u * w^{252-3}
+        // and the other being t = s * j_25519 where j_25519 = sqrt(-1).
         "add x0, sp, #(4*8)",
         "add x1, sp, #(12*8)",
         "add x2, sp, #(4*8)",
@@ -313,12 +327,14 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "add x1, sp, #(4*8)",
         "add x2, sp, #(8*8)",
         "bl 2f",
+        // x4 = 0 <=> s^2 * w = 0 or 1
         "ldp x0, x1, [sp, #(16*8)]",
         "ldp x2, x3, [sp, #(16*8)+16]",
         "bic x4, x0, #1",
         "orr x4, x4, x1",
         "orr x5, x2, x3",
         "orr x4, x4, x5",
+        // x0 = 0 <=> s^2 * w = -1 (mod p_25519, i.e. s^2 * w = 2^255 - 20)
         "add x0, x0, #20",
         "add x1, x1, #1",
         "orr x0, x0, x1",
@@ -326,6 +342,7 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "eor x3, x3, #0x7FFFFFFFFFFFFFFF",
         "orr x2, x2, x3",
         "orr x0, x0, x2",
+        // If s^2 * w is not 0 or 1 then replace s by t
         "cmp x4, xzr",
         "ldp x10, x11, [sp, #(4*8)]",
         "ldp x14, x15, [sp, #(8*8)]",
@@ -337,9 +354,11 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "csel x13, x13, x17, eq",
         "stp x10, x11, [sp, #(4*8)]",
         "stp x12, x13, [sp, #(4*8)+16]",
+        // Check invalidity, occurring if s^2 * w is not in {0,1,-1}
         "ccmp x0, xzr, 4, ne",
         "cset x0, ne",
         "orr x21, x21, x0",
+        // Let [x3;x2;x1;x0] = s and [x7;x6;x5;x4] = p_25519 - s
         "ldp x0, x1, [sp, #(4*8)]",
         "ldp x2, x3, [sp, #(4*8)+16]",
         "mov x4, #-19",
@@ -349,6 +368,10 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "sbcs x6, x6, x2",
         "mov x7, #0x7FFFFFFFFFFFFFFF",
         "sbc x7, x7, x3",
+        // Decide whether a flip is apparently indicated, s_0 <=> sgnbit
+        // Decide also if s = 0 by OR-ing its digits. Now if a flip is indicated:
+        // - if s = 0 then mark as invalid
+        // - if s <> 0 then indeed flip
         "and x9, x0, #1",
         "eor x20, x9, x20",
         "orr x8, x0, x1",
@@ -358,6 +381,7 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "cmp x8, xzr",
         "csel x21, x10, x21, eq",
         "ccmp x20, xzr, #4, ne",
+        // Actual selection of x as s or -s, copying of y and return of validity
         "csel x0, x0, x4, eq",
         "csel x1, x1, x5, eq",
         "csel x2, x2, x6, eq",
@@ -369,10 +393,14 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "stp x8, x9, [x19, #32]",
         "stp x10, x11, [x19, #48]",
         "mov x0, x21",
+        // Restore stack and registers
         "add sp, sp, #(24*8+0)",
         "ldp x21, x30, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // *************************************************************
+        // Local z = x * y
+        // *************************************************************
         "2:",
         "ldp x3, x4, [x1]",
         "ldp x7, x8, [x2]",
@@ -475,10 +503,16 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "stp x12, x13, [x0]",
         "stp x14, x15, [x0, #16]",
         "ret",
+        // *************************************************************
+        // Local z = 2^n * x
+        // *************************************************************
         "3:",
+        // Copy input argument into [x5;x4;x3;x2] (overwriting input pointer x20
         "ldp x6, x3, [x2]",
         "ldp x4, x5, [x2, #16]",
         "mov x2, x6",
+        // Main squaring loop, accumulating in [x5;x4;x3;x2] consistently and
+        // only ensuring the intermediates are < 2 * p_25519 = 2^256 - 38
         "4:",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -548,8 +582,12 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "adcs x3, x9, x4",
         "adcs x4, x10, x13",
         "adc x5, x11, xzr",
+        // Loop as applicable
         "subs x1, x1, #1",
         "bne 4b",
+        // We know the intermediate result x < 2^256 - 38, and now we do strict
+        // modular reduction mod 2^255 - 19. Note x < 2^255 - 19 <=> x + 19 < 2^255
+        // which is equivalent to a "pl" condition.
         "adds x6, x2, #19",
         "adcs x7, x3, xzr",
         "adcs x8, x4, xzr",
@@ -559,6 +597,7 @@ pub unsafe extern "C" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u
         "csel x4, x4, x8, pl",
         "csel x5, x5, x9, pl",
         "bic x5, x5, #0x8000000000000000",
+        // Copy result back into destination and return
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

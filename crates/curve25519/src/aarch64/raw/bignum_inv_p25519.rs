@@ -39,10 +39,14 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Save registers and make room for temporaries
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "sub sp, sp, #(16*8+0)",
+        // Save the return pointer for the end so we can overwrite x0 later
         "mov x20, x0",
+        // Copy the input and the prime into the main f and g variables.
+        // Make sure x is reduced so that g <= f as assumed in the bound proof.
         "mov x10, #-19",
         "mov x11, #-1",
         "stp x10, x11, [sp, #0]",
@@ -66,6 +70,9 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "and x5, x5, #0x7fffffffffffffff",
         "stp x2, x3, [sp, #(4*8)]",
         "stp x4, x5, [sp, #(4*8)+2*8]",
+        // Also maintain weakly reduced < 2*p_25519 vector [u,v] such that
+        // [f,g] == x * 2^{590-59*i} * [u,v] (mod p_25519)
+        // starting with [p_25519,x] == x * 2^{590-59*0} * [0,2^-590] (mod p_25519)
         "stp xzr, xzr, [sp, #(8*8)]",
         "stp xzr, xzr, [sp, #(8*8)+2*8]",
         "movz x10, 0x2099",
@@ -86,10 +93,14 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "movk x13, 0x2765, lsl #48",
         "stp x10, x11, [sp, #(12*8)]",
         "stp x12, x13, [sp, #(12*8)+2*8]",
+        // Start of main loop. We jump into the middle so that the divstep
+        // portion is common to the special tenth iteration after a uniform
+        // first 9.
         "mov x21, #10",
         "mov x22, #1",
         "b 3f",
         "2:",
+        // Separate the matrix elements into sign-magnitude pairs
         "cmp x10, xzr",
         "csetm x14, mi",
         "cneg x10, x10, mi",
@@ -102,12 +113,21 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "cmp x13, xzr",
         "csetm x17, mi",
         "cneg x13, x13, mi",
+        // Adjust the initial values to allow for complement instead of negation
+        // This initial offset is the same for [f,g] and [u,v] compositions.
+        // Save it in stable registers for the [u,v] part and do [f,g] first.
         "and x0, x10, x14",
         "and x1, x11, x15",
         "add x9, x0, x1",
         "and x0, x12, x16",
         "and x1, x13, x17",
         "add x19, x0, x1",
+        // Now the computation of the updated f and g values. This maintains a
+        // 2-word carry between stages so we can conveniently insert the shift
+        // right by 59 before storing back, and not overwrite digits we need
+        // again of the old f and g values.
+        //
+        // Digit 0 of [f,g]
         "ldr x7, [sp, #0]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -130,6 +150,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x13",
         "adds x5, x5, x0",
         "adc x3, x3, x1",
+        // Digit 1 of [f,g]
         "ldr x7, [sp, #0+8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -156,6 +177,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "adc x4, x4, x1",
         "extr x5, x3, x5, #59",
         "str x5, [sp, #(4*8)]",
+        // Digit 2 of [f,g]
         "ldr x7, [sp, #0+2*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -182,6 +204,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "adc x2, x2, x1",
         "extr x3, x4, x3, #59",
         "str x3, [sp, #(4*8)+8]",
+        // Digits 3 and 4 of [f,g]
         "ldr x7, [sp, #0+3*8]",
         "eor x1, x7, x14",
         "asr x3, x1, #63",
@@ -224,6 +247,11 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "str x4, [sp, #(4*8)+2*8]",
         "extr x2, x5, x2, #59",
         "str x2, [sp, #(4*8)+3*8]",
+        // Now the computation of the updated u and v values and their
+        // modular reductions. A very similar accumulation except that
+        // the top words of u and v are unsigned and we don't shift.
+        //
+        // Digit 0 of [u,v]
         "ldr x7, [sp, #(8*8)]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -248,6 +276,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "adds x5, x5, x0",
         "str x5, [sp, #(12*8)]",
         "adc x3, x3, x1",
+        // Digit 1 of [u,v]
         "ldr x7, [sp, #(8*8)+8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -272,6 +301,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "adds x3, x3, x0",
         "str x3, [sp, #(12*8)+8]",
         "adc x4, x4, x1",
+        // Digit 2 of [u,v]
         "ldr x7, [sp, #(8*8)+2*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -296,6 +326,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "adds x4, x4, x0",
         "str x4, [sp, #(12*8)+2*8]",
         "adc x2, x2, x1",
+        // Digits 3 and 4 of u (top is unsigned)
         "ldr x7, [sp, #(8*8)+3*8]",
         "eor x1, x7, x14",
         "and x3, x14, x10",
@@ -312,6 +343,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x11",
         "adds x5, x5, x0",
         "adc x3, x3, x1",
+        // Modular reduction of u
         "extr x6, x3, x5, #63",
         "ldp x0, x1, [sp, #(8*8)]",
         "add x6, x6, x3, asr #63",
@@ -327,6 +359,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "adc x5, x5, x3",
         "stp x0, x1, [sp, #(8*8)]",
         "stp x6, x5, [sp, #(8*8)+16]",
+        // Digits 3 and 4 of v (top is unsigned)
         "eor x1, x7, x16",
         "and x5, x16, x12",
         "neg x5, x5",
@@ -341,6 +374,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x13",
         "adds x2, x2, x0",
         "adc x5, x5, x1",
+        // Modular reduction of v
         "extr x6, x5, x2, #63",
         "ldp x0, x1, [sp, #(12*8)]",
         "add x6, x6, x5, asr #63",
@@ -966,13 +1000,28 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "msub x12, x15, x16, x4",
         "msub x13, x15, x17, x5",
         "mov x22, x1",
+        // Next iteration
         "subs x21, x21, #1",
         "bne 2b",
+        // The 10th and last iteration does not need anything except the
+        // u value and the sign of f; the latter can be obtained from the
+        // lowest word of f. So it's done differently from the main loop.
+        // Find the sign of the new f. For this we just need one digit
+        // since we know (for in-scope cases) that f is either +1 or -1.
+        // We don't explicitly shift right by 59 either, but looking at
+        // bit 63 (or any bit >= 60) of the unshifted result is enough
+        // to distinguish -1 from +1; this is then made into a mask.
         "ldr x0, [sp, #0]",
         "ldr x1, [sp, #(4*8)]",
         "mul x0, x0, x10",
         "madd x1, x1, x11, x0",
         "asr x0, x1, #63",
+        // Now separate out the matrix into sign-magnitude pairs
+        // and adjust each one based on the sign of f.
+        //
+        // Note that at this point we expect |f|=1 and we got its
+        // sign above, so then since [f,0] == x * [u,v] (mod p_25519)
+        // we want to flip the sign of u according to that of f.
         "cmp x10, xzr",
         "csetm x14, mi",
         "cneg x10, x10, mi",
@@ -989,9 +1038,11 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "csetm x17, mi",
         "cneg x13, x13, mi",
         "eor x17, x17, x0",
+        // Adjust the initial value to allow for complement instead of negation
         "and x0, x10, x14",
         "and x1, x11, x15",
         "add x9, x0, x1",
+        // Digit 0 of [u]
         "ldr x7, [sp, #(8*8)]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1005,6 +1056,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "adds x4, x4, x0",
         "str x4, [sp, #(8*8)]",
         "adc x2, x2, x1",
+        // Digit 1 of [u]
         "ldr x7, [sp, #(8*8)+8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1018,6 +1070,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "adds x2, x2, x0",
         "str x2, [sp, #(8*8)+8]",
         "adc x6, x6, x1",
+        // Digit 2 of [u]
         "ldr x7, [sp, #(8*8)+2*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1031,6 +1084,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "adds x6, x6, x0",
         "str x6, [sp, #(8*8)+2*8]",
         "adc x5, x5, x1",
+        // Digits 3 and 4 of u (top is unsigned)
         "ldr x7, [sp, #(8*8)+3*8]",
         "eor x1, x7, x14",
         "and x3, x14, x10",
@@ -1047,6 +1101,7 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x11",
         "adds x5, x5, x0",
         "adc x3, x3, x1",
+        // Modular reduction of u, this time strictly 2^255-19.
         "extr x6, x3, x5, #63",
         "ldp x0, x1, [sp, #(8*8)]",
         "tst x3, x3",
@@ -1067,9 +1122,11 @@ pub unsafe extern "C" fn bignum_inv_p25519(z: *mut u64, x: *const u64) {
         "sbcs x2, x2, xzr",
         "sbc x5, x5, xzr",
         "and x5, x5, #0x7fffffffffffffff",
+        // Store it back to the final output
         "mov x4, x20",
         "stp x0, x1, [x4]",
         "stp x2, x5, [x4, #16]",
+        // Restore stack and registers
         "add sp, sp, #(16*8+0)",
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",

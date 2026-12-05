@@ -35,21 +35,27 @@
 pub unsafe extern "sysv64" fn bignum_eq(m: u64, x: *const u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Initialize the accumulated OR of differences to zero
         "xor rax, rax",
+        // If m >= n jump into the m > n loop at the final equality test
+        // This will drop through for m = n
         "cmp rdi, rdx",
         "jnc 4f",
+        // Toploop for the case n > m
         "2:",
         "dec rdx",
         "or rax, [rcx+8*rdx]",
         "cmp rdi, rdx",
         "jnz 2b",
         "jmp 5f",
+        // Toploop for the case m > n (or n = m which enters at "mtest")
         "3:",
         "dec rdi",
         "or rax, [rsi+8*rdi]",
         "cmp rdi, rdx",
         "4:",
         "jnz 3b",
+        // Combined main loop for the min(m,n) lower words
         "5:",
         "test rdi, rdi",
         "jz 7f",
@@ -59,6 +65,7 @@ pub unsafe extern "sysv64" fn bignum_eq(m: u64, x: *const u64, n: u64, y: *const
         "or rax, rdx",
         "dec rdi",
         "jnz 6b",
+        // Set a standard C condition based on whether c is nonzero
         "7:",
         "neg rax",
         "sbb rax, rax",

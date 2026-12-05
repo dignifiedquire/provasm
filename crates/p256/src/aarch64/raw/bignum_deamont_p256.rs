@@ -38,8 +38,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_deamont_p256(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Set up an initial window with the input x and an extra leading zero
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
+        // Systematically scroll left doing 1-step reductions
         "lsl x7, x2, #32",
         "subs x8, x2, x7",
         "lsr x6, x2, #32",
@@ -72,12 +74,15 @@ pub unsafe extern "C" fn bignum_deamont_p256(z: *mut u64, x: *const u64) {
         "adcs x3, x3, x6",
         "adcs x4, x4, x8",
         "adc x5, x5, xzr",
+        // Now compare end result in [d3;d2;d1;d0] with p_256 = [w; 0; v; -1]
         "mov x7, #0x00000000ffffffff",
         "mov x8, #0xffffffff00000001",
         "subs xzr, x2, #-1",
         "sbcs xzr, x3, x7",
         "sbcs xzr, x4, xzr",
         "sbcs xzr, x5, x8",
+        // Convert the condition [d3;d2;d1;d0] >= p_256 into a bitmask
+        // and do a masked subtraction
         "csetm x6, cs",
         "subs x2, x2, x6",
         "and x7, x7, x6",
@@ -85,6 +90,7 @@ pub unsafe extern "C" fn bignum_deamont_p256(z: *mut u64, x: *const u64) {
         "sbcs x4, x4, xzr",
         "and x8, x8, x6",
         "sbc x5, x5, x8",
+        // Write back result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

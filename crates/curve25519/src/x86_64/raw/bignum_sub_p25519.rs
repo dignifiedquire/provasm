@@ -38,6 +38,7 @@
 pub unsafe extern "sysv64" fn bignum_sub_p25519(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load and subtract the two inputs as [d3;d2;d1;d0] = x - y (modulo 2^256)
         "mov r8, [rsi]",
         "sub r8, [rdx]",
         "mov r9, [rsi+8]",
@@ -46,9 +47,13 @@ pub unsafe extern "sysv64" fn bignum_sub_p25519(z: *mut u64, x: *const u64, y: *
         "sbb r10, [rdx+16]",
         "mov r11, [rsi+24]",
         "sbb r11, [rdx+24]",
+        // Now if x < y we want to add back p_25519, which staying within 4 digits
+        // means subtracting 19, since p_25519 = 2^255 - 19.
+        // Let c be that constant 19 when x < y, zero otherwise.
         "sbb rcx, rcx",
         "xor eax, eax",
         "and rcx, 19",
+        // Correct by adding the optional constant and masking to 255 bits
         "sub r8, rcx",
         "mov [rdi], r8",
         "sbb r9, rax",

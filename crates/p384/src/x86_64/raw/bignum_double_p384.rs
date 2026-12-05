@@ -37,6 +37,9 @@
 pub unsafe extern "sysv64" fn bignum_double_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the input and double it so that 2^384 * c + [d5;d4;d3;d2;d1;d0] = 2 * x
+        // Could also consider using shld to decouple carries *or* combining this
+        // and the next block into a double carry chain with ADCX and ADOX.
         "xor rax, rax",
         "mov rdx, [rsi]",
         "add rdx, rdx",
@@ -51,6 +54,9 @@ pub unsafe extern "sysv64" fn bignum_double_p384(z: *mut u64, x: *const u64) {
         "mov r11, [rsi+40]",
         "adc r11, r11",
         "adc rax, rax",
+        // Now subtract p_384 from 2^384 * c + [d5;d4;d3;d2;d1;d0] to get 2 * x - p_384
+        // This is actually done by *adding* the 7-word negation r_384 = 2^448 - p_384
+        // where r_384 = [-1; 0; 0; 0; 1; 0x00000000ffffffff; 0xffffffff00000001]
         "mov rsi, 0xffffffff00000001",
         "add rdx, rsi",
         "mov esi, 0x00000000ffffffff",
@@ -60,16 +66,25 @@ pub unsafe extern "sysv64" fn bignum_double_p384(z: *mut u64, x: *const u64) {
         "adc r10, 0",
         "adc r11, 0",
         "adc rax, -1",
+        // Since by hypothesis x < p_384 we know 2 * x - p_384 < 2^384, so the top
+        // carry c actually gives us a bitmask for 2 * x - p_384 < 0, which we
+        // now use to make r' = mask * (2^384 - p_384) for a compensating subtraction.
+        // We don't quite have enough ABI-modifiable registers to create all three
+        // nonzero digits of r while maintaining d0..d5, but make the first two now.
         "and rax, rsi",
         "xor rsi, rsi",
         "sub rsi, rax",
+        // Do the first two digits of addition and writeback
         "sub rdx, rsi",
         "mov [rdi], rdx",
         "sbb rcx, rax",
         "mov [rdi+8], rcx",
+        // Preserve the carry chain while creating the extra masked digit since
+        // the logical operation will clear CF
         "sbb rdx, rdx",
         "and rax, rsi",
         "neg rdx",
+        // Do the rest of the addition and writeback
         "sbb r8, rax",
         "mov [rdi+16], r8",
         "sbb r9, 0",

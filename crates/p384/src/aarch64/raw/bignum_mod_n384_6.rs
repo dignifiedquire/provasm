@@ -35,6 +35,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_n384_6(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the complicated lower three words of n_384
         "movz x2, #0x2973",
         "movk x2, #0xccc5, lsl #16",
         "movk x2, #0x196a, lsl #32",
@@ -47,21 +48,27 @@ pub unsafe extern "C" fn bignum_mod_n384_6(z: *mut u64, x: *const u64) {
         "movk x4, #0xf437, lsl #16",
         "movk x4, #0x4d81, lsl #32",
         "movk x4, #0xc763, lsl #48",
+        // Load the input number
         "ldp x8, x9, [x1]",
         "ldp x10, x11, [x1, #16]",
         "ldp x12, x13, [x1, #32]",
+        // Do the subtraction. Since the top three words of n_384 are all 1s
+        // we can devolve the top to adding 0, thanks to the inverted carry.
         "subs x2, x8, x2",
         "sbcs x3, x9, x3",
         "sbcs x4, x10, x4",
         "adcs x5, x11, xzr",
         "adcs x6, x12, xzr",
         "adcs x7, x13, xzr",
+        // Now if the carry is *clear* (inversion at work) the subtraction carried
+        // and hence we should have done nothing, so we reset each n_i = d_i
         "csel x2, x8, x2, cc",
         "csel x3, x9, x3, cc",
         "csel x4, x10, x4, cc",
         "csel x5, x11, x5, cc",
         "csel x6, x12, x6, cc",
         "csel x7, x13, x7, cc",
+        // Store the end result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "stp x6, x7, [x0, #32]",

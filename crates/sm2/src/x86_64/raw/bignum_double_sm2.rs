@@ -36,6 +36,8 @@
 pub unsafe extern "sysv64" fn bignum_double_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the input and double it so that 2^256 * c + [d3;d2;d1;d0] = 2 * x
+        // Could also consider using shld to decouple carries
         "xor rax, rax",
         "mov rdx, [rsi]",
         "add rdx, rdx",
@@ -46,15 +48,21 @@ pub unsafe extern "sysv64" fn bignum_double_sm2(z: *mut u64, x: *const u64) {
         "mov r9, [rsi+24]",
         "adc r9, r9",
         "adc rax, rax",
+        // Now subtract 2^256 * c + [d3;d3;d1;d1] = 2 * x - p_sm2
+        // The constants n1 and n3 in [n3; -1; n1; -1] = p_sm2 are saved for later
         "sub rdx, -1",
         "mov r10, 0xffffffff00000000",
         "sbb rcx, r10",
         "sbb r8, -1",
         "mov r11, 0xfffffffeffffffff",
         "sbb r9, r11",
+        // Since by hypothesis x < p_sm2 we know 2 * x - p_sm2 < 2^256, so the top
+        // carry c actually gives us a bitmask for 2 * x - p_sm2 < 0, which we
+        // now use to make a masked p_sm2' = [n3; c; n1; c]
         "sbb rax, 0",
         "and r10, rax",
         "and r11, rax",
+        // Do the corrective addition and copy to output
         "add rdx, rax",
         "mov [rdi], rdx",
         "adc rcx, r10",

@@ -34,11 +34,14 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_half_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the 4 digits of x
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "ldp x6, x7, [x1, #32]",
+        // Get a bitmask corresponding to the lowest bit of the input
         "and x10, x2, #1",
         "neg x10, x10",
+        // Do a masked addition of p_384, catching carry in a 7th word
         "and x11, x10, #0x00000000ffffffff",
         "adds x2, x2, x11",
         "and x11, x10, #0xffffffff00000000",
@@ -49,15 +52,18 @@ pub unsafe extern "C" fn bignum_half_p384(z: *mut u64, x: *const u64) {
         "adcs x6, x6, x10",
         "adcs x7, x7, x10",
         "adc x8, xzr, xzr",
+        // Now shift that sum right one place
         "extr x2, x3, x2, #1",
         "extr x3, x4, x3, #1",
         "extr x4, x5, x4, #1",
         "extr x5, x6, x5, #1",
         "extr x6, x7, x6, #1",
         "extr x7, x8, x7, #1",
+        // Store back
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "stp x6, x7, [x0, #32]",
+        // Return
         "ret",
     )
 }

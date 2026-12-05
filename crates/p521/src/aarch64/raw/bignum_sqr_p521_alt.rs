@@ -36,10 +36,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sqr_p521_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // It's convenient to have more registers to play with
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "stp x25, x26, [sp, #-16]!",
+        // Load low 8 elements as [a7;a6;a5;a4;a3;a2;a1;a0], set up an initial
+        // window [u8;u7;u6;u5;u4;u3;u2;u1] = 10 + 20 + 30 + 40 + 50 + 60 + 70
         "ldp x2, x3, [x1]",
         "mul x11, x2, x3",
         "umulh x12, x2, x3",
@@ -65,6 +68,7 @@ pub unsafe extern "C" fn bignum_sqr_p521_alt(z: *mut u64, x: *const u64) {
         "umulh x19, x2, x9",
         "adcs x17, x17, x10",
         "adc x19, x19, xzr",
+        // Add in the next diagonal = 21 + 31 + 41 + 51 + 61 + 71 + 54
         "mul x10, x3, x4",
         "adds x13, x13, x10",
         "mul x10, x3, x5",
@@ -94,6 +98,7 @@ pub unsafe extern "C" fn bignum_sqr_p521_alt(z: *mut u64, x: *const u64) {
         "umulh x21, x6, x7",
         "adds x20, x20, x10",
         "adc x21, x21, xzr",
+        // And the next one = 32 + 42 + 52 + 62 + 72 + 64 + 65
         "mul x10, x4, x5",
         "adds x15, x15, x10",
         "mul x10, x4, x6",
@@ -123,6 +128,7 @@ pub unsafe extern "C" fn bignum_sqr_p521_alt(z: *mut u64, x: *const u64) {
         "umulh x23, x7, x8",
         "adds x22, x22, x10",
         "adc x23, x23, xzr",
+        // And the final one = 43 + 53 + 63 + 73 + 74 + 75 + 76
         "mul x10, x5, x6",
         "adds x17, x17, x10",
         "mul x10, x5, x7",
@@ -152,6 +158,7 @@ pub unsafe extern "C" fn bignum_sqr_p521_alt(z: *mut u64, x: *const u64) {
         "umulh x25, x8, x9",
         "adds x24, x24, x10",
         "adc x25, x25, xzr",
+        // Double that, with u15 holding the top carry
         "adds x11, x11, x11",
         "adcs x12, x12, x12",
         "adcs x13, x13, x13",
@@ -167,6 +174,7 @@ pub unsafe extern "C" fn bignum_sqr_p521_alt(z: *mut u64, x: *const u64) {
         "adcs x24, x24, x24",
         "adcs x25, x25, x25",
         "cset x26, cs",
+        // Add the homogeneous terms 00 + 11 + 22 + 33 + 44 + 55 + 66 + 77
         "umulh x10, x2, x2",
         "adds x11, x11, x10",
         "mul x10, x3, x3",
@@ -197,8 +205,13 @@ pub unsafe extern "C" fn bignum_sqr_p521_alt(z: *mut u64, x: *const u64) {
         "adcs x25, x25, x10",
         "umulh x10, x9, x9",
         "adc x26, x26, x10",
+        // Now load in the top digit a8, and immediately double the register
         "ldr x1, [x1, #64]",
         "add x1, x1, x1",
+        // Add (2 * a8) * [a7;...;a0] into the top of the buffer
+        // At the end of the first chain we form u16 = a8 ^ 2.
+        // This needs us to shift right the modified a8 again but it saves a
+        // register, and the overall performance impact seems slightly positive.
         "mul x10, x1, x2",
         "adds x19, x19, x10",
         "umulh x10, x1, x2",
@@ -234,7 +247,11 @@ pub unsafe extern "C" fn bignum_sqr_p521_alt(z: *mut u64, x: *const u64) {
         "adcs x26, x26, x10",
         "umulh x10, x1, x9",
         "adc x4, x4, x10",
+        // Finally squeeze in the lowest mul. This didn't need to be involved
+        // in the addition chains and moreover lets us re-use u0 == a0
         "mul x2, x2, x2",
+        // Now we have the full product, which we consider as
+        // 2^521 * h + l. Form h + l + 1
         "subs xzr, xzr, xzr",
         "extr x10, x20, x19, #9",
         "adcs x2, x2, x10",
@@ -255,6 +272,9 @@ pub unsafe extern "C" fn bignum_sqr_p521_alt(z: *mut u64, x: *const u64) {
         "orr x19, x19, #~0x1FF",
         "lsr x10, x4, #9",
         "adcs x19, x19, x10",
+        // Now CF is set if h + l + 1 >= 2^521, which means it's already
+        // the answer, while if ~CF the answer is h + l so we should subtract
+        // 1 (all considered in 521 bits). Hence subtract ~CF and mask.
         "sbcs x2, x2, xzr",
         "sbcs x11, x11, xzr",
         "sbcs x12, x12, xzr",
@@ -265,11 +285,13 @@ pub unsafe extern "C" fn bignum_sqr_p521_alt(z: *mut u64, x: *const u64) {
         "sbcs x17, x17, xzr",
         "sbc x19, x19, xzr",
         "and x19, x19, #0x1FF",
+        // Store back digits of final result
         "stp x2, x11, [x0]",
         "stp x12, x13, [x0, #16]",
         "stp x14, x15, [x0, #32]",
         "stp x16, x17, [x0, #48]",
         "str x19, [x0, #64]",
+        // Restore registers and return
         "ldp x25, x26, [sp], #16",
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",

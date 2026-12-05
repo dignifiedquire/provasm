@@ -53,6 +53,7 @@
 pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers, make room for temps, preserve input arguments.
         "push rbx",
         "push rbp",
         "push r12",
@@ -60,9 +61,11 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "push r14",
         "push r15",
         "sub rsp, 360",
+        // Move the input arguments to stable places
         "mov QWORD PTR [rsp+10*32], rdi",
         "mov QWORD PTR [rsp+10*32+16], rsi",
         "mov QWORD PTR [rsp+10*32+8], rdx",
+        // Initialize (xn,zn) = (1,0) and (xm,zm) = (x,1) with swap = 0
         "mov rax, 1",
         "mov [rsp+256], rax",
         "mov [rsp], rax",
@@ -86,9 +89,13 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov [rsp+208], rax",
         "mov rax, [rdx+24]",
         "mov [rsp+216], rax",
+        // The outer loop from i = 255, ..., i = 0 (inclusive)
         "mov eax, 255",
         "mov QWORD PTR [rsp+10*32+24], rax",
         "2:",
+        // sm = xm + zm; sn = xn + zn; dm = xm - zm; dn = xn - zn
+        // The adds don't need any normalization as they're fed to muls
+        // Just make sure the subs fit in 4 digits.
         "mov r8, [rsp+(6*32)]",
         "sub r8, [rsp+(0*32)]",
         "mov r9, [rsp+(6*32)+8]",
@@ -147,6 +154,8 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov rax, [rsp+(6*32)+24]",
         "adc rax, [rsp+(0*32)+24]",
         "mov [rsp+(0*32)+24], rax",
+        // ADDING: dmsn = dm * sn; dnsm = sm * dn
+        // DOUBLING: mux d = xt - zt and s = xt + zt for appropriate choice of (xt,zt)
         "xor edi, edi",
         "mov rdx, [rsp+(2*32)]",
         "mulx r9, r8, [rsp+(1*32)]",
@@ -338,6 +347,7 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov [rsp+(6*32)+0x10], r10",
         "mov [rsp+(6*32)+0x18], r11",
         "mov [rsp+(6*32)+0x20], r12",
+        // DOUBLING: d = (xt - zt)^2 normalized only to 4 digits
         "mov rdx, [rsp+(9*32)]",
         "mulx r15, r8, rdx",
         "mulx r10, r9, [rsp+(9*32)+0x8]",
@@ -406,6 +416,8 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov [rsp+(9*32)+0x8], r9",
         "mov [rsp+(9*32)+0x10], r10",
         "mov [rsp+(9*32)+0x18], r11",
+        // ADDING: dpro = (dmsn - dnsm)^2, spro = (dmsn + dnsm)^2
+        // DOUBLING: s = (xt + zt)^2, normalized only to 4 digits
         "mov r8, [rsp+(4*32)]",
         "sub r8, [rsp+(6*32)]",
         "mov r9, [rsp+(4*32)+8]",
@@ -594,6 +606,7 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov [rsp+(0*32)+0x8], r9",
         "mov [rsp+(0*32)+0x10], r10",
         "mov [rsp+(0*32)+0x18], r11",
+        // DOUBLING: p = 4 * xt * zt = s - d
         "mov r8, [rsp+(8*32)]",
         "xor ebx, ebx",
         "sub r8, [rsp+(9*32)]",
@@ -613,6 +626,7 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov [rsp+(4*32)+8], r9",
         "mov [rsp+(4*32)+16], r10",
         "mov [rsp+(4*32)+24], rax",
+        // ADDING: xm' = (dmsn + dnsm)^2
         "mov rdx, [rsp+(6*32)]",
         "mulx r15, r8, rdx",
         "mulx r10, r9, [rsp+(6*32)+0x8]",
@@ -688,6 +702,7 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov [rsp+(6*32)+0x8], r9",
         "mov [rsp+(6*32)+0x10], r10",
         "mov [rsp+(6*32)+0x18], r11",
+        // DOUBLING: e = 121666 * p + d
         "mov r8, [rsp+(9*32)]",
         "mov r9, [rsp+(9*32)+8]",
         "mov r10, [rsp+(9*32)+16]",
@@ -719,6 +734,7 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov [rsp+(3*32)+0x8], r9",
         "mov [rsp+(3*32)+0x10], r10",
         "mov [rsp+(3*32)+0x18], r11",
+        // DOUBLING: xn' = (xt + zt)^2 * (xt - zt)^2 = s * d
         "xor edi, edi",
         "mov rdx, [rsp+(9*32)]",
         "mulx r9, r8, [rsp+(8*32)]",
@@ -810,6 +826,7 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov [rsp+(8*32)+0x8], r9",
         "mov [rsp+(8*32)+0x10], r10",
         "mov [rsp+(8*32)+0x18], r11",
+        // ADDING: zm' = x * (dmsn - dnsm)^2
         "mov rbp, QWORD PTR [rsp+10*32+8]",
         "xor edi, edi",
         "mov rdx, [rbp+0]",
@@ -902,6 +919,8 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov [rsp+(0*32)+0x8], r9",
         "mov [rsp+(0*32)+0x10], r10",
         "mov [rsp+(0*32)+0x18], r11",
+        // DOUBLING: zn' = (4 * xt * zt) * ((xt - zt)^2 + 121666 * (4 * xt * zt))
+        // = p * (d + 121666 * p)
         "xor edi, edi",
         "mov rdx, [rsp+(3*32)]",
         "mulx r9, r8, [rsp+(4*32)]",
@@ -993,10 +1012,16 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov [rsp+(3*32)+0x8], r9",
         "mov [rsp+(3*32)+0x10], r10",
         "mov [rsp+(3*32)+0x18], r11",
+        // Loop down as far as 0 (inclusive)
         "mov rax, QWORD PTR [rsp+10*32+24]",
         "sub rax, 1",
         "mov QWORD PTR [rsp+10*32+24], rax",
         "jnc 2b",
+        // The main loop does not handle the special input of the 2-torsion
+        // point = (0,0). In that case we may get a spurious (0,0) as output
+        // when we want (0,1) [for odd scalar] or (1,0) [for even scalar].
+        // Test if x = 0 (this is equivalent for curve25519 to y = 0) and if
+        // so, patch zm = 1 [for odd multiple], xn = 1 [for even multiple].
         "mov ecx, 1",
         "mov rbp, QWORD PTR [rsp+10*32+8]",
         "mov rax, [rbp]",
@@ -1007,6 +1032,7 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "xor rax, 1",
         "or [rsp], rax",
         "or [rsp+256], rax",
+        // Multiplex into the final outputs
         "mov rbp, QWORD PTR [rsp+10*32]",
         "mov rax, QWORD PTR [rsp+10*32+32]",
         "test rax, rax",
@@ -1042,6 +1068,7 @@ pub unsafe extern "sysv64" fn curve25519_pxscalarmul(res: *mut u64, scalar: *con
         "mov rcx, [rsp+(3*32)+24]",
         "cmovz rax, rcx",
         "mov [rbp+32+24], rax",
+        // Restore stack and registers
         "add rsp, 360",
         "pop r15",
         "pop r14",

@@ -36,10 +36,17 @@
 pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64) -> i64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save extra registers
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
+        // Pack f and g into single registers with (negated) update matrices,
+        // initially the identity matrix. The f_lo and g_lo are initially
+        // the 20 lowest bits of f and g.
+        //
+        // fuv = f_lo - 2^41 * 1 - 2^62 * 0
+        // grs = g_lo - 2^41 * 0 - 2^62 * 1
         "mov rbx, rdx",
         "mov r12, rdx",
         "and rbx, 0xFFFFF",
@@ -49,6 +56,19 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "and rcx, 0xFFFFF",
         "mov rax, 0xc000000000000000",
         "or rcx, rax",
+        // Now do 20 divsteps on that packed format.
+        //
+        // At the i'th iteration (starting at i = 0, ending at i = 20)
+        // the intermediate packed values are of the form
+        //
+        // fuv = f_lo - 2^{41-i} * m00 - 2^{62-i} * m01
+        // grs = g_lo - 2^{41-i} * m10 - 2^{62-i} * m11
+        //
+        // where the following matrix indicates the updates to apply
+        // to the original (full-sized) f and g for those iterations.
+        //
+        // [m00 m01] * [f_0] = [f_i]
+        // [m10 m11] [g_0] [g_i]
         "mov rax, -2",
         "xor ebp, ebp",
         "mov edx, 2",
@@ -314,6 +334,8 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "add rsi, rdx",
         "lea rcx, [rcx+r9]",
         "sar rcx, 1",
+        // Extract the matrix entries, but keep them in negated form.
+        // Store them in the output buffer temporarily.
         "mov eax, 1048576",
         "lea r8, [rbx+rax]",
         "lea r10, [rcx+rax]",
@@ -330,6 +352,14 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Compute updated f and g using the negated matrix entries;
+        // this flips the signs of f and g but it doesn't matter.
+        //
+        // f = (m00 * f + m01 * g) / 2^20
+        // g = (m10 * f + m11 * g) / 2^20
+        //
+        // Since we only need another 40 bits, we can do all of that
+        // computation naively using (implicitly signed) 64-bit words.
         "imul r10, r12",
         "imul r12, r8",
         "imul r9, r13",
@@ -338,6 +368,7 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "add r13, r10",
         "sar r12, 20",
         "sar r13, 20",
+        // Re-pack for 20 more rounds
         "mov rbx, r12",
         "and rbx, 0xFFFFF",
         "mov rax, 0xFFFFFE0000000000",
@@ -346,6 +377,7 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "and rcx, 0xFFFFF",
         "mov rax, 0xc000000000000000",
         "or rcx, rax",
+        // Second block of 20 divsteps in the same style
         "mov rax, -2",
         "mov edx, 2",
         "mov r9, rbx",
@@ -610,6 +642,7 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "add rsi, rdx",
         "lea rcx, [rcx+r9]",
         "sar rcx, 1",
+        // Extract the next matrix entries, in negated form again
         "mov eax, 1048576",
         "lea r8, [rbx+rax]",
         "lea r10, [rcx+rax]",
@@ -622,6 +655,11 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "lea r11, [rcx+rax]",
         "sar r9, 42",
         "sar r11, 42",
+        // Compute updated f and g using the negated matrix entries,
+        // and so again flipping (thus actually restoring) the signs.
+        //
+        // f = (n00 * f + n01 * g) / 2^20
+        // g = (n10 * f + n11 * g) / 2^20
         "mov rbx, r13",
         "mov rcx, r12",
         "imul r12, r8",
@@ -632,6 +670,7 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "add r13, rcx",
         "sar r12, 20",
         "sar r13, 20",
+        // Re-pack for 20 more rounds
         "mov rbx, r12",
         "and rbx, 0xFFFFF",
         "mov rax, 0xFFFFFE0000000000",
@@ -640,6 +679,19 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "and rcx, 0xFFFFF",
         "mov rax, 0xc000000000000000",
         "or rcx, rax",
+        // Multiply the first two matrices, and re-store in the output buffer.
+        //
+        // [m00_new m01_new] = [m00 m01] * [m00_prev m01_prev]
+        // [m10_new m11_new] [m10 m11] [m10_prev m11_prev]
+        //
+        // The resulting matrix entries are:
+        //
+        // m00_new = m00 * m00_prev + m01 * m10_prev
+        // m01_new = m00 * m01_prev + m01 * m11_prev
+        // m10_new = m10 * m00_prev + m11 * m10_prev
+        // m11_new = m10 * m01_prev + m11 * m11_prev
+        //
+        // At this point the sign is right since both matrices were negated.
         "mov rax, [rdi]",
         "imul rax, r8",
         "mov rdx, [rdi+16]",
@@ -660,6 +712,7 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Third block of divsteps, same style but a total of 19 not 20
         "mov rax, -2",
         "mov edx, 2",
         "mov r9, rbx",
@@ -911,6 +964,7 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "add rsi, rdx",
         "lea rcx, [rcx+r9]",
         "sar rcx, 1",
+        // Extract the matrix entries from the final 19 divsteps
         "mov eax, 1048576",
         "lea r8, [rbx+rax]",
         "lea r10, [rcx+rax]",
@@ -923,6 +977,20 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "lea r11, [rcx+rax]",
         "sar r9, 43",
         "sar r11, 43",
+        // Multiply by this new matrix
+        //
+        // [m00_new m01_new] = [m00 m01] * [m00_prev m01_prev]
+        // [m10_new m11_new] [m10 m11] [m10_prev m11_prev]
+        //
+        // The resulting matrix entries are:
+        //
+        // m00_new = m00 * m00_prev + m01 * m10_prev
+        // m01_new = m00 * m01_prev + m01 * m11_prev
+        // m10_new = m10 * m00_prev + m11 * m10_prev
+        // m11_new = m10 * m01_prev + m11 * m11_prev
+        //
+        // Since we didn't negate the n matrix, all products are negated
+        // and so we insert negations
         "mov rax, [rdi]",
         "imul rax, r8",
         "mov rdx, [rdi+16]",
@@ -943,11 +1011,13 @@ pub unsafe extern "sysv64" fn word_divstep59(m: *mut i64, d: i64, f: u64, g: u64
         "lea r10, [rax+rdx]",
         "neg r11",
         "neg r10",
+        // Now write back the final matrix and d for the whole 59 steps
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
         "mov rax, rsi",
+        // Restore registers and return
         "pop r13",
         "pop r12",
         "pop rbp",

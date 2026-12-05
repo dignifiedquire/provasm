@@ -39,8 +39,10 @@
 pub unsafe extern "sysv64" fn bignum_cmul_p256k1(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Shuffle inputs (since we want multiplier in rdx)
         "mov rcx, rdx",
         "mov rdx, rsi",
+        // Multiply, accumulating the result as 2^256 * h + [d3;d2;d1;d0]
         "mulx r8, rsi, [rcx]",
         "mulx r9, rax, [rcx+8]",
         "add r8, rax",
@@ -49,6 +51,9 @@ pub unsafe extern "sysv64" fn bignum_cmul_p256k1(z: *mut u64, c: u64, x: *const 
         "mulx rdx,rax, [rcx+24]",
         "adc r10, rax",
         "adc rdx, 0",
+        // Now the quotient estimate is q = h + 1, and then we do the reduction,
+        // writing z = [d3;d2;d1;d0], as z' = (2^256 * h + z) - q * p_256k1 =
+        // (2^256 * h + z) - q * (2^256 - 4294968273) = -2^256 + (z + 4294968273 * q)
         "lea rax, [rdx+1]",
         "mov rcx, 4294968273",
         "mul rcx",
@@ -56,6 +61,8 @@ pub unsafe extern "sysv64" fn bignum_cmul_p256k1(z: *mut u64, c: u64, x: *const 
         "adc r8, rdx",
         "adc r9, 0",
         "adc r10, 0",
+        // Because of the implicit -2^256, CF means >= 0 so z' is the answer; ~CF
+        // means z' < 0 so we add p_256k1, which in 4 digits means subtracting c.
         "mov rax, 0",
         "cmovc rcx, rax",
         "sub rsi, rcx",

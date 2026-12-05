@@ -35,7 +35,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_digitsize(k: u64, x: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // If the bignum is zero-length, x0 is already the right answer of 0
         "cbz x0, 3f",
+        // Run over the words j = 0..i-1, and set i := j + 1 when hitting nonzero a[j]
         "mov x2, xzr",
         "mov x4, xzr",
         "2:",

@@ -33,9 +33,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_le(m: u64, x: *const u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // Zero the main index counter for both branches
         "mov x4, xzr",
+        // Speculatively form n := n - m and do case split
         "subs x2, x2, x0",
         "bcc 6f",
+        // The case where y is longer or of the same size (n >= m)
+        // Note that CF=1 initially by the fact that we reach this point
         "cbz x0, 3f",
         "2:",
         "ldr x5, [x3, x4, lsl #3]",
@@ -55,6 +59,8 @@ pub unsafe extern "C" fn bignum_le(m: u64, x: *const u64, n: u64, y: *const u64)
         "5:",
         "cset x0, cs",
         "ret",
+        // The case where x is longer (m > n)
+        // The first "adds" also makes sure CF=1 initially in this branch
         "6:",
         "adds x2, x2, x0",
         "cbz x2, 8f",

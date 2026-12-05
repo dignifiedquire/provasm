@@ -38,12 +38,18 @@
 pub unsafe extern "sysv64" fn bignum_mul_6_12(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbp",
         "push rbx",
         "push r12",
         "push r13",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Zero a register, which also makes sure we don't get a fake carry-in
         "xor ebp, ebp",
+        // Do the zeroth row, which is a bit different
+        // Write back the zero-zero product and then accumulate
+        // r8,r13,r12,r11,r10,r9 as y[0] * x from 1..6
         "mov rdx, [rcx]",
         "mulx r9, r8, [rsi]",
         "mov [rdi], r8",
@@ -58,6 +64,7 @@ pub unsafe extern "sysv64" fn bignum_mul_6_12(z: *mut u64, x: *const u64, y: *co
         "mulx r8, rbx, [rsi+40]",
         "adcx r13, rbx",
         "adcx r8, rbp",
+        // Now all the other rows in a uniform pattern
         "mov rdx, [rcx+8*1]",
         "xor ebp, ebp",
         "mulx rbx, rax, [rsi+8*0]",
@@ -168,12 +175,14 @@ pub unsafe extern "sysv64" fn bignum_mul_6_12(z: *mut u64, x: *const u64, y: *co
         "adcx r12, rax",
         "adox r13, rbp",
         "adcx r13, rbp",
+        // Now write back the additional columns
         "mov [rdi+48], r8",
         "mov [rdi+56], r9",
         "mov [rdi+64], r10",
         "mov [rdi+72], r11",
         "mov [rdi+80], r12",
         "mov [rdi+88], r13",
+        // Restore registers and return
         "pop r13",
         "pop r12",
         "pop rbx",

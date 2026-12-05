@@ -44,12 +44,17 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(
+        // Save registers and make room on stack for temporary variables
         "sub sp, sp, #(32*12+16+0)",
         "stp x19, x20, [sp, #(32*12)]",
+        // Move the input arguments to stable place
         "mov x19, x0",
         "mov x20, x1",
+        // Set up pconst = 4294968273, so p_256k1 = 2^256 - pconst
         "mov x17, #977",
         "orr x17, x17, #0x100000000",
+        // Main sequence of operations
+        // y_2 = y^2
         "ldp x10, x11, [x20, #32]",
         "ldp x12, x13, [x20, #32+16]",
         "umull x2, w10, w10",
@@ -184,6 +189,7 @@ pub unsafe extern "C" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "sbc x5, x5, xzr",
         "stp x2, x3, [sp, #(32*1)]",
         "stp x4, x5, [sp, #(32*1)+16]",
+        // x_2 = x^2
         "ldp x10, x11, [x20, #0]",
         "ldp x12, x13, [x20, #0+16]",
         "umull x2, w10, w10",
@@ -318,6 +324,7 @@ pub unsafe extern "C" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "sbc x5, x5, xzr",
         "stp x2, x3, [sp, #(32*0)]",
         "stp x4, x5, [sp, #(32*0)+16]",
+        // tmp = 2 * y_1 (in 4 words but not fully normalized)
         "ldp x1, x2, [x20, #32]",
         "lsl x0, x1, #1",
         "ldp x3, x4, [x20, #32+16]",
@@ -332,6 +339,8 @@ pub unsafe extern "C" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "stp x0, x1, [sp, #(32*3)]",
         "adc x3, x3, xzr",
         "stp x2, x3, [sp, #(32*3)+16]",
+        // xy2 = x * y^2 (5-digit partially reduced)
+        // x_4 = x^4 (5-digit partially reduced)
         "ldp x3, x4, [x20, #0]",
         "ldp x5, x6, [sp, #(32*1)]",
         "mul x7, x3, x5",
@@ -596,6 +605,7 @@ pub unsafe extern "C" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "stp x2, x3, [sp, #(32*4)]",
         "stp x4, x5, [sp, #(32*4)+16]",
         "str x6, [sp, #(32*4)+32]",
+        // z_3 = 2 * y_1 * z_1
         "ldp x3, x4, [x20, #(2*32)]",
         "ldp x5, x6, [sp, #(32*3)]",
         "mul x7, x3, x5",
@@ -752,6 +762,7 @@ pub unsafe extern "C" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "sbc x10, x10, xzr",
         "stp x7, x8, [x19, #(2*32)]",
         "stp x9, x10, [x19, #(2*32)+16]",
+        // d = 12 * xy2 - 9 * x_4
         "mov x10, 12",
         "ldp x4, x5, [sp, #(32*10)]",
         "mul x0, x4, x10",
@@ -809,6 +820,7 @@ pub unsafe extern "C" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "sbcs x2, x2, xzr",
         "sbc x3, x3, xzr",
         "stp x2, x3, [sp, #(32*2)+16]",
+        // y4 = y2^2 (5-digit partially reduced)
         "ldp x10, x11, [sp, #(32*1)]",
         "ldp x12, x13, [sp, #(32*1)+16]",
         "umull x2, w10, w10",
@@ -930,6 +942,7 @@ pub unsafe extern "C" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "stp x2, x3, [sp, #(32*6)]",
         "stp x4, x5, [sp, #(32*6)+16]",
         "str x6, [sp, #(32*6)+32]",
+        // dx2 = d * x_2 (5-digit partially reduced)
         "ldp x3, x4, [sp, #(32*0)]",
         "ldp x5, x6, [sp, #(32*2)]",
         "mul x7, x3, x5",
@@ -1073,6 +1086,7 @@ pub unsafe extern "C" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "stp x7, x8, [sp, #(32*8)]",
         "stp x9, x10, [sp, #(32*8)+16]",
         "str x11, [sp, #(32*8)+32]",
+        // x_3 = 4 * xy2 - d
         "ldp x1, x2, [sp, #(32*10)]",
         "lsl x0, x1, #2",
         "ldp x6, x7, [sp, #(32*2)]",
@@ -1102,6 +1116,7 @@ pub unsafe extern "C" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "sbcs x2, x2, xzr",
         "sbc x3, x3, xzr",
         "stp x2, x3, [x19, #0+16]",
+        // y_3 = 3 * dx2 - 8 * y_4
         "mov x10, #3",
         "ldp x4, x5, [sp, #(32*8)]",
         "mul x0, x4, x10",
@@ -1154,6 +1169,7 @@ pub unsafe extern "C" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "sbcs x2, x2, xzr",
         "sbc x3, x3, xzr",
         "stp x2, x3, [x19, #32+16]",
+        // Restore stack and return
         "ldp x19, x20, [sp, #(32*12+0)]",
         "add sp, sp, #((32*12+16)+0)",
         "ret",

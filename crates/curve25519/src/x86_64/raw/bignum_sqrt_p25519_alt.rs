@@ -59,6 +59,9 @@
 pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64) -> i64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // In this case the Windows form literally makes a subroutine call.
+        // This avoids hassle arising from subroutine offsets
+        // Save registers and make room for temporaries
         "push rbx",
         "push rbp",
         "push r12",
@@ -66,7 +69,10 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "push r14",
         "push r15",
         "sub rsp, 22*8",
+        // Save the return pointer for the end so we can overwrite rdi later
         "mov QWORD PTR [rsp+(20*8)], rdi",
+        // Set up reduced version of the input argument a = x mod p_25519. Then
+        // get the candidate square root s = a^{252-2}
         "mov rdx, [rsi]",
         "mov rcx, [rsi+0x8]",
         "mov r8, [rsi+0x10]",
@@ -91,6 +97,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "mov [rsp+0+0x8], rcx",
         "mov [rsp+0+0x10], r8",
         "mov [rsp+0+0x18], r9",
+        // Power 2^2 - 1 = 3
         "lea rdi, [rsp+(12*8)]",
         "mov rsi, 1",
         "lea rdx, [rsp+0]",
@@ -99,6 +106,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(12*8)]",
         "lea rdx, [rsp+0]",
         "call 2f",
+        // Power 2^4 - 1 = 15
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 2",
         "lea rdx, [rsp+(12*8)]",
@@ -107,6 +115,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(8*8)]",
         "lea rdx, [rsp+(12*8)]",
         "call 2f",
+        // Power 2^5 - 1 = 31
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 1",
         "lea rdx, [rsp+(12*8)]",
@@ -115,6 +124,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(8*8)]",
         "lea rdx, [rsp+0]",
         "call 2f",
+        // Power 2^10 - 1
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 5",
         "lea rdx, [rsp+(4*8)]",
@@ -123,6 +133,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(8*8)]",
         "lea rdx, [rsp+(4*8)]",
         "call 2f",
+        // Power 2^20 - 1
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 10",
         "lea rdx, [rsp+(12*8)]",
@@ -131,6 +142,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(8*8)]",
         "lea rdx, [rsp+(12*8)]",
         "call 2f",
+        // Power 2^25 - 1
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 5",
         "lea rdx, [rsp+(12*8)]",
@@ -139,6 +151,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(8*8)]",
         "lea rdx, [rsp+(4*8)]",
         "call 2f",
+        // Power 2^50 - 1
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 25",
         "lea rdx, [rsp+(4*8)]",
@@ -147,6 +160,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(8*8)]",
         "lea rdx, [rsp+(4*8)]",
         "call 2f",
+        // Power 2^100 - 1
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 50",
         "lea rdx, [rsp+(12*8)]",
@@ -155,6 +169,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(8*8)]",
         "lea rdx, [rsp+(12*8)]",
         "call 2f",
+        // Power 2^125 - 1
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 25",
         "lea rdx, [rsp+(12*8)]",
@@ -163,6 +178,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(8*8)]",
         "lea rdx, [rsp+(4*8)]",
         "call 2f",
+        // Power 2^250 - 1
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 125",
         "lea rdx, [rsp+(4*8)]",
@@ -171,6 +187,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(8*8)]",
         "lea rdx, [rsp+(4*8)]",
         "call 2f",
+        // Power 2^251 - 1
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 1",
         "lea rdx, [rsp+(4*8)]",
@@ -179,10 +196,12 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(8*8)]",
         "lea rdx, [rsp+0]",
         "call 2f",
+        // Power 2^252 - 2
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 1",
         "lea rdx, [rsp+(12*8)]",
         "call 3f",
+        // s is now one candidate square root. Generate the other one t = s * j_25519
         "mov rax, 0xc4ee1b274a0ea0b0",
         "mov [rsp+(12*8)], rax",
         "mov rax, 0x2f431806ad2fe478",
@@ -195,6 +214,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rsi, [rsp+(8*8)]",
         "lea rdx, [rsp+(12*8)]",
         "call 2f",
+        // Now multiplex between them according to whether s^2 = a
         "lea rdi, [rsp+(4*8)]",
         "mov rsi, 1",
         "lea rdx, [rsp+(8*8)]",
@@ -222,6 +242,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "mov rbp, [rsp+(8*8)+24]",
         "mov rdx, [rsp+(12*8)+24]",
         "cmovnz rbp, rdx",
+        // For definiteness, choose "positive" (LSB=0) square root
         "xor edx, edx",
         "lea r8, [rdx-19]",
         "lea r11, [rdx-1]",
@@ -242,6 +263,8 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "mov [rdx+16], rcx",
         "cmovnz rbp, r11",
         "mov [rdx+24], rbp",
+        // Determine if it is indeed a square root and also if a = 0
+        // Hence return the Legendre-Jacobi symbol as required.
         "lea rdi, [rsp+(4*8)]",
         "mov rsi, 1",
         "call 3f",
@@ -265,6 +288,7 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "lea rax, [rax+rax+1]",
         "test rbp, rbp",
         "cmovz rax, rbp",
+        // Restore stack and registers
         "add rsp, 22*8",
         "pop r15",
         "pop r14",
@@ -273,6 +297,9 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "pop rbp",
         "pop rbx",
         "ret",
+        // *************************************************************
+        // Local z = x * y
+        // *************************************************************
         "2:",
         "mov rcx, rdx",
         "mov rax, [rsi]",
@@ -405,7 +432,11 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "mov [rdi+0x10], r10",
         "mov [rdi+0x18], r11",
         "ret",
+        // *************************************************************
+        // Local z = 2^n * x
+        // *************************************************************
         "3:",
+        // Copy input argument into u
         "mov rax, [rdx]",
         "mov rbx, [rdx+8]",
         "mov rcx, [rdx+16]",
@@ -414,6 +445,8 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "mov [rsp+(17*8)+8], rbx",
         "mov [rsp+(17*8)+16], rcx",
         "mov [rsp+(17*8)+24], rdx",
+        // Main squaring loop, accumulating in u consistently and
+        // only ensuring the intermediates are < 2 * p_25519 = 2^256 - 38
         "4:",
         "mov rax, [rsp+(17*8)]",
         "mul rax",
@@ -524,8 +557,13 @@ pub unsafe extern "sysv64" fn bignum_sqrt_p25519_alt(z: *mut u64, x: *const u64)
         "mov [rsp+(17*8)+0x8], r9",
         "mov [rsp+(17*8)+0x10], r10",
         "mov [rsp+(17*8)+0x18], r11",
+        // Loop as applicable
         "dec rsi",
         "jnz 4b",
+        // We know the intermediate result x < 2^256 - 38, and now we do strict
+        // modular reduction mod 2^255 - 19. Note x < 2^255 - 19 <=> x + 19 < 2^255
+        // which is equivalent to a "ns" condition. We just use the results where
+        // they were in registers [r11;r10;r9;r8] instead of re-loading them.
         "mov eax, 19",
         "xor ebx, ebx",
         "xor ecx, ecx",

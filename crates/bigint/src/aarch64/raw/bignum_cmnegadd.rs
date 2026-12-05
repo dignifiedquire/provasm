@@ -49,11 +49,16 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmnegadd(k: u64, z: *mut u64, c: u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // First clamp the input size n := min(p,n) since we can never need to read
+        // past the p'th term of the input to generate p-digit output.
+        // Subtract p := p - min(n,p) so it holds the size of the extra tail needed
         "cmp x3, x0",
         "csel x3, x0, x3, cs",
         "sub x0, x0, x3",
+        // Initialize high part h = 0; if n = 0 do nothing but return that zero
         "mov x6, xzr",
         "cbz x3, 6f",
+        // Initialization of the loop: 2^64 * CF + [h,z_0'] = z_0 + c * ~x_0 + c
         "ldr x8, [x4]",
         "mvn x8, x8",
         "mul x7, x2, x8",
@@ -66,6 +71,7 @@ pub unsafe extern "C" fn bignum_cmnegadd(k: u64, z: *mut u64, c: u64, n: u64, y:
         "mov x5, #8",
         "sub x3, x3, #1",
         "cbz x3, 3f",
+        // Main loop, where we always have CF + previous high part h to add in
         "2:",
         "ldr x8, [x4, x5]",
         "ldr x9, [x1, x5]",
@@ -79,9 +85,14 @@ pub unsafe extern "C" fn bignum_cmnegadd(k: u64, z: *mut u64, c: u64, n: u64, y:
         "add x5, x5, #8",
         "sub x3, x3, #1",
         "cbnz x3, 2b",
+        // At this point we have 2^{64n} * (h + CF) + z' = z + c * (2^{64n} - x)
+        // so z' - 2^{64n} * (c - (h + CF)) = z - c * x.
+        // Since z - c * x < 2^{64n} we must have c - (h + CF) >= 0.
+        // Accumulate the negative carry in h for consistency with trivial cases.
         "3:",
         "adc x6, x6, xzr",
         "sub x6, x2, x6",
+        // Propagate the carry all the way to the end with h as extra carry word
         "cbz x0, 6f",
         "ldr x9, [x1, x5]",
         "subs x9, x9, x6",
@@ -96,9 +107,11 @@ pub unsafe extern "C" fn bignum_cmnegadd(k: u64, z: *mut u64, c: u64, n: u64, y:
         "str x9, [x1, x5]",
         "sub x0, x0, #1",
         "cbnz x0, 4b",
+        // Adjust the high word with the inverted carry h := h + (1 - CF)
         "5:",
         "cset x0, cc",
         "add x6, x6, x0",
+        // Now copy h into the function return
         "6:",
         "mov x0, x6",
         "ret",

@@ -44,19 +44,25 @@
 pub unsafe extern "sysv64" fn bignum_montsqr_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Compute [r15;r8] = [00] which we use later, but mainly
+        // set up an initial window [r14;...;r9] = [23;03;01]
         "mov rdx, [rsi]",
         "mulx r15, r8, rdx",
         "mulx r10, r9, [rsi+8]",
         "mulx r12, r11, [rsi+24]",
         "mov rdx, [rsi+16]",
         "mulx r14, r13, [rsi+24]",
+        // Clear our zero register, and also initialize the flags for the carry chain
         "xor ebp, ebp",
+        // Chain in the addition of 02 + 12 + 13 to that window (no carry-out possible)
+        // This gives all the "heterogeneous" terms of the squaring ready to double
         "mulx rbx, rax, [rsi]",
         "adcx r10, rax",
         "adox r11, rbx",
@@ -70,6 +76,7 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p256k1(z: *mut u64, x: *const u64) 
         "adcx r13, rbp",
         "adox r14, rbp",
         "adc r14, rbp",
+        // Double and add to the 00 + 11 + 22 + 33 terms
         "xor ebp, ebp",
         "adcx r9, r9",
         "adox r9, r15",
@@ -91,29 +98,37 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p256k1(z: *mut u64, x: *const u64) 
         "adox r14, rax",
         "adcx r15, rbp",
         "adox r15, rbp",
+        // Now we have the full 8-digit square 2^256 * h + l where
+        // h = [r15,r14,r13,r12] and l = [r11,r10,r9,r8]
+        // Do Montgomery reductions, now using rcx as a carry save
         "mov rbp, 0xd838091dd2253531",
         "mov rbx, 4294968273",
+        // Montgomery reduce row 0
         "mov rax, rbx",
         "imul r8, rbp",
         "mul r8",
         "sub r9, rdx",
         "sbb rcx, rcx",
+        // Montgomery reduce row 1
         "mov rax, rbx",
         "imul r9, rbp",
         "mul r9",
         "neg rcx",
         "sbb r10, rdx",
         "sbb rcx, rcx",
+        // Montgomery reduce row 2
         "mov rax, rbx",
         "imul r10, rbp",
         "mul r10",
         "neg rcx",
         "sbb r11, rdx",
         "sbb rcx, rcx",
+        // Montgomery reduce row 3
         "mov rax, rbx",
         "imul r11, rbp",
         "mul r11",
         "neg rcx",
+        // Now [r15,r14,r13,r12] := [r15,r14,r13,r12] + [r11,r10,r9,r8] - (rdx + CF)
         "sbb r8, rdx",
         "sbb r9, 0",
         "sbb r10, 0",
@@ -123,6 +138,12 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p256k1(z: *mut u64, x: *const u64) 
         "adc r14, r10",
         "adc r15, r11",
         "sbb rbp, rbp",
+        // Let b be the top carry captured just above as w = (2^64-1) * b
+        // Now if [b,r15,r14,r13,r12] >= p_256k1, subtract p_256k1, i.e. add 4294968273
+        // and either way throw away the top word. [b,r15,r14,r13,r12] - p_256k1 =
+        // [(b - 1),r15,r14,r13,r12] + 4294968273. If [r15,r14,r13,r12] + 4294968273
+        // gives carry flag CF then >= comparison is top = 0 <=> b - 1 + CF = 0 which
+        // is equivalent to b \/ CF, and so to (2^64-1) * b + (2^64 - 1) + CF >= 2^64
         "mov r8, r12",
         "add r8, rbx",
         "mov r9, r13",
@@ -132,6 +153,7 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p256k1(z: *mut u64, x: *const u64) 
         "mov r11, r15",
         "adc r11, 0",
         "adc rbp, -1",
+        // Write everything back
         "cmovc r12, r8",
         "mov [rdi], r12",
         "cmovc r13, r9",
@@ -140,6 +162,7 @@ pub unsafe extern "sysv64" fn bignum_montsqr_p256k1(z: *mut u64, x: *const u64) 
         "mov [rdi+16], r14",
         "cmovc r15, r11",
         "mov [rdi+24], r15",
+        // Restore saved registers and return
         "pop r15",
         "pop r14",
         "pop r13",

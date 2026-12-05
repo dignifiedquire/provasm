@@ -37,9 +37,11 @@
 pub unsafe extern "sysv64" fn bignum_mod_n256_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load a set of registers [n3; 0; n1; n0] = 2^256 - n_256
         "mov rax, 0x0c46353d039cdaaf",
         "mov r10, 0x4319055258e8617b",
         "mov r11d, 0x00000000ffffffff",
+        // Load the input and compute x + (2^256 - n_256)
         "mov rdx, [rsi]",
         "add rdx, rax",
         "mov rcx, [rsi+8]",
@@ -48,11 +50,15 @@ pub unsafe extern "sysv64" fn bignum_mod_n256_4(z: *mut u64, x: *const u64) {
         "adc r8, 0",
         "mov r9, [rsi+24]",
         "adc r9, r11",
+        // Now CF is set iff 2^256 <= x + (2^256 - n_256), i.e. iff n_256 <= x.
+        // Create a mask for the condition x < n, and mask the three nontrivial digits
+        // ready to undo the previous addition with a compensating subtraction
         "sbb rsi, rsi",
         "not rsi",
         "and rax, rsi",
         "and r10, rsi",
         "and r11, rsi",
+        // Now subtract mask * (2^256 - n_256) again and store
         "sub rdx, rax",
         "mov [rdi], rdx",
         "sbb rcx, r10",

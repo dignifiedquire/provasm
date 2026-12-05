@@ -38,7 +38,9 @@
 pub unsafe extern "sysv64" fn bignum_cmul_p25519_alt(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Shuffle inputs (since we want rdx for the high parts of products)
         "mov rcx, rdx",
+        // Multiply, accumulating the result as [d4;d3;d2;d1;d0]
         "mov rax, [rcx]",
         "mul rsi",
         "mov r8, rax",
@@ -58,6 +60,8 @@ pub unsafe extern "sysv64" fn bignum_cmul_p25519_alt(z: *mut u64, c: u64, x: *co
         "xor esi, esi",
         "add r11, rax",
         "adc rdx, rsi",
+        // Let [d4;d3;d2;d1;d0] = 2^255 * h + l, and use q = h + 1 as the initial
+        // quotient estimate, which is either right or 1 too big.
         "shld rdx, r11, 1",
         "mov ecx, 19",
         "lea rax, [rdx+1]",
@@ -67,12 +71,15 @@ pub unsafe extern "sysv64" fn bignum_cmul_p25519_alt(z: *mut u64, c: u64, x: *co
         "adc r9, rdx",
         "adc r10, rsi",
         "adc r11, rsi",
+        // Correct if CF = 0 by subtracting 19, either way masking to
+        // 255 bits, i.e. by effectively adding p_25519 to the "full" answer
         "cmovc rcx, rsi",
         "sub r8, rcx",
         "sbb r9, rsi",
         "sbb r10, rsi",
         "sbb r11, rsi",
         "btr r11, 63",
+        // Write everything back
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",

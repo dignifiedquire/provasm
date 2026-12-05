@@ -36,6 +36,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sub_p25519(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // First just subtract the numbers as [d3; d2; d1; d0] = x - y,
+        // with the inverted carry flag meaning CF <=> x >= y.
         "ldp x5, x6, [x1]",
         "ldp x4, x3, [x2]",
         "subs x5, x5, x4",
@@ -44,13 +46,18 @@ pub unsafe extern "C" fn bignum_sub_p25519(z: *mut u64, x: *const u64, y: *const
         "ldp x4, x3, [x2, #16]",
         "sbcs x7, x7, x4",
         "sbcs x8, x8, x3",
+        // Now if x < y we want to add back p_25519, which staying within 255 bits
+        // means subtracting 19, since p_25519 = 2^255 - 19.
+        // Let c be that constant 19 when x < y, zero otherwise.
         "mov x4, #19",
         "csel x3, x4, xzr, cc",
+        // Correct by adding the optional constant and masking to 255 bits
         "subs x5, x5, x3",
         "sbcs x6, x6, xzr",
         "sbcs x7, x7, xzr",
         "sbc x8, x8, xzr",
         "and x8, x8, #0x7FFFFFFFFFFFFFFF",
+        // Store the result
         "stp x5, x6, [x0]",
         "stp x7, x8, [x0, #16]",
         "ret",

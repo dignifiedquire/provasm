@@ -38,9 +38,11 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Set up an initial window with the input x and an extra leading zero
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "ldp x6, x7, [x1, #32]",
+        // Systematically scroll left doing 1-step reductions
         "lsl x10, x2, #32",
         "add x2, x10, x2",
         "lsr x10, x2, #32",
@@ -131,6 +133,9 @@ pub unsafe extern "C" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
         "sbcs x5, x5, xzr",
         "sbcs x6, x6, xzr",
         "sbc x7, x7, xzr",
+        // Now compare end result in [d5;d4;d3;d2;d1;d0] = dd with p_384 by *adding*
+        // 2^384 - p_384 = [0;0;0;w;v;u]. This will set CF if
+        // dd + (2^384 - p_384) >= 2^384, hence iff dd >= p_384
         "mov x8, #0xffffffff00000001",
         "mov x9, #0x00000000ffffffff",
         "mov x10, #0x0000000000000001",
@@ -140,6 +145,8 @@ pub unsafe extern "C" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
         "adcs xzr, x5, xzr",
         "adcs xzr, x6, xzr",
         "adcs xzr, x7, xzr",
+        // Convert the condition dd >= p_384 into a bitmask in w and do a masked
+        // subtraction of p_384, via a masked addition of 2^384 - p_384:
         "csetm x10, cs",
         "and x8, x8, x10",
         "adds x2, x2, x8",
@@ -150,6 +157,7 @@ pub unsafe extern "C" fn bignum_deamont_p384(z: *mut u64, x: *const u64) {
         "adcs x5, x5, xzr",
         "adcs x6, x6, xzr",
         "adc x7, x7, xzr",
+        // Store it back
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "stp x6, x7, [x0, #32]",

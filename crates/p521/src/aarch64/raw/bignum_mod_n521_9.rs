@@ -35,9 +35,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_n521_9(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the top digit first into d8.
+        // The initial quotient estimate is q = h + 1 where x = 2^521 * h + t
         "ldr x14, [x1, #64]",
         "lsr x15, x14, #9",
         "add x15, x15, #1",
+        // Let [5; n3; n2; n1; n0] = r_521 = 2^521 - n_521
+        // and form [d4;d3;d2;d1;d0] = q * r_521
         "movz x2, #0x9bf7",
         "movk x2, #0x6ec7, lsl #16",
         "movk x2, #0x48e1, lsl #32",
@@ -68,6 +72,10 @@ pub unsafe extern "C" fn bignum_mod_n521_9(z: *mut u64, x: *const u64) {
         "adcs x9, x9, x13",
         "umulh x13, x5, x15",
         "adc x10, x10, x13",
+        // Now load other digits and form r = x - q * n_521 = (q * r_521 + t) - 2^521.
+        // But the computed result stuffs in 1s from bit 521 onwards and actually
+        // gives r' = (q * r_521 + t) + (2^576 - 2^521) = r + 2^576, including the
+        // top carry. Hence CF <=> r >= 0, while r' == r (mod 2^521).
         "ldp x12, x13, [x1]",
         "adds x6, x6, x12",
         "adcs x7, x7, x13",
@@ -82,6 +90,10 @@ pub unsafe extern "C" fn bignum_mod_n521_9(z: *mut u64, x: *const u64) {
         "adcs x13, x13, xzr",
         "orr x14, x14, #~0x1FF",
         "adcs x14, x14, xzr",
+        // We already know r < n_521, but if it actually went negative then
+        // we need to add back n_521 again. Recycle q as a bitmask for r < n_521,
+        // and just subtract r_521 and mask rather than literally adding 2^521.
+        // This also gets rid of the bit-stuffing above.
         "csetm x15, cc",
         "and x2, x2, x15",
         "subs x6, x6, x2",
@@ -99,6 +111,7 @@ pub unsafe extern "C" fn bignum_mod_n521_9(z: *mut u64, x: *const u64) {
         "sbcs x13, x13, xzr",
         "sbc x14, x14, xzr",
         "and x14, x14, #0x1FF",
+        // Store the end result
         "stp x6, x7, [x0]",
         "stp x8, x9, [x0, #16]",
         "stp x10, x11, [x0, #32]",

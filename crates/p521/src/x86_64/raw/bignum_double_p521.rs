@@ -38,8 +38,13 @@
 pub unsafe extern "sysv64" fn bignum_double_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // We can decide whether 2 * x >= p_521 just by 2 * x >= 2^521, which
+        // as we assume x < p_521 amounts to looking at bit 8 of the top word
         "mov rcx, [rsi+64]",
         "bt rcx, 8",
+        // Now if 2 * x >= p_521 we want 2 * x - p_521 = (2 * x + 1) - 2^521
+        // and otherwise just 2 * x. Feed in the condition as the carry bit
+        // to get 2 * x + [2 * x >= p_521] then just mask it off to 521 bits.
         "mov rax, [rsi]",
         "adc rax, rax",
         "mov [rdi], rax",

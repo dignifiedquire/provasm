@@ -33,9 +33,11 @@
 pub unsafe extern "sysv64" fn bignum_odd(k: u64, x: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set default return value of 0 and finish if k = 0 (trivially not odd)
         "xor eax, eax",
         "test rdi, rdi",
         "jz 2f",
+        // Otherwise return lowest bit of the input
         "mov eax, 1",
         "and rax, [rsi]",
         "2:",

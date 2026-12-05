@@ -45,8 +45,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montmul_p384_alt(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Save more registers
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
+        // Load operands and set up row 0 = [u6;...;u0] = a0 * [b5;...;b0]
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x2]",
         "mul x12, x3, x5",
@@ -69,6 +71,7 @@ pub unsafe extern "C" fn bignum_montmul_p384_alt(z: *mut u64, x: *const u64, y: 
         "umulh x19, x3, x10",
         "adcs x17, x17, x11",
         "adc x19, x19, xzr",
+        // Row 1 = [u7;...;u0] = [a1;a0] * [b5;...;b0]
         "mul x11, x4, x5",
         "adds x13, x13, x11",
         "mul x11, x4, x6",
@@ -94,6 +97,7 @@ pub unsafe extern "C" fn bignum_montmul_p384_alt(z: *mut u64, x: *const u64, y: 
         "adcs x19, x19, x11",
         "umulh x11, x4, x10",
         "adc x20, x20, x11",
+        // Row 2 = [u8;...;u0] = [a2;a1;a0] * [b5;...;b0]
         "ldp x3, x4, [x1, #16]",
         "mul x11, x3, x5",
         "adds x14, x14, x11",
@@ -120,6 +124,7 @@ pub unsafe extern "C" fn bignum_montmul_p384_alt(z: *mut u64, x: *const u64, y: 
         "adcs x20, x20, x11",
         "umulh x11, x3, x10",
         "adc x21, x21, x11",
+        // Row 3 = [u9;...;u0] = [a3;a2;a1;a0] * [b5;...;b0]
         "mul x11, x4, x5",
         "adds x15, x15, x11",
         "mul x11, x4, x6",
@@ -145,6 +150,7 @@ pub unsafe extern "C" fn bignum_montmul_p384_alt(z: *mut u64, x: *const u64, y: 
         "adcs x21, x21, x11",
         "umulh x11, x4, x10",
         "adc x22, x22, x11",
+        // Row 4 = [u10;...;u0] = [a4;a3;a2;a1;a0] * [b5;...;b0]
         "ldp x3, x4, [x1, #32]",
         "mul x11, x3, x5",
         "adds x16, x16, x11",
@@ -171,6 +177,7 @@ pub unsafe extern "C" fn bignum_montmul_p384_alt(z: *mut u64, x: *const u64, y: 
         "adcs x22, x22, x11",
         "umulh x11, x3, x10",
         "adc x2, x2, x11",
+        // Row 5 = [u11;...;u0] = [a5;a4;a3;a2;a1;a0] * [b5;...;b0]
         "mul x11, x4, x5",
         "adds x17, x17, x11",
         "mul x11, x4, x6",
@@ -196,6 +203,7 @@ pub unsafe extern "C" fn bignum_montmul_p384_alt(z: *mut u64, x: *const u64, y: 
         "adcs x2, x2, x11",
         "umulh x11, x4, x10",
         "adc x1, x1, x11",
+        // Montgomery rotate the low half
         "lsl x7, x12, #32",
         "add x12, x7, x12",
         "mov x7, #0xffffffff00000001",
@@ -292,6 +300,7 @@ pub unsafe extern "C" fn bignum_montmul_p384_alt(z: *mut u64, x: *const u64, y: 
         "sbcs x15, x15, xzr",
         "sbcs x16, x16, xzr",
         "sbc x17, x17, xzr",
+        // Add up the high and low parts as [h; u5;u4;u3;u2;u1;u0] = z
         "adds x12, x12, x19",
         "adcs x13, x13, x20",
         "adcs x14, x14, x21",
@@ -299,6 +308,7 @@ pub unsafe extern "C" fn bignum_montmul_p384_alt(z: *mut u64, x: *const u64, y: 
         "adcs x16, x16, x2",
         "adcs x17, x17, x1",
         "adc x10, xzr, xzr",
+        // Now add [h; u11;u10;u9;u8;u7;u6] = z + (2^384 - p_384)
         "mov x11, #0xffffffff00000001",
         "adds x19, x12, x11",
         "mov x11, #0x00000000ffffffff",
@@ -309,15 +319,18 @@ pub unsafe extern "C" fn bignum_montmul_p384_alt(z: *mut u64, x: *const u64, y: 
         "adcs x2, x16, xzr",
         "adcs x1, x17, xzr",
         "adcs x10, x10, xzr",
+        // Now z >= p_384 iff h is nonzero, so select accordingly
         "csel x12, x12, x19, eq",
         "csel x13, x13, x20, eq",
         "csel x14, x14, x21, eq",
         "csel x15, x15, x22, eq",
         "csel x16, x16, x2, eq",
         "csel x17, x17, x1, eq",
+        // Store back final result
         "stp x12, x13, [x0]",
         "stp x14, x15, [x0, #16]",
         "stp x16, x17, [x0, #32]",
+        // Restore registers
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",

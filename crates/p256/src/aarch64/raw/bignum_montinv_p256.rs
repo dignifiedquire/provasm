@@ -54,11 +54,15 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Save registers and make room for temporaries
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "sub sp, sp, #(20*8+0)",
+        // Save the return pointer for the end so we can overwrite x0 later
         "mov x20, x0",
+        // Copy the prime and input into the main f and g variables respectively.
+        // Make sure x is reduced so that g <= f as assumed in the bound proof.
         "mov x10, #0xffffffffffffffff",
         "mov x11, #0x00000000ffffffff",
         "mov x13, #0xffffffff00000001",
@@ -78,8 +82,21 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "stp x2, x3, [sp, #(6*8)]",
         "stp x4, x5, [sp, #(6*8)+2*8]",
         "str xzr, [sp, #(6*8)+4*8]",
+        // Also maintain reduced < 2^256 vector [u,v] such that
+        // [f,g] == x * 2^{5*i-562} * [u,v] (mod p_256)
+        // starting with [p_256,x] == x * 2^{5*0-562} * [0,2^562] (mod p_256)
+        // The weird-looking 5*i modifications come in because we are doing
+        // 64-bit word-sized Montgomery reductions at each stage, which is
+        // 5 bits more than the 59-bit requirement to keep things stable.
+        // After the 10th and last iteration and sign adjustment, when
+        // f == 1 for in-scope cases, we have x * 2^{50-562} * u == 1, i.e.
+        // x * u == 2^512 as required.
         "stp xzr, xzr, [sp, #(12*8)]",
         "stp xzr, xzr, [sp, #(12*8)+2*8]",
+        // The starting constant 2^562 mod p_256 is
+        // 0x000bffffffebffff:fffbffffffefffff:ffe8000000000000:000c000000140000
+        // where colons separate 64-bit subwords, least significant at the right.
+        // Only word number 1, value 0xffe8000000000000, is a single ARM move.
         "mov x10, #0x0000000000140000",
         "orr x10, x10, #0x000c000000000000",
         "mov x11, #0xffe8000000000000",
@@ -91,10 +108,14 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "and x13, x13, #0xfffffffffffbffff",
         "stp x10, x11, [sp, #(16*8)]",
         "stp x12, x13, [sp, #(16*8)+2*8]",
+        // Start of main loop. We jump into the middle so that the divstep
+        // portion is common to the special tenth iteration after a uniform
+        // first 9.
         "mov x21, #10",
         "mov x22, #1",
         "b 3f",
         "2:",
+        // Separate the matrix elements into sign-magnitude pairs
         "cmp x10, xzr",
         "csetm x14, mi",
         "cneg x10, x10, mi",
@@ -107,12 +128,21 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "cmp x13, xzr",
         "csetm x17, mi",
         "cneg x13, x13, mi",
+        // Adjust the initial values to allow for complement instead of negation
+        // This initial offset is the same for [f,g] and [u,v] compositions.
+        // Save it in stable registers for the [u,v] part and do [f,g] first.
         "and x0, x10, x14",
         "and x1, x11, x15",
         "add x9, x0, x1",
         "and x0, x12, x16",
         "and x1, x13, x17",
         "add x19, x0, x1",
+        // Now the computation of the updated f and g values. This maintains a
+        // 2-word carry between stages so we can conveniently insert the shift
+        // right by 59 before storing back, and not overwrite digits we need
+        // again of the old f and g values.
+        //
+        // Digit 0 of [f,g]
         "ldr x7, [sp, #0]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -135,6 +165,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x13",
         "adds x5, x5, x0",
         "adc x3, x3, x1",
+        // Digit 1 of [f,g]
         "ldr x7, [sp, #0+8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -161,6 +192,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "adc x4, x4, x1",
         "extr x5, x3, x5, #59",
         "str x5, [sp, #(6*8)]",
+        // Digit 2 of [f,g]
         "ldr x7, [sp, #0+2*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -187,6 +219,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "adc x2, x2, x1",
         "extr x3, x4, x3, #59",
         "str x3, [sp, #(6*8)+8]",
+        // Digits 3 and 4 of [f,g]
         "ldr x7, [sp, #0+3*8]",
         "eor x1, x7, x14",
         "ldr x23, [sp, #0+4*8]",
@@ -235,6 +268,11 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "str x2, [sp, #(6*8)+3*8]",
         "asr x5, x5, #59",
         "str x5, [sp, #(6*8)+4*8]",
+        // Now the computation of the updated u and v values and their
+        // Montgomery reductions. A very similar accumulation except that
+        // the top words of u and v are unsigned and we don't shift.
+        //
+        // Digit 0 of [u,v]
         "ldr x7, [sp, #(12*8)]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -259,6 +297,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "adds x5, x5, x0",
         "str x5, [sp, #(16*8)]",
         "adc x3, x3, x1",
+        // Digit 1 of [u,v]
         "ldr x7, [sp, #(12*8)+8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -283,6 +322,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "adds x3, x3, x0",
         "str x3, [sp, #(16*8)+8]",
         "adc x4, x4, x1",
+        // Digit 2 of [u,v]
         "ldr x7, [sp, #(12*8)+2*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -307,6 +347,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "adds x4, x4, x0",
         "str x4, [sp, #(16*8)+2*8]",
         "adc x2, x2, x1",
+        // Digits 3 and 4 of u (top is unsigned)
         "ldr x7, [sp, #(12*8)+3*8]",
         "eor x1, x7, x14",
         "and x3, x14, x10",
@@ -323,6 +364,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x11",
         "adds x5, x5, x0",
         "adc x3, x3, x1",
+        // Montgomery reduction of u
         "ldp x0, x1, [sp, #(12*8)]",
         "ldr x6, [sp, #(12*8)+2*8]",
         "mov x14, #0xe000000000000000",
@@ -354,6 +396,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "sbc x3, x3, x10",
         "stp x1, x6, [sp, #(12*8)]",
         "stp x5, x3, [sp, #(12*8)+16]",
+        // Digits 3 and 4 of v (top is unsigned)
         "eor x1, x7, x16",
         "and x5, x16, x12",
         "neg x5, x5",
@@ -368,6 +411,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x13",
         "adds x2, x2, x0",
         "adc x5, x5, x1",
+        // Montgomery reduction of v
         "ldp x0, x1, [sp, #(16*8)]",
         "ldr x3, [sp, #(16*8)+2*8]",
         "mov x14, #0xe000000000000000",
@@ -1009,13 +1053,28 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "msub x12, x15, x16, x4",
         "msub x13, x15, x17, x5",
         "mov x22, x1",
+        // Next iteration
         "subs x21, x21, #1",
         "bne 2b",
+        // The 10th and last iteration does not need anything except the
+        // u value and the sign of f; the latter can be obtained from the
+        // lowest word of f. So it's done differently from the main loop.
+        // Find the sign of the new f. For this we just need one digit
+        // since we know (for in-scope cases) that f is either +1 or -1.
+        // We don't explicitly shift right by 59 either, but looking at
+        // bit 63 (or any bit >= 60) of the unshifted result is enough
+        // to distinguish -1 from +1; this is then made into a mask.
         "ldr x0, [sp, #0]",
         "ldr x1, [sp, #(6*8)]",
         "mul x0, x0, x10",
         "madd x1, x1, x11, x0",
         "asr x0, x1, #63",
+        // Now separate out the matrix into sign-magnitude pairs
+        // and adjust each one based on the sign of f.
+        //
+        // Note that at this point we expect |f|=1 and we got its
+        // sign above, so then since [f,0] == x * 2^{-512} [u,v] (mod p_256)
+        // we want to flip the sign of u according to that of f.
         "cmp x10, xzr",
         "csetm x14, mi",
         "cneg x10, x10, mi",
@@ -1032,9 +1091,11 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "csetm x17, mi",
         "cneg x13, x13, mi",
         "eor x17, x17, x0",
+        // Adjust the initial value to allow for complement instead of negation
         "and x0, x10, x14",
         "and x1, x11, x15",
         "add x9, x0, x1",
+        // Digit 0 of [u]
         "ldr x7, [sp, #(12*8)]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1048,6 +1109,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "adds x4, x4, x0",
         "str x4, [sp, #(12*8)]",
         "adc x2, x2, x1",
+        // Digit 1 of [u]
         "ldr x7, [sp, #(12*8)+8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1061,6 +1123,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "adds x2, x2, x0",
         "str x2, [sp, #(12*8)+8]",
         "adc x6, x6, x1",
+        // Digit 2 of [u]
         "ldr x7, [sp, #(12*8)+2*8]",
         "eor x1, x7, x14",
         "mul x0, x1, x10",
@@ -1074,6 +1137,7 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "adds x6, x6, x0",
         "str x6, [sp, #(12*8)+2*8]",
         "adc x5, x5, x1",
+        // Digits 3 and 4 of u (top is unsigned)
         "ldr x7, [sp, #(12*8)+3*8]",
         "eor x1, x7, x14",
         "and x3, x14, x10",
@@ -1090,6 +1154,8 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "umulh x1, x1, x11",
         "adds x5, x5, x0",
         "adc x3, x3, x1",
+        // Montgomery reduction of u. This needs to be strict not "almost"
+        // so it is followed by an optional subtraction of p_256
         "ldp x0, x1, [sp, #(12*8)]",
         "ldr x2, [sp, #(12*8)+2*8]",
         "mov x14, #0xe000000000000000",
@@ -1130,8 +1196,10 @@ pub unsafe extern "C" fn bignum_montinv_p256(z: *mut u64, x: *const u64) {
         "csel x11, x2, x11, cc",
         "csel x12, x5, x12, cc",
         "csel x13, x3, x13, cc",
+        // Store it back to the final output
         "stp x10, x11, [x20]",
         "stp x12, x13, [x20, #16]",
+        // Restore stack and registers
         "add sp, sp, #(20*8+0)",
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",

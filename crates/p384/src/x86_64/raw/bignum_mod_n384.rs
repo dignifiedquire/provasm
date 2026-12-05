@@ -39,12 +39,15 @@
 pub unsafe extern "sysv64" fn bignum_mod_n384(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save extra registers
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
+        // If the input is already <= 5 words long, go to a trivial "copy" path
         "cmp rsi, 6",
         "jc 4f",
+        // Otherwise load the top 6 digits (top-down) and reduce k by 6
         "sub rsi, 6",
         "mov r13, [rdx+8*rsi+40]",
         "mov r12, [rdx+8*rsi+32]",
@@ -52,7 +55,9 @@ pub unsafe extern "sysv64" fn bignum_mod_n384(z: *mut u64, k: u64, x: *const u64
         "mov r10, [rdx+8*rsi+16]",
         "mov r9, [rdx+8*rsi+8]",
         "mov r8, [rdx+8*rsi]",
+        // Move x into another register to leave rdx free for multiplies and use of n2
         "mov rcx, rdx",
+        // Reduce the top 6 digits mod n_384 (a conditional subtraction of n_384)
         "mov rax, 0x1313e695333ad68d",
         "mov rbx, 0xa7e5f24db74f5885",
         "mov rdx, 0x389cb27e0bc8d220",
@@ -73,14 +78,18 @@ pub unsafe extern "sysv64" fn bignum_mod_n384(z: *mut u64, k: u64, x: *const u64
         "sbb r11, 0",
         "sbb r12, 0",
         "sbb r13, 0",
+        // Now do (k-6) iterations of 7->6 word modular reduction
         "test rsi, rsi",
         "jz 3f",
         "2:",
+        // Compute q = min (m5 + 1) (2^64 - 1)
         "mov edx, 1",
         "add rdx, r13",
         "sbb r14, r14",
         "or rdx, r14",
+        // Load the next digit so current m to reduce = [m5;m4;m3;m2;m1;m0;d]
         "mov r14, [rcx+8*rsi-8]",
+        // Now form [m5;m4;m3;m2;m1;m0;d] = m - q * n_384
         "sub r13, rdx",
         "xor rax, rax",
         "mov rax, 0x1313e695333ad68d",
@@ -100,6 +109,9 @@ pub unsafe extern "sysv64" fn bignum_mod_n384(z: *mut u64, k: u64, x: *const u64
         "adc r11, 0",
         "adc r12, 0",
         "adc r13, 0",
+        // Now our top word m5 is either zero or all 1s. Use it for a masked
+        // addition of n_384, which we can do by a *subtraction* of
+        // 2^384 - n_384 from our portion
         "mov rax, 0x1313e695333ad68d",
         "and rax, r13",
         "mov rbx, 0xa7e5f24db74f5885",
@@ -112,6 +124,7 @@ pub unsafe extern "sysv64" fn bignum_mod_n384(z: *mut u64, k: u64, x: *const u64
         "sbb r10, 0",
         "sbb r11, 0",
         "sbb r12, 0",
+        // Now shuffle registers up and loop
         "mov r13, r12",
         "mov r12, r11",
         "mov r11, r10",
@@ -120,6 +133,7 @@ pub unsafe extern "sysv64" fn bignum_mod_n384(z: *mut u64, k: u64, x: *const u64
         "mov r8, r14",
         "dec rsi",
         "jnz 2b",
+        // Write back
         "3:",
         "mov [rdi], r8",
         "mov [rdi+8], r9",
@@ -127,6 +141,7 @@ pub unsafe extern "sysv64" fn bignum_mod_n384(z: *mut u64, k: u64, x: *const u64
         "mov [rdi+24], r11",
         "mov [rdi+32], r12",
         "mov [rdi+40], r13",
+        // Restore registers and return
         "pop r14",
         "pop r13",
         "pop r12",

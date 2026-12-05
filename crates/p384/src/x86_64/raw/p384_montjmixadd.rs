@@ -50,6 +50,8 @@
 pub unsafe extern "sysv64" fn p384_montjmixadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and make room on stack for temporary variables
+        // Put the input arguments in non-volatile places on the stack
         "push rbx",
         "push rbp",
         "push r12",
@@ -59,6 +61,8 @@ pub unsafe extern "sysv64" fn p384_montjmixadd(p3: *mut u64, p1: *const u64, p2:
         "sub rsp, 304",
         "mov [rsp+(48*6)], rsi",
         "mov [rsp+(48*6+8)], rdx",
+        // Main code, just a sequence of basic field operations
+        // 8 * multiply + 3 * square + 7 * subtract
         "mov rdx,[rsi+(2*48)]",
         "mulx r10,r9,[rsi+(2*48)+0x8]",
         "mulx r12,r11,[rsi+(2*48)+0x18]",
@@ -3069,6 +3073,7 @@ pub unsafe extern "sysv64" fn p384_montjmixadd(p3: *mut u64, p1: *const u64, p2:
         "mov [rsp+(48*4)+0x20],r10",
         "sbb r11,0x0",
         "mov [rsp+(48*4)+0x28],r11",
+        // Test if z_1 = 0 to decide if p1 = 0 (up to projective equivalence)
         "mov rsi, [rsp+(48*6)]",
         "mov rax, [rsi+(2*48)]",
         "mov rdx, [rsi+(2*48)+8]",
@@ -3077,6 +3082,10 @@ pub unsafe extern "sysv64" fn p384_montjmixadd(p3: *mut u64, p1: *const u64, p2:
         "or rax, [rsi+(2*48)+32]",
         "or rdx, [rsi+(2*48)+40]",
         "or rax, rdx",
+        // Multiplex: if p1 <> 0 just copy the computed result from the staging area.
+        // If p1 = 0 then return the point p2 augmented with a z = 1 coordinate (in
+        // Montgomery form so not the simple constant 1 but rather 2^384 - p_384),
+        // hence giving 0 + p2 = p2 for the final result.
         "mov rcx, [rsp+(48*6+8)]",
         "mov rax, [rcx+0]",
         "mov r8, [rsp+(48*0)]",
@@ -3148,6 +3157,7 @@ pub unsafe extern "sysv64" fn p384_montjmixadd(p3: *mut u64, p1: *const u64, p2:
         "mov [rdi+(2*48)+24], r11",
         "mov [rdi+(2*48)+32], rbx",
         "mov [rdi+(2*48)+40], rbp",
+        // Restore stack and registers
         "add rsp, 304",
         "pop r15",
         "pop r14",

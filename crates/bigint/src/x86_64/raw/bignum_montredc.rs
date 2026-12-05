@@ -54,6 +54,7 @@
 pub unsafe extern "sysv64" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *const u64, m: *const u64, p: u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and allocate space on stack for non-register variable w
         "push rbx",
         "push rbp",
         "push r12",
@@ -61,9 +62,12 @@ pub unsafe extern "sysv64" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *c
         "push r14",
         "push r15",
         "sub rsp, 8",
+        // If k = 0 the whole operation is trivial
         "test rdi, rdi",
         "jz 14f",
+        // Move n input into its permanent home, since we need rdx for multiplications
         "mov r10, rdx",
+        // Compute word-level negated modular inverse w for m == m[0].
         "mov rax, [r8]",
         "mov r14, rax",
         "mov rbx, rax",
@@ -89,6 +93,7 @@ pub unsafe extern "sysv64" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *c
         "add rax, r14",
         "imul rbx, rax",
         "mov QWORD PTR [rsp], rbx",
+        // Initialize z to the lowest k digits of the input, zero-padding if n < k.
         "mov rbx, rdi",
         "cmp r10, rdi",
         "cmovc rbx, r10",
@@ -111,8 +116,12 @@ pub unsafe extern "sysv64" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *c
         "jc 3b",
         "4:",
         "xor r15, r15",
+        // Now if p = 0 we just need the corrective tail, and even that is
+        // only needed for the case when the input is exactly the modulus,
+        // to maintain the <= 2^64p * n precondition
         "test r9, r9",
         "jz 9f",
+        // Outer loop, just doing a standard Montgomery reduction on z
         "xor r14, r14",
         "5:",
         "mov r12, [rsi]",
@@ -150,9 +159,12 @@ pub unsafe extern "sysv64" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *c
         "adc r15, 0",
         "8:",
         "mov [rsi+8*rdi-8], r11",
+        // End of outer loop.
         "inc r14",
         "cmp r14, r9",
         "jc 5b",
+        // Now do a comparison of (c::z) with (0::m) to set a final correction mask
+        // indicating that (c::z) >= m and so we need to subtract m.
         "9:",
         "xor rbx, rbx",
         "mov r10, rdi",
@@ -165,6 +177,7 @@ pub unsafe extern "sysv64" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *c
         "sbb r15, 0",
         "sbb rbp, rbp",
         "not rbp",
+        // Now do a masked subtraction of m for the final reduced result.
         "xor r12, r12",
         "xor rbx, rbx",
         "13:",

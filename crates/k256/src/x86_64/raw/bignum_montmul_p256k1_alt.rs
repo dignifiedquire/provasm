@@ -47,17 +47,21 @@
 pub unsafe extern "sysv64" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Start the window as [r10;r9;r8] with 00 product
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx]",
         "mov r8, rax",
         "mov r9, rdx",
         "xor r10, r10",
+        // Column 1
         "xor r11, r11",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+8]",
@@ -68,6 +72,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u
         "add r9, rax",
         "adc r10, rdx",
         "adc r11, r11",
+        // Column 2
         "xor r12, r12",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+16]",
@@ -84,6 +89,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u
         "add r10, rax",
         "adc r11, rdx",
         "adc r12, 0",
+        // Column 3
         "xor r13, r13",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+24]",
@@ -105,6 +111,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u
         "add r11, rax",
         "adc r12, rdx",
         "adc r13, 0",
+        // Column 4
         "xor r14, r14",
         "mov rax, [rsi+8]",
         "mul QWORD PTR [rcx+24]",
@@ -121,6 +128,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u
         "add r12, rax",
         "adc r13, rdx",
         "adc r14, 0",
+        // Column 5
         "xor r15, r15",
         "mov rax, [rsi+16]",
         "mul QWORD PTR [rcx+24]",
@@ -132,33 +140,42 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u
         "add r13, rax",
         "adc r14, rdx",
         "adc r15, 0",
+        // Final work for columns 6 and 7
         "mov rax, [rsi+24]",
         "mul QWORD PTR [rcx+24]",
         "add r14, rax",
         "adc r15, rdx",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [r15,r14,r13,r12] and l = [r11,r10,r9,r8]
+        // Do Montgomery reductions, now using rcx as a carry-saver.
         "mov rsi, 0xd838091dd2253531",
         "mov rbx, 4294968273",
+        // Montgomery reduce row 0
         "mov rax, rbx",
         "imul r8, rsi",
         "mul r8",
         "sub r9, rdx",
         "sbb rcx, rcx",
+        // Montgomery reduce row 1
         "mov rax, rbx",
         "imul r9, rsi",
         "mul r9",
         "neg rcx",
         "sbb r10, rdx",
         "sbb rcx, rcx",
+        // Montgomery reduce row 2
         "mov rax, rbx",
         "imul r10, rsi",
         "mul r10",
         "neg rcx",
         "sbb r11, rdx",
         "sbb rcx, rcx",
+        // Montgomery reduce row 3
         "mov rax, rbx",
         "imul r11, rsi",
         "mul r11",
         "neg rcx",
+        // Now [r15,r14,r13,r12] := [r15,r14,r13,r12] + [r11,r10,r9,r8] - (rdx + CF)
         "sbb r8, rdx",
         "sbb r9, 0",
         "sbb r10, 0",
@@ -168,6 +185,12 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u
         "adc r14, r10",
         "adc r15, r11",
         "sbb rsi, rsi",
+        // Let b be the top carry captured just above as w = (2^64-1) * b
+        // Now if [b,r15,r14,r13,r12] >= p_256k1, subtract p_256k1, i.e. add 4294968273
+        // and either way throw away the top word. [b,r15,r14,r13,r12] - p_256k1 =
+        // [(b - 1),r15,r14,r13,r12] + 4294968273. If [r15,r14,r13,r12] + 4294968273
+        // gives carry flag CF then >= comparison is top = 0 <=> b - 1 + CF = 0 which
+        // is equivalent to b \/ CF, and so to (2^64-1) * b + (2^64 - 1) + CF >= 2^64
         "mov r8, r12",
         "add r8, rbx",
         "mov r9, r13",
@@ -177,6 +200,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u
         "mov r11, r15",
         "adc r11, 0",
         "adc rsi, -1",
+        // Write everything back
         "cmovc r12, r8",
         "mov [rdi], r12",
         "cmovc r13, r9",
@@ -185,6 +209,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u
         "mov [rdi+16], r14",
         "cmovc r15, r11",
         "mov [rdi+24], r15",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

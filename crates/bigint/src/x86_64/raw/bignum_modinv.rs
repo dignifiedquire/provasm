@@ -53,6 +53,7 @@
 pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, b: *const u64, t: *mut u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save all required registers and make room on stack for all the above vars
         "push rbp",
         "push rbx",
         "push r12",
@@ -60,14 +61,19 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "push r14",
         "push r15",
         "sub rsp, 80",
+        // If k = 0 then do nothing (this is out of scope anyway)
         "test rdi, rdi",
         "jz 21f",
+        // Set up the additional two buffers m and n beyond w in temp space
+        // and record all pointers m, n, w and z in stack-based variables
         "mov QWORD PTR [rsp+64], rsi",
         "mov QWORD PTR [rsp+56], r8",
         "mov QWORD PTR [rsp+72], rcx",
         "lea r10, [r8+8*rdi]",
         "mov QWORD PTR [rsp+48], r10",
         "lea r15, [r10+8*rdi]",
+        // Initialize the main buffers with their starting values:
+        // m = a, n = b, w = b (to be tweaked to b - 1) and z = 0
         "xor r11, r11",
         "xor r9, r9",
         "2:",
@@ -80,10 +86,19 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "inc r9",
         "cmp r9, rdi",
         "jc 2b",
+        // Tweak down w to b - 1 (this crude approach is safe as b needs to be odd
+        // for it to be in scope). We have then established the congruence invariant:
+        //
+        // a * w == -m (mod b)
+        // a * z == n (mod b)
+        //
+        // This, with the bounds w <= b and z <= b, is maintained round the outer loop
         "mov rax, [r8]",
         "mov rbx, rax",
         "dec rbx",
         "mov [r8], rbx",
+        // Compute v = negated modular inverse of b mod 2^64, reusing a from above
+        // This is used for Montgomery reduction operations each time round the loop
         "mov rbp, rax",
         "mov r12, rax",
         "shl rbp, 2",
@@ -108,20 +123,33 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "add rax, rbp",
         "imul r12, rax",
         "mov QWORD PTR [rsp+40], r12",
+        // Set up the outer loop count of 128 * k
+        // The invariant is that m * n < 2^t at all times.
         "mov rax, rdi",
         "shl rax, 7",
         "mov QWORD PTR [rsp+32], rax",
+        // Start of the main outer loop iterated t / CHUNKSIZE times
         "3:",
+        // We need only bother with sharper l = min k (ceil(t/64)) digits
+        // for the computations on m and n (but we still need k for w and z).
+        // Either both m and n fit in l digits, or m has become zero and so
+        // nothing happens in the loop anyway and this makes no difference.
         "mov r13, QWORD PTR [rsp+32]",
         "add r13, 63",
         "shr r13, 6",
         "cmp r13, rdi",
         "cmovnc r13, rdi",
+        // Select upper and lower proxies for both m and n to drive the inner
+        // loop. The lower proxies are simply the lowest digits themselves,
+        // m_lo = m[0] and n_lo = n[0], while the upper proxies are bitfields
+        // of the two inputs selected so their top bit (63) aligns with the
+        // most significant bit of *either* of the two inputs.
         "xor r12, r12",
         "xor r14, r14",
         "xor rbp, rbp",
         "xor rsi, rsi",
         "xor r11, r11",
+        // and in this case h1 and h2 are those words
         "mov r8, QWORD PTR [rsp+48]",
         "lea r15, [r8+8*rdi]",
         "xor r9, r9",
@@ -148,19 +176,49 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "xor rcx, 63",
         "shld r12, r14, cl",
         "shld rbp, rsi, cl",
+        // m_lo = m[0], n_lo = n[0];
         "mov rax, [r8]",
         "mov r14, rax",
         "mov rax, [r15]",
         "mov rsi, rax",
+        // Now the inner loop, with i as loop counter from CHUNKSIZE down.
+        // This records a matrix of updates to apply to the initial
+        // values of m and n with, at stage j:
+        //
+        // sgn * m' = (m_m * m - m_n * n) / 2^j
+        // -sgn * n' = (n_m * m - n_n * n) / 2^j
+        //
+        // where "sgn" is either +1 or -1, and we lose track of which except
+        // that both instance above are the same. This throwing away the sign
+        // costs nothing (since we have to correct in general anyway because
+        // of the proxied comparison) and makes things a bit simpler. But it
+        // is simply the parity of the number of times the first condition,
+        // used as the swapping criterion, fires in this loop.
         "mov r10d, 1",
         "mov r11d, 0",
         "mov ecx, 0",
         "mov edx, 1",
         "mov r9d, 58",
+        // Stash more variables over the inner loop to free up regs
         "mov QWORD PTR [rsp+8], rdi",
         "mov QWORD PTR [rsp+16], r13",
         "mov QWORD PTR [rsp], r8",
         "mov QWORD PTR [rsp+24], r15",
+        // Conceptually in the inner loop we follow these steps:
+        //
+        // * If m_lo is odd and m_hi < n_hi, then swap the four pairs
+        // (m_hi,n_hi); (m_lo,n_lo); (m_m,n_m); (m_n,n_n)
+        //
+        // * Now, if m_lo is odd (old or new, doesn't matter as initial n_lo is odd)
+        // m_hi := m_hi - n_hi, m_lo := m_lo - n_lo
+        // m_m := m_m + n_m, m_n := m_n + n_n
+        //
+        // * Halve and double them
+        // m_hi := m_hi / 2, m_lo := m_lo / 2
+        // n_m := n_m * 2, n_n := n_n * 2
+        //
+        // The actual computation computes updates before actually swapping and
+        // then corrects as needed.
         "5:",
         "xor eax, eax",
         "xor ebx, ebx",
@@ -190,16 +248,30 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "shr r12, 1",
         "add rcx, rcx",
         "add rdx, rdx",
+        // End of the inner for-loop
         "dec r9",
         "jnz 5b",
+        // Unstash the temporary variables
         "mov rdi,QWORD PTR [rsp+8]",
         "mov r13,QWORD PTR [rsp+16]",
         "mov r8,QWORD PTR [rsp]",
         "mov r15,QWORD PTR [rsp+24]",
+        // Put the matrix entries in memory since we're out of registers
+        // We pull them out repeatedly in the next loop
         "mov QWORD PTR [rsp], r10",
         "mov QWORD PTR [rsp+8], r11",
         "mov QWORD PTR [rsp+16], rcx",
         "mov QWORD PTR [rsp+24], rdx",
+        // Apply the update to w and z, using addition in this case, and also take
+        // the chance to shift an additional 6 = 64-CHUNKSIZE bits to be ready for a
+        // Montgomery multiplication. Because we know that m_m + m_n <= 2^58 and
+        // w, z <= b < 2^{64k}, we know that both of these fit in k+1 words.
+        // We do this before the m-n update to allow us to play with c1 and c2 here.
+        //
+        // l1::w = 2^6 * (m_m * w + m_n * z)
+        // l2::z = 2^6 * (n_m * w + n_n * z)
+        //
+        // with c1 and c2 recording previous words for the shifting part
         "mov r8, QWORD PTR [rsp+56]",
         "mov r15, QWORD PTR [rsp+64]",
         "xor r14, r14",
@@ -241,6 +313,7 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "jc 6b",
         "shld r14, r10, 64-58",
         "shld rsi, r11, 64-58",
+        // Do a Montgomery reduction of l1::w
         "mov r15, QWORD PTR [rsp+72]",
         "mov rbx, [r8]",
         "mov r12, QWORD PTR [rsp+40]",
@@ -294,6 +367,7 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "inc r9",
         "cmp r9, rdi",
         "jc 12b",
+        // Do a Montgomery reduction of l2::z
         "mov r8, QWORD PTR [rsp+64]",
         "mov rbx, [r8]",
         "mov rbp, QWORD PTR [rsp+40]",
@@ -347,6 +421,13 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "inc r9",
         "cmp r9, rdi",
         "jc 16b",
+        // Now actually compute the updates to m and n corresponding to the matrix,
+        // and correct the signs if they have gone negative. First we compute the
+        // (k+1)-sized updates with the following invariant (here h1 and h2 are in
+        // fact carry bitmasks, either 0 or -1):
+        //
+        // h1::l1::m = m_m * m - m_n * n
+        // h2::l2::n = n_m * m - n_n * n
         "mov r8, QWORD PTR [rsp+48]",
         "lea r15, [r8+8*rdi]",
         "xor r9, r9",
@@ -386,6 +467,7 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "inc r9",
         "cmp r9, r13",
         "jc 17b",
+        // Now fix the signs of m and n if they have gone negative
         "xor r9, r9",
         "mov r10, r12",
         "mov r11, rbp",
@@ -409,6 +491,7 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "jc 18b",
         "sub r14, r10",
         "sub rsi, r11",
+        // Now shift them right CHUNKSIZE bits
         "mov r9, r13",
         "19:",
         "mov rax, [r8+8*r9-8]",
@@ -423,6 +506,13 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "mov rsi, r11",
         "dec r9",
         "jnz 19b",
+        // Finally, use the signs h1 and h2 to do optional modular negations of
+        // w and z respectively, flipping h2 to make signs work. We don't make
+        // any checks for zero values, but we certainly retain w <= b and z <= b.
+        // This is enough for the Montgomery step in the next iteration to give
+        // strict reduction w < b amd z < b, and anyway when we terminate we
+        // could not have z = b since it violates the coprimality assumption for
+        // in-scope cases.
         "not rbp",
         "mov rcx, QWORD PTR [rsp+72]",
         "mov r8, QWORD PTR [rsp+56]",
@@ -450,6 +540,11 @@ pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, 
         "inc r9",
         "cmp r9, rdi",
         "jc 20b",
+        // End of main loop. We can stop if t' <= 0 since then m * n < 2^0, which
+        // since n is odd and m and n are coprime (in the in-scope cases) means
+        // m = 0, n = 1 and hence from the congruence invariant a * z == 1 (mod b).
+        // Moreover we do in fact need to maintain strictly t > 0 in the main loop,
+        // or the computation of the optimized digit bound l could collapse to 0.
         "sub QWORD PTR [rsp+32], 58",
         "jnbe 3b",
         "21:",

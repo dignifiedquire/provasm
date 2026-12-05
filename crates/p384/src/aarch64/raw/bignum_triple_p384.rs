@@ -38,9 +38,11 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_triple_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the inputs
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x1, #16]",
         "ldp x7, x8, [x1, #32]",
+        // First do the multiplication by 3, getting z = [h; d5; ...; d0]
         "lsl x2, x3, #1",
         "adds x2, x2, x3",
         "extr x3, x4, x3, #63",
@@ -55,7 +57,14 @@ pub unsafe extern "C" fn bignum_triple_p384(z: *mut u64, x: *const u64) {
         "adcs x7, x7, x8",
         "lsr x8, x8, #63",
         "adc x8, x8, xzr",
+        // For this limited range a simple quotient estimate of q = h + 1 works, where
+        // h = floor(z / 2^384). Then -p_384 <= z - q * p_384 < p_384, so we just need
+        // to subtract q * p_384 and then if that's negative, add back p_384.
         "add x8, x8, #1",
+        // Initial subtraction of z - q * p_384, with bitmask c for the carry
+        // Actually done as an addition of (z - 2^384 * h) + q * (2^384 - p_384)
+        // which, because q = h + 1, is exactly 2^384 + (z - q * p_384), and
+        // therefore CF <=> 2^384 + (z - q * p_384) >= 2^384 <=> z >= q * p_384.
         "lsl x10, x8, #32",
         "subs x9, x8, x10",
         "sbc x10, x10, xzr",
@@ -66,6 +75,7 @@ pub unsafe extern "C" fn bignum_triple_p384(z: *mut u64, x: *const u64) {
         "adcs x6, x6, xzr",
         "adcs x7, x7, xzr",
         "csetm x8, cc",
+        // Use the bitmask c for final masked addition of p_384.
         "mov x9, #0x00000000ffffffff",
         "and x9, x9, x8",
         "adds x2, x2, x9",
@@ -77,6 +87,7 @@ pub unsafe extern "C" fn bignum_triple_p384(z: *mut u64, x: *const u64) {
         "adcs x5, x5, x8",
         "adcs x6, x6, x8",
         "adc x7, x7, x8",
+        // Store the result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "stp x6, x7, [x0, #32]",

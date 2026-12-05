@@ -35,6 +35,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_double_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Double the input number as 2 * x = c + [d5; d4; d3; d2; d1; d0]
+        // It's worth considering doing this with extr...63 instead
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "ldp x6, x7, [x1, #32]",
@@ -45,6 +47,7 @@ pub unsafe extern "C" fn bignum_double_p384(z: *mut u64, x: *const u64) {
         "adcs x6, x6, x6",
         "adcs x7, x7, x7",
         "adc x8, xzr, xzr",
+        // Subtract p_384 to give 2 * x - p_384 = c + [n5; n4; n3; n2; n1; n0]
         "mov x9, #0x00000000ffffffff",
         "subs x9, x2, x9",
         "mov x10, #0xffffffff00000000",
@@ -55,12 +58,16 @@ pub unsafe extern "C" fn bignum_double_p384(z: *mut u64, x: *const u64) {
         "adcs x13, x6, xzr",
         "adcs x14, x7, xzr",
         "sbcs x8, x8, xzr",
+        // Now CF is set (because of inversion) if 2 * x >= p_384, in which case the
+        // correct result is [n5; n4; n3; n2; n1; n0], otherwise
+        // [d5; d4; d3; d2; d1; d0]
         "csel x2, x2, x9, cc",
         "csel x3, x3, x10, cc",
         "csel x4, x4, x11, cc",
         "csel x5, x5, x12, cc",
         "csel x6, x6, x13, cc",
         "csel x7, x7, x14, cc",
+        // Store the result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "stp x6, x7, [x0, #32]",

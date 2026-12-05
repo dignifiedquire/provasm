@@ -37,11 +37,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Save more registers and make temporary space on stack
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "stp x25, x26, [sp, #-16]!",
         "sub sp, sp, #(64+0)",
+        // Load operands and set up row 0 = [u9;...;u0] = a0 * [b8;...;b0]
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x2]",
         "mul x15, x3, x5",
@@ -75,6 +77,7 @@ pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *con
         "umulh x25, x3, x13",
         "adcs x24, x24, x14",
         "adc x25, x25, xzr",
+        // Row 1 = [u10;...;u0] = [a1;a0] * [b8;...;b0]
         "mul x14, x4, x5",
         "adds x16, x16, x14",
         "mul x14, x4, x6",
@@ -113,6 +116,7 @@ pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *con
         "umulh x14, x4, x13",
         "adc x26, x26, x14",
         "stp x15, x16, [sp]",
+        // Row 2 = [u11;...;u0] = [a2;a1;a0] * [b8;...;b0]
         "ldp x3, x4, [x1, #16]",
         "mul x14, x3, x5",
         "adds x17, x17, x14",
@@ -151,6 +155,7 @@ pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *con
         "adcs x26, x26, x14",
         "umulh x14, x3, x13",
         "adc x15, x15, x14",
+        // Row 3 = [u12;...;u0] = [a3;a2;a1;a0] * [b8;...;b0]
         "mul x14, x4, x5",
         "adds x19, x19, x14",
         "mul x14, x4, x6",
@@ -189,6 +194,7 @@ pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *con
         "umulh x14, x4, x13",
         "adc x16, x16, x14",
         "stp x17, x19, [sp, #16]",
+        // Row 4 = [u13;...;u0] = [a4;a3;a2;a1;a0] * [b8;...;b0]
         "ldp x3, x4, [x1, #32]",
         "mul x14, x3, x5",
         "adds x20, x20, x14",
@@ -227,6 +233,7 @@ pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *con
         "adcs x16, x16, x14",
         "umulh x14, x3, x13",
         "adc x17, x17, x14",
+        // Row 5 = [u14;...;u0] = [a5;a4;a3;a2;a1;a0] * [b8;...;b0]
         "mul x14, x4, x5",
         "adds x21, x21, x14",
         "mul x14, x4, x6",
@@ -265,6 +272,7 @@ pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *con
         "umulh x14, x4, x13",
         "adc x19, x19, x14",
         "stp x20, x21, [sp, #32]",
+        // Row 6 = [u15;...;u0] = [a6;a5;a4;a3;a2;a1;a0] * [b8;...;b0]
         "ldp x3, x4, [x1, #48]",
         "mul x14, x3, x5",
         "adds x22, x22, x14",
@@ -303,6 +311,7 @@ pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *con
         "adcs x19, x19, x14",
         "umulh x14, x3, x13",
         "adc x20, x20, x14",
+        // Row 7 = [u16;...;u0] = [a7;a6;a5;a4;a3;a2;a1;a0] * [b8;...;b0]
         "mul x14, x4, x5",
         "adds x23, x23, x14",
         "mul x14, x4, x6",
@@ -341,6 +350,7 @@ pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *con
         "umulh x14, x4, x13",
         "adc x21, x21, x14",
         "stp x22, x23, [sp, #48]",
+        // Row 8 = [u16;...;u0] = [a8;a7;a6;a5;a4;a3;a2;a1;a0] * [b8;...;b0]
         "ldr x3, [x1, #64]",
         "mul x14, x3, x5",
         "adds x24, x24, x14",
@@ -376,6 +386,8 @@ pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *con
         "adcs x20, x20, x14",
         "umulh x14, x3, x12",
         "adc x21, x21, x14",
+        // Now we have the full product, which we consider as
+        // 2^521 * h + l. Form h + l + 1
         "subs xzr, xzr, xzr",
         "ldp x5, x6, [sp]",
         "extr x14, x25, x24, #9",
@@ -400,6 +412,9 @@ pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *con
         "orr x13, x24, #~0x1FF",
         "lsr x14, x21, #9",
         "adcs x13, x13, x14",
+        // Now CF is set if h + l + 1 >= 2^521, which means it's already
+        // the answer, while if ~CF the answer is h + l so we should subtract
+        // 1 (all considered in 521 bits). Hence subtract ~CF and mask.
         "sbcs x5, x5, xzr",
         "sbcs x6, x6, xzr",
         "sbcs x7, x7, xzr",
@@ -410,11 +425,13 @@ pub unsafe extern "C" fn bignum_mul_p521_alt(z: *mut u64, x: *const u64, y: *con
         "sbcs x12, x12, xzr",
         "sbc x13, x13, xzr",
         "and x13, x13, #0x1FF",
+        // Store back digits of final result
         "stp x5, x6, [x0]",
         "stp x7, x8, [x0, #16]",
         "stp x9, x10, [x0, #32]",
         "stp x11, x12, [x0, #48]",
         "str x13, [x0, #64]",
+        // Restore registers
         "add sp, sp, #(64+0)",
         "ldp x25, x26, [sp], #16",
         "ldp x23, x24, [sp], #16",

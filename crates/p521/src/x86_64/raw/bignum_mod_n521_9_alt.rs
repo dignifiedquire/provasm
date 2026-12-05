@@ -39,12 +39,21 @@
 pub unsafe extern "sysv64" fn bignum_mod_n521_9_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the top digit, putting a bit-stuffed version in output buffer.
+        // The initial quotient estimate is q = h + 1 where x = 2^521 * h + t
+        // The last add also clears the CF and OF flags ready for the carry chain.
         "mov rcx, [rsi+64]",
         "mov rax, ~0x1FF",
         "or rax, rcx",
         "mov [rdi+64], rax",
         "shr rcx, 9",
         "add rcx, 1",
+        // Now load other digits and form r = x - q * n_521 = (q * r_521 + t) - 2^521,
+        // which is stored in the output buffer. Thanks to the bit-stuffing at the
+        // start, we get r' = (q * r_521 + t) + (2^576 - 2^521) = r + 2^576 as the
+        // computed result including the top carry. Hence CF <=> r >= 0, while
+        // r' == r (mod 2^521) because things below bit 521 are uncorrupted. We
+        // keep the top word in the register c since we at least have that one free.
         "mov rax, 0x449048e16ec79bf7",
         "mul rcx",
         "mov r8, rax",
@@ -66,6 +75,7 @@ pub unsafe extern "sysv64" fn bignum_mod_n521_9_alt(z: *mut u64, x: *const u64) 
         "adc rcx, rdx",
         "sbb rdx, rdx",
         "neg rdx",
+        // [rdx;q;n3;n2;n1;n0] = q * r_521
         "xor eax, eax",
         "add r8, [rsi]",
         "mov [rdi], r8",
@@ -87,6 +97,10 @@ pub unsafe extern "sysv64" fn bignum_mod_n521_9_alt(z: *mut u64, x: *const u64) 
         "mov [rdi+56], rdx",
         "mov rcx, [rdi+64]",
         "adc rcx, rax",
+        // We already know r < n_521, but if it actually went negative then
+        // we need to add back n_521 again. Use d as a bitmask for r < n_521,
+        // and just subtract r_521 and mask rather than literally adding 2^521.
+        // This also gets rid of the bit-stuffing above.
         "cmc",
         "sbb rdx, rdx",
         "mov r8, 0x449048e16ec79bf7",

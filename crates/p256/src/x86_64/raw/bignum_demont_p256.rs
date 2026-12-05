@@ -44,13 +44,17 @@
 pub unsafe extern "sysv64" fn bignum_demont_p256(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save one more register to play with
         "push rbx",
+        // Set up an initial 4-word window [r11,r10,r9,r8] = x
         "mov r8, [rsi]",
         "mov r9, [rsi+8]",
         "mov r10, [rsi+16]",
         "mov r11, [rsi+24]",
+        // Fill in two zeros to the left
         "xor rbx, rbx",
         "xor rsi, rsi",
+        // Montgomery reduce windows 0 and 1 together
         "mov rdx, 0x0000000100000000",
         "mulx rcx, rax, r8",
         "adcx r9, rax",
@@ -67,7 +71,9 @@ pub unsafe extern "sysv64" fn bignum_demont_p256(z: *mut u64, x: *const u64) {
         "adox rsi, rcx",
         "mov r8d, 0",
         "adcx rsi, r8",
+        // Append just one more leading zero (by the above r8 = 0 already).
         "xor r9, r9",
+        // Montgomery reduce windows 2 and 3 together
         "mov rdx, 0x0000000100000000",
         "mulx rcx, rax, r10",
         "adcx r11, rax",
@@ -84,10 +90,16 @@ pub unsafe extern "sysv64" fn bignum_demont_p256(z: *mut u64, x: *const u64) {
         "adox r9, rcx",
         "mov r10d, 0",
         "adcx r9, r10",
+        // Since the input was assumed reduced modulo, i.e. < p, we actually know that
+        // 2^256 * [carries; r9;r8;rsi;rbx] is <= (p - 1) + (2^256 - 1) p
+        // and hence [carries; r9;r8;rsi;rbx] < p. This means in fact carries = 0
+        // and [r9;r8;rsi;rbx] is already our answer, without further correction.
+        // Write that back.
         "mov [rdi], rbx",
         "mov [rdi+8], rsi",
         "mov [rdi+16], r8",
         "mov [rdi+24], r9",
+        // Restore saved register and return
         "pop rbx",
         "ret",
     )

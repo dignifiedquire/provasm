@@ -44,10 +44,12 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Load in all words of both inputs
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x1, #16]",
         "ldp x7, x8, [x2]",
         "ldp x9, x10, [x2, #16]",
+        // Multiply low halves with a 2x2->4 ADK multiplier as L = [s3;s2;s1;s0]
         "mul x11, x3, x7",
         "mul x13, x4, x8",
         "umulh x12, x3, x7",
@@ -72,6 +74,11 @@ pub unsafe extern "C" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *cons
         "adcs x12, x12, x16",
         "adcs x13, x13, x17",
         "adc x14, x14, x1",
+        // Perform two "short" Montgomery steps on the low product to
+        // get a modified low result L' = [s1;s0;s3;s2]
+        // This shifts it to an offset compatible with middle terms
+        // Stash the result L' temporarily in the output buffer to avoid
+        // using additional registers.
         "lsl x16, x11, #32",
         "lsr x15, x11, #32",
         "subs x1, x16, x11",
@@ -90,6 +97,7 @@ pub unsafe extern "C" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *cons
         "sbc x12, x12, x15",
         "stp x13, x14, [x0]",
         "stp x11, x12, [x0, #16]",
+        // Multiply high halves with a 2x2->4 ADK multiplier as H = [s3;s2;s1;s0]
         "mul x11, x5, x9",
         "mul x13, x6, x10",
         "umulh x12, x5, x9",
@@ -114,6 +122,7 @@ pub unsafe extern "C" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *cons
         "adcs x12, x12, x16",
         "adcs x13, x13, x17",
         "adc x14, x14, x1",
+        // Compute sign-magnitude a2,[a1,a0] = x_hi - x_lo
         "subs x3, x5, x3",
         "sbcs x4, x6, x4",
         "sbc x5, xzr, xzr",
@@ -122,6 +131,7 @@ pub unsafe extern "C" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *cons
         "adcs x3, x3, xzr",
         "eor x4, x4, x5",
         "adcs x4, x4, xzr",
+        // Compute sign-magnitude b2,[b1,b0] = y_lo - y_hi
         "subs x7, x7, x9",
         "sbcs x8, x8, x10",
         "sbc x9, xzr, xzr",
@@ -130,7 +140,9 @@ pub unsafe extern "C" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *cons
         "adcs x7, x7, xzr",
         "eor x8, x8, x9",
         "adcs x8, x8, xzr",
+        // Save the correct sign for the sub-product in b3
         "eor x10, x5, x9",
+        // Add the high H to the modified low term L' as H + L' = [s4;b2;a2;t3;t0]
         "ldp x15, x1, [x0]",
         "adds x15, x11, x15",
         "adcs x1, x12, x1",
@@ -138,6 +150,7 @@ pub unsafe extern "C" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *cons
         "adcs x5, x13, x5",
         "adcs x9, x14, x9",
         "adc x2, xzr, xzr",
+        // Multiply with yet a third 2x2->4 ADK multiplier for complex mid-term M
         "mul x11, x3, x7",
         "mul x13, x4, x8",
         "umulh x12, x3, x7",
@@ -162,6 +175,9 @@ pub unsafe extern "C" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *cons
         "adcs x12, x12, x16",
         "adcs x13, x13, x17",
         "adc x14, x14, x4",
+        // Set up a sign-modified version of the mid-product in a long accumulator
+        // as [b3;a1;a0;s3;s2;s1;s0], adding in the H + L' term once with
+        // zero offset as this signed value is created
         "adds xzr, x10, #1",
         "eor x11, x11, x10",
         "adcs x11, x11, x15",
@@ -174,11 +190,14 @@ pub unsafe extern "C" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *cons
         "adcs x3, x2, x10",
         "adcs x4, x10, xzr",
         "adc x10, x10, xzr",
+        // Add in the stashed H + L' term an offset of 2 words as well
         "adds x13, x13, x15",
         "adcs x14, x14, x1",
         "adcs x3, x3, x5",
         "adcs x4, x4, x9",
         "adc x10, x10, x2",
+        // Do two more Montgomery steps on the composed term
+        // Net pre-reduct is in [b3;a1;a0;s3;s2]
         "lsl x16, x11, #32",
         "lsr x15, x11, #32",
         "subs x1, x16, x11",
@@ -198,6 +217,12 @@ pub unsafe extern "C" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *cons
         "adds x3, x3, x11",
         "adcs x4, x4, x12",
         "adc x10, x10, xzr",
+        // Because of the way we added L' in two places, we can overspill by
+        // more than usual in Montgomery, with the result being only known to
+        // be < 3 * p_sm2, not the usual < 2 * p_sm2. So now we do a more
+        // elaborate final correction in the style of bignum_cmul_sm2, though
+        // we can use much simpler quotient estimation logic (q = h + 1) and
+        // slightly more direct accumulation of p_sm2 * q.
         "add x2, x10, #1",
         "lsl x15, x2, #32",
         "sub x16, x15, x2",
@@ -212,6 +237,7 @@ pub unsafe extern "C" fn bignum_montmul_sm2(z: *mut u64, x: *const u64, y: *cons
         "adcs x3, x3, x7",
         "and x15, x7, #0xfffffffeffffffff",
         "adc x4, x4, x15",
+        // Finally store the result
         "stp x13, x14, [x0]",
         "stp x3, x4, [x0, #16]",
         "ret",

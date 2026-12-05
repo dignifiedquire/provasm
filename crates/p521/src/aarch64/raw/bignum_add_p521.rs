@@ -36,6 +36,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_add_p521(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Force carry-in to get s = [d8;d7;d6;d5;d4;d3;d2;d1;d0] = x + y + 1.
+        // We ignore the carry-out, assuming inputs are reduced so there is none.
         "subs xzr, xzr, xzr",
         "ldp x5, x6, [x1]",
         "ldp x4, x3, [x2]",
@@ -56,8 +58,12 @@ pub unsafe extern "C" fn bignum_add_p521(z: *mut u64, x: *const u64, y: *const u
         "ldr x13, [x1, #64]",
         "ldr x4, [x2, #64]",
         "adc x13, x13, x4",
+        // Now x + y >= p_521 <=> s = x + y + 1 >= 2^521
+        // Set CF <=> s = x + y + 1 >= 2^521 and make it a mask in l as well
         "subs x4, x13, #512",
         "csetm x4, cs",
+        // Now if CF is set (and l is all 1s), we want (x + y) - p_521 = s - 2^521
+        // while otherwise we want x + y = s - 1 (from existing CF, which is nice)
         "sbcs x5, x5, xzr",
         "and x4, x4, #512",
         "sbcs x6, x6, xzr",
@@ -68,6 +74,7 @@ pub unsafe extern "C" fn bignum_add_p521(z: *mut u64, x: *const u64, y: *const u
         "sbcs x11, x11, xzr",
         "sbcs x12, x12, xzr",
         "sbc x13, x13, x4",
+        // Store the result
         "stp x5, x6, [x0]",
         "stp x7, x8, [x0, #16]",
         "stp x9, x10, [x0, #32]",

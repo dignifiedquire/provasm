@@ -30,6 +30,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn word_ctz(a: u64) -> u64 {
     core::arch::naked_asm!(
+        // ARM doesn't have a direct word ctz instruction, so we emulate it via
+        // ctz(w) = 64 - clz(~w & (w-1)). This is depending, for cases of the form
+        // ctz(....1), on the behavior clz(0) = 64, which is guaranteed according
+        // to the ARM manual.
         "mvn x1, x0",
         "sub x0, x0, #1",
         "and x0, x0, x1",

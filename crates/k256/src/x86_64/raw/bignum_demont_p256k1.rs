@@ -44,11 +44,15 @@
 pub unsafe extern "sysv64" fn bignum_demont_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set up an initial 4-word window [d3,d2,d1,d0] = x
         "mov r8, [rsi]",
         "mov r9, [rsi+8]",
         "mov r10, [rsi+16]",
         "mov r11, [rsi+24]",
+        // Set w to negated multiplicative inverse p_256k1 * w == -1 (mod 2^64).
         "mov rsi, 0xd838091dd2253531",
+        // Four stages of Montgomery reduction, rotating the register window.
+        // Use c as a carry-catcher since the imul destroys the flags in general.
         "imul r8, rsi",
         "mov rax, 4294968273",
         "mul r8",
@@ -71,6 +75,7 @@ pub unsafe extern "sysv64" fn bignum_demont_p256k1(z: *mut u64, x: *const u64) {
         "mul r11",
         "neg rcx",
         "sbb r8, rdx",
+        // Finish propagating carry through new top part, write back and return
         "mov [rdi], r8",
         "sbb r9, 0",
         "mov [rdi+8], r9",

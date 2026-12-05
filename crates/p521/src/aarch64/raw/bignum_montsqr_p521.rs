@@ -46,9 +46,11 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montsqr_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Save registers
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
+        // The optimized body
         "ldr q31, [x1, #48]",
         "ldp x9, x15, [x1, #32]",
         "ldp x23, x2, [x1, #48]",
@@ -574,6 +576,7 @@ pub unsafe extern "C" fn bignum_montsqr_p521(z: *mut u64, x: *const u64) {
         "lsr x23, x23, #55",
         "stp x10, x9, [x0, #48]",
         "str x23, [x0, #64]",
+        // Restore regs and return
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",

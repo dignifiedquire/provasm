@@ -33,6 +33,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mul_4_8(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Multiply the low halves using Karatsuba 2x2->4 to get [u3,u2,u1,u0]
+        // The zeroth multiplication (only) is done via 32-bit breakdowns
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x2]",
         "umull x7, w3, w5",
@@ -68,6 +70,8 @@ pub unsafe extern "C" fn bignum_mul_4_8(z: *mut u64, x: *const u64, y: *const u6
         "eor x3, x3, x16",
         "adcs x9, x3, x9",
         "adc x10, x10, x16",
+        // Multiply the high halves using Karatsuba 2x2->4 to get [u7,u6,u5,u4]
+        // Again, the zeroth multiplication (only) is done via 32-bit breakdowns
         "ldp x3, x4, [x1, #16]",
         "ldp x5, x6, [x2, #16]",
         "umull x11, w3, w5",
@@ -103,6 +107,9 @@ pub unsafe extern "C" fn bignum_mul_4_8(z: *mut u64, x: *const u64, y: *const u6
         "eor x3, x3, x16",
         "adcs x13, x3, x13",
         "adc x14, x14, x16",
+        // Compute sgn,[a1,a0] = x_hi - x_lo
+        // and ysgn,[b1,b0] = y_lo - y_hi
+        // sign-magnitude differences
         "ldp x3, x4, [x1, #16]",
         "ldp x15, x16, [x1]",
         "subs x3, x3, x15",
@@ -120,11 +127,14 @@ pub unsafe extern "C" fn bignum_mul_4_8(z: *mut u64, x: *const u64, y: *const u6
         "subs x5, x5, x17",
         "eor x6, x6, x17",
         "sbc x6, x6, x17",
+        // Save the correct sign for the sub-product
         "eor x16, x17, x16",
+        // Add H' = H + L_top, still in [u7,u6,u5,u4]
         "adds x11, x11, x9",
         "adcs x12, x12, x10",
         "adcs x13, x13, xzr",
         "adc x14, x14, xzr",
+        // Now compute the mid-product as [m3,m2,m1,m0]
         "mul x2, x3, x5",
         "umulh x17, x3, x5",
         "mul x15, x4, x6",
@@ -148,12 +158,14 @@ pub unsafe extern "C" fn bignum_mul_4_8(z: *mut u64, x: *const u64, y: *const u6
         "eor x6, x6, x9",
         "adcs x15, x6, x15",
         "adc x1, x1, x9",
+        // Accumulate the positive mid-terms as [u7,u6,u5,u4,u3,u2]
         "adds x9, x11, x7",
         "adcs x10, x12, x8",
         "adcs x11, x13, x11",
         "adcs x12, x14, x12",
         "adcs x13, x13, xzr",
         "adc x14, x14, xzr",
+        // Add in the sign-adjusted complex term
         "adds xzr, x16, #1",
         "eor x2, x2, x16",
         "adcs x9, x2, x9",
@@ -165,6 +177,7 @@ pub unsafe extern "C" fn bignum_mul_4_8(z: *mut u64, x: *const u64, y: *const u6
         "adcs x12, x1, x12",
         "adcs x13, x13, x16",
         "adc x14, x14, x16",
+        // Store back the result
         "stp x7, x8, [x0]",
         "stp x9, x10, [x0, #16]",
         "stp x11, x12, [x0, #32]",

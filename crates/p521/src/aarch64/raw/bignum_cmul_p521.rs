@@ -36,6 +36,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmul_p521(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // First do the multiply, getting [d9; ...; d0], and as this is done
+        // accumulate an AND "dd" of digits d7,...,d1 for later use
         "ldp x6, x7, [x2]",
         "mul x3, x1, x6",
         "mul x4, x1, x7",
@@ -74,12 +76,21 @@ pub unsafe extern "C" fn bignum_cmul_p521(z: *mut u64, c: u64, x: *const u64) {
         "adcs x11, x11, x13",
         "umulh x14, x1, x14",
         "adc x12, xzr, x14",
+        // Extract the high part h and mask off the low part l = [d8;d7;...;d0]
+        // but stuff d8 with 1 bits at the left to ease a comparison below
         "extr x12, x12, x11, #9",
         "orr x11, x11, #~0x1FF",
+        // Decide whether h + l >= p_521 <=> h + l + 1 >= 2^521. Since this can only
+        // happen if digits d7,...d1 are all 1s, we use the AND of them "dd" to
+        // condense the carry chain, and since we stuffed 1 bits into d8 we get
+        // the result in CF without an additional comparison.
         "subs xzr, xzr, xzr",
         "adcs xzr, x3, x12",
         "adcs xzr, x15, xzr",
         "adcs xzr, x11, xzr",
+        // Now if CF is set we want (h + l) - p_521 = (h + l + 1) - 2^521
+        // while otherwise we want just h + l. So mask h + l + CF to 521 bits.
+        // This masking also gets rid of the stuffing with 1s we did above.
         "adcs x3, x3, x12",
         "adcs x4, x4, xzr",
         "adcs x5, x5, xzr",
@@ -90,6 +101,7 @@ pub unsafe extern "C" fn bignum_cmul_p521(z: *mut u64, c: u64, x: *const u64) {
         "adcs x10, x10, xzr",
         "adc x11, x11, xzr",
         "and x11, x11, #0x1FF",
+        // Store the result
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "stp x7, x8, [x0, #32]",

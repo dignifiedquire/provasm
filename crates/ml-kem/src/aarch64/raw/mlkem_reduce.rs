@@ -43,6 +43,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_reduce(a: *mut i16) {
     core::arch::naked_asm!(
+        // This matches the code in the mlkem-native repository
         "mov w2, #0xd01",
         "dup v3.8h, w2",
         "mov w2, #0x4ebf",

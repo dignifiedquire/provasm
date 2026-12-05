@@ -46,7 +46,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_demont(k: u64, z: *mut u64, x: *const u64, m: *const u64) {
     core::arch::naked_asm!(
+        // If k = 0 the whole operation is trivial
         "cbz x0, 8f",
+        // Compute word-level negated modular inverse w for m == m[0].
+        // This is essentially the same as word_negmodinv.
         "ldr x11, [x3]",
         "lsl x4, x11, #2",
         "sub x4, x11, x4",
@@ -60,6 +63,8 @@ pub unsafe extern "C" fn bignum_demont(k: u64, z: *mut u64, x: *const u64, m: *c
         "mul x6, x5, x5",
         "madd x4, x5, x4, x4",
         "madd x4, x6, x4, x4",
+        // Initially just copy the input to the output. It would be a little more
+        // efficient but somewhat fiddlier to tweak the zeroth iteration below instead.
         "mov x5, xzr",
         "2:",
         "ldr x11, [x2, x5, lsl #3]",
@@ -67,6 +72,7 @@ pub unsafe extern "C" fn bignum_demont(k: u64, z: *mut u64, x: *const u64, m: *c
         "add x5, x5, #1",
         "cmp x5, x0",
         "bcc 2b",
+        // Outer loop, just doing a standard Montgomery reduction on z
         "mov x5, xzr",
         "3:",
         "ldr x9, [x1]",
@@ -95,9 +101,12 @@ pub unsafe extern "C" fn bignum_demont(k: u64, z: *mut u64, x: *const u64, m: *c
         "adc x8, xzr, x8",
         "sub x10, x6, #1",
         "str x8, [x1, x10, lsl #3]",
+        // End of outer loop
         "add x5, x5, #1",
         "cmp x5, x0",
         "bcc 3b",
+        // Now do a comparison of z with m to set a final correction mask
+        // indicating that z >= m and so we need to subtract m.
         "subs x6, xzr, xzr",
         "6:",
         "ldr x11, [x1, x6, lsl #3]",
@@ -107,6 +116,7 @@ pub unsafe extern "C" fn bignum_demont(k: u64, z: *mut u64, x: *const u64, m: *c
         "sub x11, x6, x0",
         "cbnz x11, 6b",
         "csetm x8, cs",
+        // Now do a masked subtraction of m for the final reduced result.
         "subs x6, xzr, xzr",
         "7:",
         "ldr x11, [x1, x6, lsl #3]",

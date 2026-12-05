@@ -46,12 +46,15 @@
 pub unsafe extern "sysv64" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and make room on stack for temporary variables
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
         "sub rsp, 32*12",
+        // Main sequence of operations
+        // y_2 = y^2
         "mov rdx,[rsi+32]",
         "mulx r15,r8,rdx",
         "mulx r10,r9,[rsi+32+0x8]",
@@ -125,6 +128,7 @@ pub unsafe extern "sysv64" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*1)+0x8],r9",
         "mov [rsp+(32*1)+0x10],r10",
         "mov [rsp+(32*1)+0x18],r11",
+        // x_2 = x^2
         "mov rdx,[rsi+0]",
         "mulx r15,r8,rdx",
         "mulx r10,r9,[rsi+0+0x8]",
@@ -198,6 +202,7 @@ pub unsafe extern "sysv64" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*0)+0x8],r9",
         "mov [rsp+(32*0)+0x10],r10",
         "mov [rsp+(32*0)+0x18],r11",
+        // tmp = 2 * y_1 (in 4 words but not fully normalized)
         "mov r11,[rsi+32+24]",
         "mov r10,[rsi+32+16]",
         "mov rax, 0x1000003d1",
@@ -217,6 +222,8 @@ pub unsafe extern "sysv64" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*3)+8], r9",
         "mov [rsp+(32*3)+16], r10",
         "mov [rsp+(32*3)+24], r11",
+        // xy2 = x * y^2 (5-digit partially reduced)
+        // x_4 = x^4 (5-digit partially reduced)
         "xor ecx,ecx",
         "mov rdx,[rsp+(32*1)]",
         "mulx r9,r8,[rsi+0]",
@@ -353,6 +360,7 @@ pub unsafe extern "sysv64" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*4)+0x10],r10",
         "mov [rsp+(32*4)+0x18],r11",
         "mov [rsp+(32*4)+0x20],r12",
+        // z_3 = 2 * y_1 * z_1
         "xor ecx,ecx",
         "mov rdx,[rsp+(32*3)]",
         "mulx r9,r8,[rsi+(2*32)]",
@@ -438,6 +446,7 @@ pub unsafe extern "sysv64" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "mov [rdi+(2*32)+0x8],r9",
         "mov [rdi+(2*32)+0x10],r10",
         "mov [rdi+(2*32)+0x18],r11",
+        // d = 12 * xy2 - 9 * x_4
         "mov r8, 0xfffff85e00000000",
         "sub r8, [rsp+(32*4)]",
         "mov r9, 0xfffffffffffffffd",
@@ -490,6 +499,7 @@ pub unsafe extern "sysv64" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*2)+16],r10",
         "sbb r11,rbx",
         "mov [rsp+(32*2)+24],r11",
+        // y4 = y2^2 (5-digit partially reduced)
         "mov rdx,[rsp+(32*1)]",
         "mulx r15,r8,rdx",
         "mulx r10,r9,[rsp+(32*1)+0x8]",
@@ -551,6 +561,7 @@ pub unsafe extern "sysv64" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*6)+0x10],r10",
         "mov [rsp+(32*6)+0x18],r11",
         "mov [rsp+(32*6)+0x20],r12",
+        // dx2 = d * x_2 (5-digit partially reduced)
         "xor ecx,ecx",
         "mov rdx,[rsp+(32*2)]",
         "mulx r9,r8,[rsp+(32*0)]",
@@ -626,6 +637,7 @@ pub unsafe extern "sysv64" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "mov [rsp+(32*8)+0x10],r10",
         "mov [rsp+(32*8)+0x18],r11",
         "mov [rsp+(32*8)+0x20],r12",
+        // x_3 = 4 * xy2 - d
         "mov r12, [rsp+(32*10)+32]",
         "mov r11, [rsp+(32*10)+24]",
         "shld r12, r11, 2",
@@ -658,6 +670,7 @@ pub unsafe extern "sysv64" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "mov [rdi+0+16],r10",
         "sbb r11,rbx",
         "mov [rdi+0+24],r11",
+        // y_3 = 3 * dx2 - 8 * y_4
         "mov r8, 0xfffff85e00000000",
         "sub r8, [rsp+(32*6)]",
         "mov r9, 0xfffffffffffffffd",
@@ -705,6 +718,7 @@ pub unsafe extern "sysv64" fn secp256k1_jdouble(p3: *mut u64, p1: *const u64) {
         "mov [rdi+32+16],r10",
         "sbb r11,rbx",
         "mov [rdi+32+24],r11",
+        // Restore stack and registers
         "add rsp, 32*12",
         "pop r15",
         "pop r14",

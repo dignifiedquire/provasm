@@ -36,20 +36,25 @@
 pub unsafe extern "sysv64" fn bignum_half_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load lowest digit and get a mask for its lowest bit in d0
         "mov rax, [rsi]",
         "mov ecx, 1",
         "and rcx, rax",
         "neg rcx",
+        // Create a masked version of p_sm2
         "mov rdx, 0xffffffff00000000",
         "and rdx, rcx",
         "mov r8, rcx",
         "mov r9, 0xfffffffeffffffff",
         "and r9, rcx",
+        // Perform addition with masked p_sm2. Catch the carry in a, as a bitmask
+        // for convenience though we only use its LSB below with SHRD
         "add rcx, rax",
         "adc rdx, [rsi+8]",
         "adc r8, [rsi+16]",
         "adc r9, [rsi+24]",
         "sbb rax, rax",
+        // Shift right, pushing the carry back down, and store back
         "shrd rcx, rdx, 1",
         "mov [rdi], rcx",
         "shrd rdx, r8, 1",
@@ -58,6 +63,7 @@ pub unsafe extern "sysv64" fn bignum_half_sm2(z: *mut u64, x: *const u64) {
         "mov [rdi+16], r8",
         "shrd r9, rax, 1",
         "mov [rdi+24], r9",
+        // Return
         "ret",
     )
 }

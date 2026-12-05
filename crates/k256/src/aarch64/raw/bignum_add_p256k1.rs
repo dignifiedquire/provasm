@@ -36,6 +36,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_add_p256k1(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // First just add the numbers as z = x + y = 2^256 * c + [d3; d2; d1; d0]
+        // Also create dd = d3 AND d2 AND d1 to condense the later comparison
         "ldp x5, x6, [x1]",
         "ldp x4, x3, [x2]",
         "adds x5, x5, x4",
@@ -47,16 +49,21 @@ pub unsafe extern "C" fn bignum_add_p256k1(z: *mut u64, x: *const u64, y: *const
         "adcs x8, x8, x3",
         "and x9, x9, x8",
         "adc x3, xzr, xzr",
+        // Let l = 4294968273 so that p_256k1 = 2^256 - l
         "mov x4, #977",
         "orr x4, x4, #0x100000000",
+        // Decide whether z >= p_256k1 <=> z + 4294968273 >= 2^256
         "adds xzr, x5, x4",
         "adcs xzr, x9, xzr",
         "adcs x3, x3, xzr",
+        // Now c <> 0 <=> z >= p_256k1, so mask the constant l accordingly
         "csel x4, x4, xzr, ne",
+        // If z >= p_256k1 do z := z - p_256k1, i.e. add l in 4 digits
         "adds x5, x5, x4",
         "adcs x6, x6, xzr",
         "adcs x7, x7, xzr",
         "adc x8, x8, xzr",
+        // Store the result
         "stp x5, x6, [x0]",
         "stp x7, x8, [x0, #16]",
         "ret",

@@ -37,6 +37,7 @@
 pub unsafe extern "sysv64" fn bignum_half_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // We do a 521-bit rotation one bit right, since 2^521 == 1 (mod p_521)
         "mov rcx, [rsi]",
         "mov eax, 1",
         "and rax, rcx",
@@ -67,6 +68,7 @@ pub unsafe extern "sysv64" fn bignum_half_p521(z: *mut u64, x: *const u64) {
         "shl rcx, 55",
         "shrd rcx, rax, 56",
         "mov [rdi+64], rcx",
+        // Return
         "ret",
     )
 }

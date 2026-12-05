@@ -72,14 +72,22 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_pointwise_acc_l7(r: *mut i32, a: *const i32, b: *const i32) {
     core::arch::naked_asm!(
+        // This matches the code in the mldsa-native repository
+        // Load Q = 8380417 = 0x7fe001 into v0.4s
+        // This is the MLDSA prime modulus
         "mov w3, #0xe001",
         "movk w3, #0x7f, lsl #16",
         "dup v0.4s, w3",
+        // Load QINV = 58728449 = 0x3802001 into v1.4s
+        // This is the negative inverse of Q modulo 2^32
         "mov w3, #0x2001",
         "movk w3, #0x380, lsl #16",
         "dup v1.4s, w3",
+        // Loop counter: 64 iterations, processing 4 coefficients per iteration
+        // 64 * 4 = 256 total coefficients
         "mov x3, #0x40",
         "2:",
+        // ---- Polynomial pair 0: a[i]*b[i] (smull = initial multiply) ----
         "ldr q17, [x1, #0x10]",
         "ldr q18, [x1, #0x20]",
         "ldr q19, [x1, #0x30]",
@@ -96,6 +104,8 @@ pub unsafe extern "C" fn mldsa_pointwise_acc_l7(r: *mut i32, a: *const i32, b: *
         "smull2 v29.2d, v18.4s, v22.4s",
         "smull v30.2d, v19.2s, v23.2s",
         "smull2 v31.2d, v19.4s, v23.4s",
+        // ---- Polynomial pair 1: accumulate a[i+256]*b[i+256] ----
+        // Offset 0x3c0 = 1024 - 64 (since x1 already advanced by 0x40)
         "ldr q16, [x1, #0x3c0]",
         "ldr q17, [x1, #0x3d0]",
         "ldr q18, [x1, #0x3e0]",
@@ -112,6 +122,8 @@ pub unsafe extern "C" fn mldsa_pointwise_acc_l7(r: *mut i32, a: *const i32, b: *
         "smlal2 v29.2d, v18.4s, v22.4s",
         "smlal v30.2d, v19.2s, v23.2s",
         "smlal2 v31.2d, v19.4s, v23.4s",
+        // ---- Polynomial pair 2: accumulate a[i+512]*b[i+512] ----
+        // Offset 0x7c0 = 2048 - 64
         "ldr q16, [x1, #0x7c0]",
         "ldr q17, [x1, #0x7d0]",
         "ldr q18, [x1, #0x7e0]",
@@ -128,6 +140,8 @@ pub unsafe extern "C" fn mldsa_pointwise_acc_l7(r: *mut i32, a: *const i32, b: *
         "smlal2 v29.2d, v18.4s, v22.4s",
         "smlal v30.2d, v19.2s, v23.2s",
         "smlal2 v31.2d, v19.4s, v23.4s",
+        // ---- Polynomial pair 3: accumulate a[i+768]*b[i+768] ----
+        // Offset 0xbc0 = 3072 - 64
         "ldr q16, [x1, #0xbc0]",
         "ldr q17, [x1, #0xbd0]",
         "ldr q18, [x1, #0xbe0]",
@@ -144,6 +158,8 @@ pub unsafe extern "C" fn mldsa_pointwise_acc_l7(r: *mut i32, a: *const i32, b: *
         "smlal2 v29.2d, v18.4s, v22.4s",
         "smlal v30.2d, v19.2s, v23.2s",
         "smlal2 v31.2d, v19.4s, v23.4s",
+        // ---- Polynomial pair 4: accumulate a[i+1024]*b[i+1024] ----
+        // Offset 0xfc0 = 4096 - 64
         "ldr q16, [x1, #0xfc0]",
         "ldr q17, [x1, #0xfd0]",
         "ldr q18, [x1, #0xfe0]",
@@ -160,6 +176,8 @@ pub unsafe extern "C" fn mldsa_pointwise_acc_l7(r: *mut i32, a: *const i32, b: *
         "smlal2 v29.2d, v18.4s, v22.4s",
         "smlal v30.2d, v19.2s, v23.2s",
         "smlal2 v31.2d, v19.4s, v23.4s",
+        // ---- Polynomial pair 5: accumulate a[i+1280]*b[i+1280] ----
+        // Offset 0x13c0 = 5120 - 64
         "ldr q16, [x1, #0x13c0]",
         "ldr q17, [x1, #0x13d0]",
         "ldr q18, [x1, #0x13e0]",
@@ -176,6 +194,8 @@ pub unsafe extern "C" fn mldsa_pointwise_acc_l7(r: *mut i32, a: *const i32, b: *
         "smlal2 v29.2d, v18.4s, v22.4s",
         "smlal v30.2d, v19.2s, v23.2s",
         "smlal2 v31.2d, v19.4s, v23.4s",
+        // ---- Polynomial pair 6: accumulate a[i+1536]*b[i+1536] ----
+        // Offset 0x17c0 = 6144 - 64
         "ldr q16, [x1, #0x17c0]",
         "ldr q17, [x1, #0x17d0]",
         "ldr q18, [x1, #0x17e0]",
@@ -192,30 +212,40 @@ pub unsafe extern "C" fn mldsa_pointwise_acc_l7(r: *mut i32, a: *const i32, b: *
         "smlal2 v29.2d, v18.4s, v22.4s",
         "smlal v30.2d, v19.2s, v23.2s",
         "smlal2 v31.2d, v19.4s, v23.4s",
+        // ---- Montgomery reduction ----
+        // For each group: extract low 32 bits, multiply by QINV,
+        // subtract (low * QINV) * Q from 64-bit accumulator,
+        // extract upper 32 bits as result
+        // Montgomery reduction for v24-v25 -> v16
         "uzp1 v16.4s, v24.4s, v25.4s",
         "mul v16.4s, v16.4s, v1.4s",
         "smlsl v24.2d, v16.2s, v0.2s",
         "smlsl2 v25.2d, v16.4s, v0.4s",
         "uzp2 v16.4s, v24.4s, v25.4s",
+        // Montgomery reduction for v26-v27 -> v17
         "uzp1 v17.4s, v26.4s, v27.4s",
         "mul v17.4s, v17.4s, v1.4s",
         "smlsl v26.2d, v17.2s, v0.2s",
         "smlsl2 v27.2d, v17.4s, v0.4s",
         "uzp2 v17.4s, v26.4s, v27.4s",
+        // Montgomery reduction for v28-v29 -> v18
         "uzp1 v18.4s, v28.4s, v29.4s",
         "mul v18.4s, v18.4s, v1.4s",
         "smlsl v28.2d, v18.2s, v0.2s",
         "smlsl2 v29.2d, v18.4s, v0.4s",
         "uzp2 v18.4s, v28.4s, v29.4s",
+        // Montgomery reduction for v30-v31 -> v19
         "uzp1 v19.4s, v30.4s, v31.4s",
         "mul v19.4s, v19.4s, v1.4s",
         "smlsl v30.2d, v19.2s, v0.2s",
         "smlsl2 v31.2d, v19.4s, v0.4s",
         "uzp2 v19.4s, v30.4s, v31.4s",
+        // Store 16 reduced coefficients to output
         "str q17, [x0, #0x10]",
         "str q18, [x0, #0x20]",
         "str q19, [x0, #0x30]",
         "str q16, [x0], #0x40",
+        // Decrement loop counter and continue if not zero
         "subs x3, x3, #0x4",
         "cbnz x3, 2b",
         "ret",

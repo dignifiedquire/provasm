@@ -49,6 +49,7 @@
 pub unsafe extern "sysv64" fn bignum_madd(k: u64, z: *mut u64, m: u64, x: *const u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // We use too many registers, and also we need rax:rdx for multiplications
         "push rbx",
         "push rbp",
         "push r12",
@@ -56,13 +57,22 @@ pub unsafe extern "sysv64" fn bignum_madd(k: u64, z: *mut u64, m: u64, x: *const
         "push r14",
         "push r15",
         "mov rbp, rdx",
+        // If the result size is zero, just return rax = 0
+        // We could also do this if either input is size 0.
         "xor rax, rax",
         "test rdi, rdi",
         "jz 5f",
+        // Set initial 2-part sum to zero (we zero c inside the body)
         "xor r14,r14",
         "xor r13,r13",
+        // Otherwise do outer loop k = 0 ... k = p - 1
         "xor r10, r10",
         "2:",
+        // Zero our carry term first; we eventually want it and a zero is useful now
+        // Set a = max 0 (k + 1 - n), i = min (k + 1) m
+        // This defines the range a <= j < i for the inner summation
+        // Note that since k < p < 2^64 we can assume k + 1 doesn't overflow
+        // And since we want to increment it anyway, we might as well do it now
         "xor r15, r15",
         "inc r10",
         "mov rax, r10",
@@ -71,6 +81,9 @@ pub unsafe extern "sysv64" fn bignum_madd(k: u64, z: *mut u64, m: u64, x: *const
         "mov rbx, rbp",
         "cmp r10, rbp",
         "cmovc rbx, r10",
+        // Turn i into a loop count, and skip things if it's <= 0
+        // Otherwise set up initial pointers x -> x0[a] and y -> y0[k - a]
+        // and then launch into the main inner loop, postdecrementing i
         "mov rdx, r10",
         "sub rdx, rbx",
         "sub rbx, rax",
@@ -95,6 +108,7 @@ pub unsafe extern "sysv64" fn bignum_madd(k: u64, z: *mut u64, m: u64, x: *const
         "add rsi, 8",
         "cmp r10, rdi",
         "jc 2b",
+        // Move the carry term into the return value
         "mov rax, r13",
         "5:",
         "pop r15",

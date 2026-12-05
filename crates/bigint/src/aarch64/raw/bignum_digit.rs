@@ -39,7 +39,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_digit(k: u64, x: *const u64, n: u64) -> u64 {
     core::arch::naked_asm!(
+        // For length zero finish immediately (the return value in x0 is 0)
         "cbz x0, 3f",
+        // Set default of zero, run over all the digits and take note of the n'th one
         "mov x3, xzr",
         "mov x4, xzr",
         "2:",
@@ -49,6 +51,7 @@ pub unsafe extern "C" fn bignum_digit(k: u64, x: *const u64, n: u64) -> u64 {
         "add x4, x4, #1",
         "cmp x4, x0",
         "bcc 2b",
+        // Return
         "mov x0, x3",
         "3:",
         "ret",

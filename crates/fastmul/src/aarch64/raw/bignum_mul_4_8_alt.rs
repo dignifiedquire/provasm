@@ -33,6 +33,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mul_4_8_alt(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Load operands and set up row 0 = [u4;...;u0] = a0 * [b3;...;b0]
         "ldp x3, x4, [x1]",
         "ldp x7, x8, [x2]",
         "mul x12, x3, x7",
@@ -49,6 +50,7 @@ pub unsafe extern "C" fn bignum_mul_4_8_alt(z: *mut u64, x: *const u64, y: *cons
         "adcs x15, x15, x11",
         "adc x16, x16, xzr",
         "ldp x5, x6, [x1, #16]",
+        // Row 1 = [u5;...;u0] = [a1;a0] * [b3;...;b0]
         "mul x11, x4, x7",
         "adds x13, x13, x11",
         "mul x11, x4, x8",
@@ -66,6 +68,7 @@ pub unsafe extern "C" fn bignum_mul_4_8_alt(z: *mut u64, x: *const u64, y: *cons
         "umulh x11, x4, x9",
         "adcs x16, x16, x11",
         "adc x3, x3, xzr",
+        // Row 2 = [u6;...;u0] = [a2;a1;a0] * [b3;...;b0]
         "mul x11, x5, x7",
         "adds x14, x14, x11",
         "mul x11, x5, x8",
@@ -83,6 +86,7 @@ pub unsafe extern "C" fn bignum_mul_4_8_alt(z: *mut u64, x: *const u64, y: *cons
         "umulh x11, x5, x9",
         "adcs x3, x3, x11",
         "adc x4, x4, xzr",
+        // Row 3 = [u7;...;u0] = [a3;...a0] * [b3;...;b0]
         "mul x11, x6, x7",
         "adds x15, x15, x11",
         "mul x11, x6, x8",
@@ -100,6 +104,7 @@ pub unsafe extern "C" fn bignum_mul_4_8_alt(z: *mut u64, x: *const u64, y: *cons
         "umulh x11, x6, x9",
         "adcs x4, x4, x11",
         "adc x5, x5, xzr",
+        // Store back final result [a3;...a0] * [b3;...;b0] = a * b
         "stp x12, x13, [x0]",
         "stp x14, x15, [x0, #16]",
         "stp x16, x3, [x0, #32]",

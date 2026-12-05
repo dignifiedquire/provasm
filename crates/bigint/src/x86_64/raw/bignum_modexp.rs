@@ -50,9 +50,15 @@
 pub unsafe extern "sysv64" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, p: *const u64, m: *const u64, t: *mut u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // The Windows version literally calls the standard ABI version.
+        // This simplifies the proofs since subroutine offsets are fixed.
+        // Real start of the standard ABI code.
+        // Bump down the stack to make room for local variables
         "sub rsp, 72",
+        // If size is zero (which falsifies the oddness condition) do nothing
         "test rdi, rdi",
         "jz 3f",
+        // Set up local variables based on input parameters
         "mov [rsp], rdi",
         "mov [rsp+8], rsi",
         "mov [rsp+16], rdx",
@@ -63,6 +69,7 @@ pub unsafe extern "sysv64" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, 
         "mov [rsp+56], rax",
         "lea rax, [rax+8*rdi]",
         "mov [rsp+64], rax",
+        // Let x == 2^64k * a (mod m) and initialize z == 2^64k * 1 (mod m)
         "mov rdi, [rsp]",
         "mov rsi, [rsp+64]",
         "mov rdx, [rsp+32]",
@@ -79,6 +86,7 @@ pub unsafe extern "sysv64" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, 
         "mov rdx, [rsp+64]",
         "mov rcx, [rsp+32]",
         "call 34f",
+        // Main loop with z == 2^64k * a^(p >> 2^i) (mod m)
         "mov rax, [rsp]",
         "shl rax, 6",
         "mov [rsp+48], rax",
@@ -112,6 +120,8 @@ pub unsafe extern "sysv64" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, 
         "mov rax, [rsp+48]",
         "test rax, rax",
         "jnz 2b",
+        // Convert back from Montgomery representation and copy the result
+        // (via a degenerate case of multiplexing) into the output buffer
         "mov rdi, [rsp]",
         "mov rsi, [rsp+64]",
         "mov rdx, [rsp+64]",
@@ -123,9 +133,11 @@ pub unsafe extern "sysv64" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, 
         "mov rcx, [rsp+64]",
         "mov r8, [rsp+64]",
         "call 42f",
+        // Restore the stack pointer and return
         "3:",
         "add rsp, 72",
         "ret",
+        // Local copy of bignum_amontifier
         "4:",
         "push rbp",
         "push rbx",
@@ -388,6 +400,7 @@ pub unsafe extern "sysv64" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, 
         "pop rbx",
         "pop rbp",
         "ret",
+        // Local copy of bignum_amontmul
         "26:",
         "push rbx",
         "push rbp",
@@ -505,6 +518,7 @@ pub unsafe extern "sysv64" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, 
         "pop rbp",
         "pop rbx",
         "ret",
+        // Local copy of bignum_demont
         "34:",
         "push rbx",
         "push rbp",
@@ -599,6 +613,7 @@ pub unsafe extern "sysv64" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, 
         "pop rbp",
         "pop rbx",
         "ret",
+        // Local copy of bignum_mux
         "42:",
         "test rsi, rsi",
         "je 44f",

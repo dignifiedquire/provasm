@@ -69,7 +69,9 @@ pub unsafe extern "C" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64,
         "ldp x8, x9, [x2]",
         "ldp x10, x11, [x2, #16]",
         "ldr q21, [x2, #16]",
+        // Montgomery step 0
         "mul x4, x17, x3",
+        // NEON: Calculate x4 * (x10, x11) that does two 64x64->128-bit multiplications.
         "dup v0.2d, x4",
         "uzp2 v3.4s, v21.4s, v0.4s",
         "xtn v4.2s, v0.2d",
@@ -107,6 +109,8 @@ pub unsafe extern "C" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64,
         "adcs x20, x20, x13",
         "adcs x21, x21, x14",
         "adc x22, x22, x15",
+        // Montgomery step 1
+        // NEON: Calculate x5 * (x10, x11) that does two 64x64->128-bit multiplications.
         "dup v0.2d, x5",
         "uzp2 v3.4s, v21.4s, v0.4s",
         "xtn v4.2s, v0.2d",
@@ -141,6 +145,8 @@ pub unsafe extern "C" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64,
         "adc x23, xzr, xzr",
         "adds x20, x20, x12",
         "mul x6, x20, x3",
+        // NEON: For montgomery step 2,
+        // calculate x6 * (x10, x11) that does two 64x64->128-bit multiplications.
         "dup v0.2d, x6",
         "uzp2 v3.4s, v0.4s, v21.4s",
         "xtn v4.2s, v21.2d",
@@ -149,9 +155,12 @@ pub unsafe extern "C" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64,
         "adcs x22, x22, x14",
         "adc x23, x23, x15",
         "stp x4, x5, [x1]",
+        // hoisted from maddloop_firstitr
         "ldr q20, [x1]",
+        // q21 will be loaded later.
         "ldr q22, [x2, #32]",
         "ldr q23, [x2, #48]",
+        // Montgomery step 2
         "rev64 v1.4s, v0.4s",
         "umull v6.2d, v4.2s, v5.2s",
         "umull v7.2d, v4.2s, v3.2s",
@@ -186,9 +195,13 @@ pub unsafe extern "C" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64,
         "adcs x23, x23, x14",
         "adc x24, x24, x15",
         "stp x6, x7, [x1, #16]",
+        // hoisted from maddloop_firstitr
         "ldr q21, [x1, #16]",
+        // pre-calculate 2mul+2umulhs in maddloop_firstitr
+        // v25++v24 = hi and lo of (x4 * x8, x5 * x9)
         "uzp2 v3.4s, v22.4s, v20.4s",
         "xtn v4.2s, v20.2d",
+        // Montgomery step 3
         "mul x12, x7, x8",
         "mul x13, x7, x9",
         "xtn v5.2s, v22.2d",
@@ -217,10 +230,12 @@ pub unsafe extern "C" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64,
         "umulh x14, x7, x10",
         "adcs x24, x24, x15",
         "umulh x15, x7, x11",
+        // v27++v26 = hi and lo of (x6 * x10, x7 * x11)
         "uzp2 v3.4s, v23.4s, v21.4s",
         "xtn v4.2s, v21.2d",
         "xtn v5.2s, v23.2d",
         "rev64 v1.4s, v23.4s",
+        // hoisted from maddloop_firstitr and maddloop_x0one
         "ldp x8, x9, [x2, #32]",
         "ldp x10, x11, [x2, #48]",
         "umull v6.2d, v4.2s, v5.2s",
@@ -401,6 +416,8 @@ pub unsafe extern "C" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64,
         "adcs x23,x23,x20",
         "adcs x24,x24,x21",
         "adc x25,x3,xzr",
+        // pre-calculate the multiplications for the next iter.
+        // v25 ++ v24 = hi, lo of (x4 * x8, x5 * x9)
         "ldr q22, [x2, #64]",
         "ldr q23, [x2, #80]",
         "add x2, x2, #32",
@@ -579,6 +596,8 @@ pub unsafe extern "C" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64,
         "5:",
         "ldp x8, x9, [x2, #32]",
         "ldp x10, x11, [x2, #48]",
+        // pre-calculate the multiplications for the next iter.
+        // v25 ++ v24 = hi, lo of (x4 * x8, x5 * x9)
         "ldr q22, [x2, #64]",
         "ldr q23, [x2, #80]",
         "add x2, x2, #32",

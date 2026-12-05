@@ -47,7 +47,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_negmodinv(k: u64, z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // If k = 0 do nothing
         "cbz x0, 6f",
+        // Compute word-level negated modular inverse w for x[0].
         "ldr x4, [x2]",
         "lsl x3, x4, #2",
         "sub x3, x4, x3",
@@ -61,9 +63,17 @@ pub unsafe extern "C" fn bignum_negmodinv(k: u64, z: *mut u64, x: *const u64) {
         "mul x7, x6, x6",
         "madd x3, x6, x3, x3",
         "madd x3, x7, x3, x3",
+        // Write that as lowest word of the output, then if k = 1 we're finished
         "str x3, [x1]",
         "cmp x0, #1",
         "beq 6f",
+        // Otherwise compute and write the other digits (1..k-1) of w * x + 1.
+        // Note that at this point CF was set by the comparison (subtraction) "k - 1".
+        // Since k >= 2 if we got here, this subtraction didn't carry; allowing
+        // for the inverted carry on ARM that means that CF is guaranteed to be set.
+        // This allows us to ignore the nominal "a * w + 1" from adding the low
+        // part of the product, since its only contribution is to set the carry
+        // flag. Thus, we only calculate the high part of a * w explicitly.
         "umulh x6, x4, x3",
         "mov x9, #1",
         "2:",
@@ -75,6 +85,14 @@ pub unsafe extern "C" fn bignum_negmodinv(k: u64, z: *mut u64, x: *const u64) {
         "add x9, x9, #1",
         "sub x4, x0, x9",
         "cbnz x4, 2b",
+        // For simpler indexing, z := z + 8 and k := k - 1 per outer iteration
+        // Then we can use the same index for x and for z and effective size k.
+        //
+        // But we also offset k by 1 so the "real" size is k + 1, which is why the
+        // test at the end of the inner loop is i < k <=> i' = i + 1 < k + 1.
+        // This lets us avoid some special cases inside the loop at the cost
+        // of needing the additional "finale" tail for the final iteration
+        // since we do one outer loop iteration too few.
         "subs x0, x0, #2",
         "beq 5f",
         "3:",

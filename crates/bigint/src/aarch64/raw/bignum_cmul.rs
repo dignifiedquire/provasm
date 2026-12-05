@@ -55,12 +55,18 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmul(k: u64, z: *mut u64, c: u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // First clamp the input size n := min(p,n) since we can never need to read
+        // past the p'th term of the input to generate p-digit output.
+        // Subtract p := p - min(n,p) so it holds the size of the extra tail needed
         "cmp x3, x0",
         "csel x3, x0, x3, cs",
         "sub x0, x0, x3",
+        // Initialize current input/output pointer offset i and high part h.
+        // But then if n = 0 skip the multiplication and go to the tail part
         "mov x6, xzr",
         "mov x5, xzr",
         "cbz x3, 3f",
+        // Initialization of the loop: [h,l] = c * x_0
         "ldr x8, [x4]",
         "mul x7, x2, x8",
         "umulh x6, x2, x8",
@@ -68,6 +74,7 @@ pub unsafe extern "C" fn bignum_cmul(k: u64, z: *mut u64, c: u64, n: u64, y: *co
         "add x5, x5, #8",
         "subs x3, x3, #1",
         "beq 3f",
+        // Main loop (force CF = 0 at the beginning)
         "adds xzr, xzr, xzr",
         "2:",
         "ldr x8, [x4, x5]",
@@ -90,6 +97,7 @@ pub unsafe extern "C" fn bignum_cmul(k: u64, z: *mut u64, c: u64, n: u64, y: *co
         "str xzr, [x1, x5]",
         "sub x0, x0, #1",
         "cbnz x0, 4b",
+        // Return the high/carry word
         "5:",
         "mov x0, x6",
         "ret",

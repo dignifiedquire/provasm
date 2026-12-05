@@ -67,6 +67,12 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_rej_uniform_variable_time(r: *mut i16, buf: *const u8, buflen: u64, table: *const u8) -> u64 {
     core::arch::naked_asm!(
+        // This is almost identical to the code from mlkem-native:
+        //
+        //
+        // The only difference is systematic use of full-length scalar registers
+        // Xnn instead of the mixed use of 32-bit counterparts Wnn in most
+        // settings where that is applicable.
         "sub sp, sp, #(576+0)",
         "mov x7, #0x1",
         "movk x7, #0x2, lsl #16",

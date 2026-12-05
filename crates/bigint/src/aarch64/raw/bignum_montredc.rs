@@ -50,7 +50,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *const u64, m: *const u64, p: u64) {
     core::arch::naked_asm!(
+        // If k = 0 the whole operation is trivial
         "cbz x0, 14f",
+        // Compute word-level negated modular inverse w for m == m[0].
+        // This is essentially the same as word_negmodinv.
         "ldr x13, [x4]",
         "lsl x6, x13, #2",
         "sub x6, x13, x6",
@@ -64,6 +67,7 @@ pub unsafe extern "C" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *const 
         "mul x8, x7, x7",
         "madd x6, x7, x6, x6",
         "madd x6, x8, x6, x6",
+        // Initialize z to the lowest k digits of the input, zero-padding if n < k.
         "cmp x2, x0",
         "csel x8, x0, x2, cs",
         "mov x7, xzr",
@@ -83,7 +87,11 @@ pub unsafe extern "C" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *const 
         "bcc 3b",
         "4:",
         "mov x14, xzr",
+        // Now if p = 0 we just need the corrective tail, and even that is
+        // only needed for the case when the input is exactly the modulus,
+        // to maintain the <= 2^64p * n precondition
         "cbz x5, 9f",
+        // Outer loop, just doing a standard Montgomery reduction on z
         "mov x7, xzr",
         "5:",
         "ldr x11, [x1]",
@@ -120,9 +128,12 @@ pub unsafe extern "C" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *const 
         "8:",
         "sub x8, x0, #1",
         "str x10, [x1, x8, lsl #3]",
+        // End of outer loop
         "add x7, x7, #1",
         "cmp x7, x5",
         "bcc 5b",
+        // Now do a comparison of (c::z) with (0::m) to set a final correction mask
+        // indicating that (c::z) >= m and so we need to subtract m.
         "9:",
         "subs x8, xzr, xzr",
         "12:",
@@ -134,6 +145,7 @@ pub unsafe extern "C" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *const 
         "cbnz x13, 12b",
         "sbcs xzr, x14, xzr",
         "csetm x14, cs",
+        // Now do a masked subtraction of m for the final reduced result.
         "subs x8, xzr, xzr",
         "13:",
         "ldr x13, [x1, x8, lsl #3]",

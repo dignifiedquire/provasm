@@ -53,13 +53,18 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, pp: *const u64, b: u64) {
     core::arch::naked_asm!(
+        // Save regs and make room for temporaries
         "stp x19, x30, [sp, #-16]!",
         "stp x20, x21, [sp, #-16]!",
         "sub sp, sp, #(9*32+0)",
+        // Move the input arguments to stable places
         "mov x17, x0",
         "mov x19, x1",
         "mov x20, x2",
         "mov x21, x3",
+        // sm = xm + zm; sn = xn + zn; dm = xm - zm; dn = xn - zn
+        // The adds don't need any normalization as they're fed to muls
+        // Just make sure the subs fit in 4 digits
         "ldp x5, x6, [x20, #(2*32)]",
         "ldp x4, x3, [x20, #(3*32)]",
         "subs x5, x5, x4",
@@ -112,6 +117,8 @@ pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, 
         "adc x3, x3, x7",
         "stp x0, x1, [sp, #(0*32)]",
         "stp x2, x3, [sp, #(0*32)+16]",
+        // ADDING: dmsn = dm * sn; dnsm = sm * dn
+        // DOUBLING: mux d = xt - zt and s = xt + zt for appropriate choice of (xt,zt)
         "ldp x3, x4, [sp, #(2*32)]",
         "ldp x5, x6, [sp, #(1*32)]",
         "umull x7, w3, w5",
@@ -477,6 +484,7 @@ pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, 
         "adc x10, x10, x3",
         "stp x7, x8, [sp, #(5*32)]",
         "stp x9, x10, [sp, #(5*32)+16]",
+        // DOUBLING: d = (xt - zt)^2 normalized only to 4 digits
         "ldp x10, x11, [sp, #(7*32)]",
         "ldp x12, x13, [sp, #(7*32)+16]",
         "umull x2, w10, w10",
@@ -607,6 +615,8 @@ pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, 
         "adc x5, x5, x10",
         "stp x2, x3, [sp, #(7*32)]",
         "stp x4, x5, [sp, #(7*32)+16]",
+        // ADDING: dpro = (dmsn - dnsm)^2, spro = (dmsn + dnsm)^2
+        // DOUBLING: s = (xt + zt)^2, normalized only to 4 digits
         "ldp x5, x6, [sp, #(4*32)]",
         "ldp x4, x3, [sp, #(5*32)]",
         "subs x5, x5, x4",
@@ -899,6 +909,7 @@ pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, 
         "adc x5, x5, x10",
         "stp x2, x3, [sp, #(1*32)]",
         "stp x4, x5, [sp, #(1*32)+16]",
+        // DOUBLING: p = 4 * xt * zt = s - d
         "ldp x5, x6, [sp, #(6*32)]",
         "ldp x4, x3, [sp, #(7*32)]",
         "subs x5, x5, x4",
@@ -915,6 +926,7 @@ pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, 
         "sbc x8, x8, xzr",
         "stp x5, x6, [sp, #(8*32)]",
         "stp x7, x8, [sp, #(8*32)+16]",
+        // ADDING: sumx = (dmsn + dnsm)^2
         "ldp x10, x11, [sp, #(5*32)]",
         "ldp x12, x13, [sp, #(5*32)+16]",
         "umull x2, w10, w10",
@@ -1053,6 +1065,7 @@ pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, 
         "and x5, x5, #0x7fffffffffffffff",
         "stp x2, x3, [sp, #(0*32)]",
         "stp x4, x5, [sp, #(0*32)+16]",
+        // DOUBLING: e = 121666 * p + d
         "mov x1, 0xdb42",
         "orr x1, x1, 0x10000",
         "ldp x7, x8, [sp, #(8*32)]",
@@ -1087,6 +1100,7 @@ pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, 
         "adc x6, x6, xzr",
         "stp x3, x4, [sp, #(3*32)]",
         "stp x5, x6, [sp, #(3*32)+16]",
+        // DOUBLING: dubx = (xt + zt)^2 * (xt - zt)^2 = s * d
         "ldp x3, x4, [sp, #(6*32)]",
         "ldp x5, x6, [sp, #(7*32)]",
         "umull x7, w3, w5",
@@ -1267,6 +1281,7 @@ pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, 
         "and x10, x10, #0x7fffffffffffffff",
         "stp x7, x8, [sp, #(2*32)]",
         "stp x9, x10, [sp, #(2*32)+16]",
+        // ADDING: sumz = x * (dmsn - dnsm)^2
         "ldp x3, x4, [sp, #(1*32)]",
         "ldp x5, x6, [x19, #0]",
         "umull x7, w3, w5",
@@ -1447,6 +1462,8 @@ pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, 
         "and x10, x10, #0x7fffffffffffffff",
         "stp x7, x8, [sp, #(1*32)]",
         "stp x9, x10, [sp, #(1*32)+16]",
+        // DOUBLING: dubz = (4 * xt * zt) * ((xt - zt)^2 + 121666 * (4 * xt * zt))
+        // = p * (d + 121666 * p)
         "ldp x3, x4, [sp, #(8*32)]",
         "ldp x5, x6, [sp, #(3*32)]",
         "umull x7, w3, w5",
@@ -1627,6 +1644,7 @@ pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, 
         "and x10, x10, #0x7fffffffffffffff",
         "stp x7, x8, [sp, #(3*32)]",
         "stp x9, x10, [sp, #(3*32)+16]",
+        // Multiplex the outputs
         "cmp x21, xzr",
         "ldp x0, x1, [sp, #(2*32)]",
         "ldp x2, x3, [sp, #(0*32)]",
@@ -1660,6 +1678,7 @@ pub unsafe extern "C" fn curve25519_ladderstep(rr: *mut u64, point: *const u64, 
         "csel x7, x1, x3, ne",
         "stp x4, x5, [x17, #32+16]",
         "stp x6, x7, [x17, #(3*32)+16]",
+        // Restore stack and registers
         "add sp, sp, #(9*32+0)",
         "ldp x20, x21, [sp], #16",
         "ldp x19, x30, [sp], #16",

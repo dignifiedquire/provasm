@@ -34,15 +34,18 @@
 pub unsafe extern "sysv64" fn bignum_sqr_p256k1_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Result term 0
         "mov rax, [rsi]",
         "mul rax",
         "mov r8, rax",
         "mov r9, rdx",
         "xor r10, r10",
+        // Result term 1
         "xor r11, r11",
         "mov rax, [rsi]",
         "mul QWORD PTR [rsi+8]",
@@ -52,6 +55,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_p256k1_alt(z: *mut u64, x: *const u64) 
         "add r9, rax",
         "adc r10, rdx",
         "adc r11, 0",
+        // Result term 2
         "xor r12, r12",
         "mov rax, [rsi+8]",
         "mul rax",
@@ -66,6 +70,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_p256k1_alt(z: *mut u64, x: *const u64) 
         "add r10, rax",
         "adc r11, rdx",
         "adc r12, 0",
+        // Result term 3
         "xor r13, r13",
         "mov rax, [rsi]",
         "mul QWORD PTR [rsi+24]",
@@ -83,6 +88,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_p256k1_alt(z: *mut u64, x: *const u64) 
         "add r11, rax",
         "adc r12, rdx",
         "adc r13, 0",
+        // Result term 4
         "xor r14, r14",
         "mov rax, [rsi+8]",
         "mul QWORD PTR [rsi+24]",
@@ -97,6 +103,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_p256k1_alt(z: *mut u64, x: *const u64) 
         "add r12, rax",
         "adc r13, rdx",
         "adc r14, 0",
+        // Result term 5
         "xor r15, r15",
         "mov rax, [rsi+16]",
         "mul QWORD PTR [rsi+24]",
@@ -106,10 +113,14 @@ pub unsafe extern "sysv64" fn bignum_sqr_p256k1_alt(z: *mut u64, x: *const u64) 
         "add r13, rax",
         "adc r14, rdx",
         "adc r15, 0",
+        // Result term 6
         "mov rax, [rsi+24]",
         "mul rax",
         "add r14, rax",
         "adc r15, rdx",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [r15,r14,r13,r12] and l = [r11,r10,r9,r8]
+        // and this is == 4294968273 * h + l (mod p_256k1)
         "mov rsi, 4294968273",
         "mov rax, r12",
         "mul rsi",
@@ -135,12 +146,17 @@ pub unsafe extern "sysv64" fn bignum_sqr_p256k1_alt(z: *mut u64, x: *const u64) 
         "add r11, rax",
         "mov r12, rdx",
         "adc r12, rcx",
+        // Now we have reduced to 5 digits, 2^256 * h + l = [r12,r11,r10,r9,r8]
+        // Use q = h + 1 as the initial quotient estimate, either right or 1 too big.
         "lea rax, [r12+1]",
         "mul rsi",
         "add r8, rax",
         "adc r9, rdx",
         "adc r10, rcx",
         "adc r11, rcx",
+        // Now the effective answer is 2^256 * (CF - 1) + [r11,r10,r9,r8]
+        // So we correct if CF = 0 by subtracting 4294968273, i.e. by
+        // adding p_256k1 to the "full" answer
         "sbb rax, rax",
         "not rax",
         "and rax, rsi",
@@ -148,10 +164,12 @@ pub unsafe extern "sysv64" fn bignum_sqr_p256k1_alt(z: *mut u64, x: *const u64) 
         "sbb r9, rcx",
         "sbb r10, rcx",
         "sbb r11, rcx",
+        // Write everything back
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

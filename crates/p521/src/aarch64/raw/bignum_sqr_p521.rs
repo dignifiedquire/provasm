@@ -34,6 +34,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sqr_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Save registers
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
@@ -564,6 +565,7 @@ pub unsafe extern "C" fn bignum_sqr_p521(z: *mut u64, x: *const u64) {
         "adc x1, x12, xzr",
         "and x1, x1, #0x1ff",
         "str x1, [x0, #64]",
+        // Restore regs and return
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",

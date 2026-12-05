@@ -73,6 +73,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "2:",
         "and x21, x2, #0xf",
         "and x2, x2, #-16",
+        // Firstly, encrypt the iv with key2, as the first iv of XEX.
         "ldr w6, [x4,#240]",
         "ld1 {{v0.4s}}, [x4], #16",
         "ld1 {{v6.16b}}, [x5]",
@@ -101,10 +102,14 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "ld1 {{v20.4s,v21.4s}},[x7], #32",
         "ld1 {{v22.4s,v23.4s}},[x7], #32",
         "ld1 {{v7.4s}}, [x7]",
+        // Encryption
         "4:",
         "mov w19, #0x87",
         "cmp x2, #0x20",
         "b.lo 12f",
+        // The iv for second block
+        // x9- iv(low), x10 - iv(high)
+        // the five ivs stored into, v6.16b,v8.16b,v9.16b,v10.16b,v11.16b
         "fmov x9, d6",
         "fmov x10, v6.d[1]",
         "extr x22, x10, x10, #32",
@@ -115,6 +120,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v8.d[1], x10",
         "cmp x2, #0x30",
         "b.lo 9f",
+        // The iv for third block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -123,6 +129,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v9.d[1], x10",
         "cmp x2,#0x40",
         "b.lo 8f",
+        // The iv for fourth block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -131,6 +138,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v10.d[1], x10",
         "cmp x2,#0x50",
         "b.lo 7f",
+        // The iv for fifth block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -287,6 +295,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "aese v26.16b,v23.16b",
         "eor v0.16b,v0.16b,v7.16b",
         "eor v0.16b,v0.16b,v6.16b",
+        // The iv for first block of one iteration
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -295,6 +304,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v6.d[1], x10",
         "eor v1.16b,v1.16b,v7.16b",
         "eor v1.16b,v1.16b,v8.16b",
+        // The iv for second block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -303,6 +313,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v8.d[1], x10",
         "eor v24.16b,v24.16b,v7.16b",
         "eor v24.16b,v24.16b,v9.16b",
+        // The iv for third block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -311,6 +322,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v9.d[1], x10",
         "eor v25.16b,v25.16b,v7.16b",
         "eor v25.16b,v25.16b,v10.16b",
+        // The iv for fourth block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -319,6 +331,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "fmov v10.d[1], x10",
         "eor v26.16b,v26.16b,v7.16b",
         "eor v26.16b,v26.16b,v11.16b",
+        // The iv for fifth block
         "extr x22, x10, x10, #32",
         "extr x10, x10, x9, #63",
         "and w11, w19, w22, asr#31",
@@ -470,6 +483,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "eor v25.16b,v25.16b,v10.16b",
         "st1 {{v0.16b,v1.16b}},[x1],#32",
         "st1 {{v24.16b,v25.16b}},[x1],#32",
+        // The iv for tail
         "fmov x9,d10",
         "fmov x10,v10.d[1]",
         "extr x22, x10, x10, #32",
@@ -575,6 +589,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "eor v24.16b,v24.16b,v9.16b",
         "st1 {{v0.16b,v1.16b}},[x1],#32",
         "st1 {{v24.16b}},[x1],#16",
+        // The iv for tail
         "fmov x9,d9",
         "fmov x10,v9.d[1]",
         "extr x22, x10, x10, #32",
@@ -647,6 +662,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "eor v1.16b,v1.16b,v7.16b",
         "eor v1.16b,v1.16b,v8.16b",
         "st1 {{v0.16b,v1.16b}},[x1],#32",
+        // The iv for tail
         "fmov x9,d8",
         "fmov x10,v8.d[1]",
         "extr x22, x10, x10, #32",
@@ -689,6 +705,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "eor v0.16b,v0.16b,v7.16b",
         "eor v0.16b,v0.16b,v6.16b",
         "st1 {{v0.16b}},[x1],#16",
+        // tweak for tail
         "fmov x9,d6",
         "fmov x10,v6.d[1]",
         "extr x22, x10, x10, #32",
@@ -700,6 +717,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "b 13f",
         "nop",
         "13:",
+        // Process the tail block with cipher stealing.
         "tst x21,#0xf",
         "b.eq 16f",
         "mov x20,x0",
@@ -715,6 +733,7 @@ pub unsafe extern "C" fn aes_xts_encrypt(r#in: *const u8, out: *mut u8, length: 
         "15:",
         "ld1 {{v26.16b}},[x1]",
         "eor v26.16b,v26.16b,v6.16b",
+        // Encrypt the composite block to get the last second encrypted text block
         "aese v26.16b, v16.16b",
         "aesmc v26.16b, v26.16b",
         "aese v26.16b, v17.16b",

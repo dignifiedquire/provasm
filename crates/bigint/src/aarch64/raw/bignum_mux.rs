@@ -41,6 +41,7 @@ pub unsafe extern "C" fn bignum_mux(p: u64, k: u64, z: *mut u64, x: *const u64, 
     core::arch::naked_asm!(
         "cbz x1, 3f",
         "cmp x0, #0",
+        // We've set cc's from b once and for all and can now re-use "b" as a temporary
         "2:",
         "sub x1, x1, #1",
         "ldr x5, [x3, x1, lsl #3]",

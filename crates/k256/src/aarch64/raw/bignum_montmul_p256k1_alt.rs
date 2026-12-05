@@ -45,6 +45,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // Load operands and set up row 0 = [u4;...;u0] = a0 * [b3;...;b0]
         "ldp x3, x4, [x1]",
         "ldp x7, x8, [x2]",
         "mul x12, x3, x7",
@@ -61,13 +62,22 @@ pub unsafe extern "C" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u64, y
         "adcs x15, x15, x11",
         "adc x16, x16, xzr",
         "ldp x5, x6, [x1, #16]",
+        // Start the Montgomery reductions now to interleave better, though
+        // conceptually they all happen after the multiplication, only modifying
+        // any u_i when the multiplication process no longer uses it. Set up
+        // constants c = 4294968273 so that p_256k1 = 2^256 - c, and w the negated
+        // multiplicative inverse so that p_256k1 * w == -1 (mod 2^64).
         "movz x1, #0x3531",
         "movk x1, #0xd225, lsl #16",
         "movk x1, #0x091d, lsl #32",
         "movk x1, #0xd838, lsl #48",
         "mov x17, #977",
         "orr x17, x17, #0x100000000",
+        // Precompute this part ahead of the main Montgomery stage. This
+        // is a repeated pattern below, since it seems to slightly improve
+        // dependent latencies.
         "mul x12, x1, x12",
+        // Row 1 = [u5;...;u0] = [a1;a0] * [b3;...;b0]
         "mul x11, x4, x7",
         "adds x13, x13, x11",
         "mul x11, x4, x8",
@@ -85,9 +95,11 @@ pub unsafe extern "C" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u64, y
         "umulh x11, x4, x9",
         "adcs x16, x16, x11",
         "adc x3, x3, xzr",
+        // Montgomery stage 0; use t to record the suspended carry
         "umulh x11, x12, x17",
         "subs x13, x13, x11",
         "cset x2, cc",
+        // Row 2 = [u6;...;u0] = [a2;a1;a0] * [b3;...;b0]
         "mul x11, x5, x7",
         "adds x14, x14, x11",
         "mul x11, x5, x8",
@@ -106,10 +118,12 @@ pub unsafe extern "C" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u64, y
         "umulh x11, x5, x9",
         "adcs x3, x3, x11",
         "adc x4, x4, xzr",
+        // Montgomery stage 1
         "umulh x11, x13, x17",
         "add x11, x11, x2",
         "subs x14, x14, x11",
         "cset x2, cc",
+        // Row 3 = [u7;...;u0] = [a3;...a0] * [b3;...;b0]
         "mul x11, x6, x7",
         "adds x15, x15, x11",
         "mul x11, x6, x8",
@@ -128,6 +142,7 @@ pub unsafe extern "C" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u64, y
         "umulh x11, x6, x9",
         "adcs x4, x4, x11",
         "adc x5, x5, xzr",
+        // Montgomery stages 2 and 3 (no longer using t to link the carries).
         "umulh x11, x14, x17",
         "add x11, x11, x2",
         "subs x15, x15, x11",
@@ -137,6 +152,10 @@ pub unsafe extern "C" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u64, y
         "sbcs x13, x13, xzr",
         "sbcs x14, x14, xzr",
         "sbc x15, x15, xzr",
+        // Now if a * b = 2^256 * h + l is the full product, we now have
+        // [u7;u6;u5;u4] = h and 2^256 * [u3;u2;u1;u0] == l (mod p_256k1) because
+        // of the Montgomery reductions on the low half. Now add the high part
+        // and the Montgomery-reduced low part.
         "adds x12, x12, x16",
         "adcs x13, x13, x3",
         "adcs x14, x14, x4",
@@ -144,14 +163,18 @@ pub unsafe extern "C" fn bignum_montmul_p256k1_alt(z: *mut u64, x: *const u64, y
         "adcs x15, x15, x5",
         "and x10, x10, x15",
         "cset x2, cs",
+        // Decide whether z >= p_256k1 <=> z + 4294968273 >= 2^256
         "adds xzr, x12, x17",
         "adcs xzr, x10, xzr",
         "adcs x2, x2, xzr",
+        // Now t <> 0 <=> z >= p_256k1, so mask the constant c accordingly
         "csel x17, x17, xzr, ne",
+        // If z >= p_256k1 do z := z - p_256k1, i.e. add c in 4 digits
         "adds x12, x12, x17",
         "adcs x13, x13, xzr",
         "adcs x14, x14, xzr",
         "adc x15, x15, xzr",
+        // Write back
         "stp x12, x13, [x0]",
         "stp x14, x15, [x0, #16]",
         "ret",

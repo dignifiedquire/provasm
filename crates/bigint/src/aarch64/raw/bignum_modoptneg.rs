@@ -39,7 +39,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_modoptneg(k: u64, z: *mut u64, p: u64, x: *const u64, m: *const u64) {
     core::arch::naked_asm!(
+        // Do nothing if k = 0
         "cbz x0, 4f",
+        // Make an additional check for zero input, and force p to zero in this case.
+        // This can be skipped if the input is known not to be zero a priori.
         "mov x5, xzr",
         "mov x6, xzr",
         "2:",
@@ -50,8 +53,10 @@ pub unsafe extern "C" fn bignum_modoptneg(k: u64, z: *mut u64, p: u64, x: *const
         "bcc 2b",
         "cmp x6, xzr",
         "csel x2, x2, xzr, ne",
+        // Turn the input p into a strict bitmask
         "cmp x2, xzr",
         "csetm x2, ne",
+        // Main loop
         "mov x5, xzr",
         "adds xzr, x2, x2",
         "3:",

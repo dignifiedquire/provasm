@@ -38,9 +38,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmod(k: u64, x: *const u64, m: u64) -> u64 {
     core::arch::naked_asm!(
+        // If the bignum is zero-length, x0 is already the right answer of 0
         "cbz x0, 3f",
+        // Find number of leading zeros of m and let n = 2^e m so that for an
+        // in-scope (nonzero) input m we have n >= 2^63, e <= 63.
         "clz x3, x2",
         "lsl x4, x2, x3",
+        // A near-clone of word_recip so 2^64 + w = ceil(2^128 / n) - 1
         "lsr x9, x4, #16",
         "eor x5, x9, #0x1ffffffffffff",
         "add x9, x9, #0x1",
@@ -82,7 +86,16 @@ pub unsafe extern "C" fn bignum_cmod(k: u64, x: *const u64, m: u64) -> u64 {
         "umulh x6, x4, x10",
         "adds xzr, x6, x4",
         "csel x5, x5, x10, cs",
+        // Take the residue r = 2^128 - (2^64 + w) * n, which by the above bound
+        // we know fits in 64 bits. We know 2^128 == r (mod n) and hence (mod m).
         "mneg x6, x5, x4",
+        // Now just go down through the digits accumulating [h;l] == x (mod n)
+        // by 2^64 * [h;l] + d = 2^128 * h + [l;d] == r * h + [l; d]. That addition
+        // may overflow with a carry, say 2^128 + [h';l'] = r * h + [l; d], in
+        // which case we subtract 2^128 - r (which is divisible by m and keeping
+        // things in 128 bits we just add r). Thus the overall bound when we initially
+        // overflow is r * h + [l; d] - (2^128 - r) = r * (h + 1) + [l; d] - 2^128
+        // < 2^128 so we stay inside 2 words
         "mov x7, xzr",
         "mov x8, xzr",
         "2:",
@@ -96,6 +109,17 @@ pub unsafe extern "C" fn bignum_cmod(k: u64, x: *const u64, m: u64) -> u64 {
         "adds x8, x8, x9",
         "adc x7, x7, xzr",
         "cbnz x0, 2b",
+        // Now do reciprocal multiplication to reduce the 2-word modular equivalent
+        // [h;l] to the single word l. If we assume the truncations are as follows
+        // 2^64 + w = 2^128 / n - epsilon (0 <= epsilon <= 1)
+        // q = (w * h / 2^64) - delta (0 <= delta <= 1)
+        // the net remainder is l + (h/2^64 * epsilon + delta) * n < l + 2 * n.
+        // In general this needs two rounds of comparison to guarantee getting
+        // into a single word (though one more mul could be used instead).
+        // Also, the quotient estimate can overflow so we use r as extra addend
+        // 2^64 * n when the initial addition overflows. The overall multiple
+        // of n can't itself overflow, since we know it's an underestimate of
+        // the initial residue.
         "umulh x0, x5, x7",
         "adds x0, x0, x7",
         "csel x6, x4, xzr, cs",
@@ -109,6 +133,9 @@ pub unsafe extern "C" fn bignum_cmod(k: u64, x: *const u64, m: u64) -> u64 {
         "sbcs x7, x7, xzr",
         "csel x9, x4, xzr, ne",
         "sub x8, x8, x9",
+        // One more reciprocal multiplication to do a modular reduction, but now in
+        // one word and in terms of the original m. For the quotient estimate we want
+        // q = ((2^64 + w) * l) / 2^{128-e} = ((2^64 + w) * l) / 2^65 / 2^{63-e}.
         "umulh x0, x5, x8",
         "adds x0, x0, x8",
         "cset x6, cs",
@@ -117,6 +144,9 @@ pub unsafe extern "C" fn bignum_cmod(k: u64, x: *const u64, m: u64) -> u64 {
         "lsr x0, x0, x3",
         "mul x9, x0, x2",
         "sub x8, x8, x9",
+        // Note that since there is no neglected "low" part of the single word,
+        // one round of correction suffices; in the analog of the above l = 0
+        // and hence the residue so far is already < 2 * m.
         "subs x0, x8, x2",
         "csel x0, x0, x8, cs",
         "3:",

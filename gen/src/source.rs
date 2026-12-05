@@ -196,7 +196,7 @@ impl Feature {
             }
             Arch::X86_64 => {
                 let mut needed = None;
-                for statement in statements {
+                for statement in statements.iter().filter(|s| !gas::is_comment(s)) {
                     let feature = x86_extension(statement, source)?;
                     if needed.is_some() && feature.is_some() && feature != needed {
                         let message = "no token covers both kinds of extension";
@@ -372,6 +372,10 @@ fn pad(statements: &[String], source: &str) -> Result<Vec<String>> {
     let mut offset = 0u64;
     let mut is_known = true;
     for statement in statements {
+        if gas::is_comment(statement) {
+            padded.push(statement.clone());
+            continue;
+        }
         let mut words = statement.split_whitespace();
         let directive = words.next().unwrap_or_default();
         let operand = words.next().and_then(|operand| operand.parse::<u32>().ok());
@@ -445,7 +449,7 @@ pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
                     skipped.push(Exclusion { source, reason });
                     continue;
                 }
-                let lines = arch.preprocessor(root).run(&path)?;
+                let lines = arch.preprocessor(root).keep_comments().run(&path)?;
                 let expanded = gas::expand_macros(&gas::statements(&lines), &source)?;
                 let reduced = gas::routine(&expanded, &source)?;
                 let statements = match arch {

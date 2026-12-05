@@ -37,6 +37,7 @@
 pub unsafe extern "sysv64" fn bignum_mod_n384_6(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the input and compute x + (2^384 - n_384)
         "mov rax, 0x1313e695333ad68d",
         "mov rdx, [rsi]",
         "add rdx, rax",
@@ -50,17 +51,25 @@ pub unsafe extern "sysv64" fn bignum_mod_n384_6(z: *mut u64, x: *const u64) {
         "adc r10, 0",
         "mov r11, [rsi+40]",
         "adc r11, 0",
+        // Now CF is set iff 2^384 <= x + (2^384 - n_384), i.e. iff n_384 <= x.
+        // Create a mask for the condition x < n. We now want to subtract the
+        // masked (2^384 - n_384), but because we're running out of registers
+        // without using a save-restore sequence, we need some contortions.
+        // Create the lowest digit (re-using a kept from above)
         "sbb rsi, rsi",
         "not rsi",
         "and rax, rsi",
+        // Do the first digit of addition and writeback
         "sub rdx, rax",
         "mov [rdi], rdx",
+        // Preserve carry chain and do the next digit
         "sbb rdx, rdx",
         "mov rax, 0xa7e5f24db74f5885",
         "and rax, rsi",
         "neg rdx",
         "sbb rcx, rax",
         "mov [rdi+8], rcx",
+        // Preserve carry chain once more and do remaining digits
         "sbb rdx, rdx",
         "mov rax, 0x389cb27e0bc8d220",
         "and rax, rsi",

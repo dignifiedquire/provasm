@@ -36,9 +36,12 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_optneg_p384(z: *mut u64, p: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the 6 digits of x
         "ldp x3, x4, [x2]",
         "ldp x5, x6, [x2, #16]",
         "ldp x7, x8, [x2, #32]",
+        // Adjust p by zeroing it if the input is zero (to avoid giving -0 = p, which
+        // is not strictly reduced even though it's correct modulo p)
         "orr x9, x3, x4",
         "orr x10, x5, x6",
         "orr x11, x7, x8",
@@ -46,17 +49,21 @@ pub unsafe extern "C" fn bignum_optneg_p384(z: *mut u64, p: u64, x: *const u64) 
         "orr x13, x11, x12",
         "cmp x13, #0",
         "csel x1, xzr, x1, eq",
+        // Load the complicated lower three words of p_384 = [-1;-1;-1;n2;n1;n0] and -1
         "mov x9, #0x00000000ffffffff",
         "mov x10, #0xffffffff00000000",
         "mov x11, #0xfffffffffffffffe",
         "mov x14, #0xffffffffffffffff",
+        // Do the subtraction, which by hypothesis does not underflow
         "subs x9, x9, x3",
         "sbcs x10, x10, x4",
         "sbcs x11, x11, x5",
         "sbcs x12, x14, x6",
         "sbcs x13, x14, x7",
         "sbcs x14, x14, x8",
+        // Set condition code if original x is nonzero and p was nonzero
         "cmp x1, #0",
+        // Hence multiplex and write back
         "csel x9, x9, x3, ne",
         "csel x10, x10, x4, ne",
         "csel x11, x11, x5, ne",
@@ -66,6 +73,7 @@ pub unsafe extern "C" fn bignum_optneg_p384(z: *mut u64, p: u64, x: *const u64) 
         "stp x9, x10, [x0]",
         "stp x11, x12, [x0, #16]",
         "stp x13, x14, [x0, #32]",
+        // Return
         "ret",
     )
 }

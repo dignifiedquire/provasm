@@ -63,14 +63,17 @@
 pub unsafe extern "sysv64" fn edwards25519_encode(z: *mut u8, p: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load lowest word of x coordinate in xb and full y as [y3;y2;y1;y0].
         "mov r9, [rsi]",
         "mov rax, [rsi+32]",
         "mov rcx, [rsi+40]",
         "mov rdx, [rsi+48]",
         "mov r8, [rsi+56]",
+        // Compute the encoded form, making the LSB of x the MSB of the encoding
         "btr r8, 63",
         "shl r9, 63",
         "or r8, r9",
+        // Store back (by the word, since x86 is little-endian anyway)
         "mov [rdi], rax",
         "mov [rdi+8], rcx",
         "mov [rdi+16], rdx",

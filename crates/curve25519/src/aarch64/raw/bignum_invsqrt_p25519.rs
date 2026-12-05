@@ -57,9 +57,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i64 {
     core::arch::naked_asm!(
+        // Save registers and make room for temporaries
         "stp x19, x30, [sp, #-16]!",
         "sub sp, sp, #(16*8+0)",
+        // Save the return pointer for the end so we can overwrite x0 later
         "mov x19, x0",
+        // Set up reduced version of the input argument a = x mod p_25519. Then
+        // get the candidate inverse square root s = a^{252-3}
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "mov x7, #19",
@@ -78,6 +82,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "and x5, x5, #0x7fffffffffffffff",
         "stp x2, x3, [sp, #0]",
         "stp x4, x5, [sp, #0+16]",
+        // Power 2^2 - 1 = 3
         "add x0, sp, #(12*8)",
         "mov x1, 1",
         "add x2, sp, #0",
@@ -86,6 +91,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(12*8)",
         "add x2, sp, #0",
         "bl 2f",
+        // Power 2^4 - 1 = 15
         "add x0, sp, #(8*8)",
         "mov x1, 2",
         "add x2, sp, #(12*8)",
@@ -94,6 +100,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(8*8)",
         "add x2, sp, #(12*8)",
         "bl 2f",
+        // Power 2^5 - 1 = 31
         "add x0, sp, #(8*8)",
         "mov x1, 1",
         "add x2, sp, #(12*8)",
@@ -102,6 +109,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(8*8)",
         "add x2, sp, #0",
         "bl 2f",
+        // Power 2^10 - 1
         "add x0, sp, #(8*8)",
         "mov x1, 5",
         "add x2, sp, #(4*8)",
@@ -110,6 +118,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(8*8)",
         "add x2, sp, #(4*8)",
         "bl 2f",
+        // Power 2^20 - 1
         "add x0, sp, #(8*8)",
         "mov x1, 10",
         "add x2, sp, #(12*8)",
@@ -118,6 +127,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(8*8)",
         "add x2, sp, #(12*8)",
         "bl 2f",
+        // Power 2^25 - 1
         "add x0, sp, #(8*8)",
         "mov x1, 5",
         "add x2, sp, #(12*8)",
@@ -126,6 +136,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(8*8)",
         "add x2, sp, #(4*8)",
         "bl 2f",
+        // Power 2^50 - 1
         "add x0, sp, #(8*8)",
         "mov x1, 25",
         "add x2, sp, #(4*8)",
@@ -134,6 +145,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(8*8)",
         "add x2, sp, #(4*8)",
         "bl 2f",
+        // Power 2^100 - 1
         "add x0, sp, #(8*8)",
         "mov x1, 50",
         "add x2, sp, #(12*8)",
@@ -142,6 +154,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(8*8)",
         "add x2, sp, #(12*8)",
         "bl 2f",
+        // Power 2^125 - 1
         "add x0, sp, #(8*8)",
         "mov x1, 25",
         "add x2, sp, #(12*8)",
@@ -150,6 +163,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(8*8)",
         "add x2, sp, #(4*8)",
         "bl 2f",
+        // Power 2^250 - 1
         "add x0, sp, #(8*8)",
         "mov x1, 125",
         "add x2, sp, #(4*8)",
@@ -158,6 +172,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(8*8)",
         "add x2, sp, #(4*8)",
         "bl 2f",
+        // Power 2^252 - 3
         "add x0, sp, #(8*8)",
         "mov x1, 2",
         "add x2, sp, #(4*8)",
@@ -166,6 +181,8 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(8*8)",
         "add x2, sp, #0",
         "bl 2f",
+        // s = a^{2^252-3} is now one candidate inverse square root.
+        // Generate the other one t = s * j_25519 where j_25519 = sqrt(-1)
         "movz x0, #0xa0b0",
         "movk x0, #0x4a0e, lsl #16",
         "movk x0, #0x1b27, lsl #32",
@@ -188,6 +205,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "add x1, sp, #(8*8)",
         "add x2, sp, #(12*8)",
         "bl 2f",
+        // Now multiplex between them according to whether a * s^2 = 1
         "add x0, sp, #(4*8)",
         "mov x1, 1",
         "add x2, sp, #(8*8)",
@@ -211,6 +229,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "ldp x16, x17, [sp, #(12*8)+16]",
         "csel x12, x12, x16, eq",
         "csel x13, x13, x17, eq",
+        // For definiteness, choose "positive" (LSB=0) inverse square root
         "mov x14, #-19",
         "subs x14, x14, x10",
         "mov x16, #-1",
@@ -226,6 +245,9 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "mov x2, x19",
         "stp x10, x11, [x2]",
         "stp x12, x13, [x2, #16]",
+        // Determine if it is indeed an inverse square root, also distinguishing
+        // the degenerate x * z^2 == 0 (mod p_25519) case, which is equivalent to
+        // x == 0 (mod p_25519). Hence return the Legendre-Jacobi symbol as required.
         "add x0, sp, #(4*8)",
         "mov x1, #1",
         "bl 3f",
@@ -246,9 +268,13 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "cneg x0, x0, ne",
         "cmp x10, xzr",
         "csel x0, x0, xzr, ne",
+        // Restore stack and registers
         "add sp, sp, #(16*8+0)",
         "ldp x19, x30, [sp], #16",
         "ret",
+        // *************************************************************
+        // Local z = x * y
+        // *************************************************************
         "2:",
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x2]",
@@ -431,9 +457,15 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "stp x7, x8, [x0]",
         "stp x9, x10, [x0, #16]",
         "ret",
+        // *************************************************************
+        // Local z = 2^n * x
+        // *************************************************************
         "3:",
+        // Copy input argument into [x13;x12;x11;x10]
         "ldp x10, x11, [x2]",
         "ldp x12, x13, [x2, #16]",
+        // Main squaring loop, accumulating in [x13;x12;x11;x10] consistently and
+        // only ensuring the intermediates are < 2 * p_25519 = 2^256 - 38
         "4:",
         "umull x2, w10, w10",
         "lsr x14, x10, #32",
@@ -561,8 +593,12 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "lsl x15, x13, #63",
         "eor x5, x5, x15",
         "adc x13, x5, x14",
+        // Loop as applicable
         "subs x1, x1, #1",
         "bne 4b",
+        // We know the intermediate result x < 2^256 - 38, and now we do strict
+        // modular reduction mod 2^255 - 19. Note x < 2^255 - 19 <=> x + 19 < 2^255
+        // which is equivalent to a "pl" condition.
         "adds x6, x10, #19",
         "adcs x7, x11, xzr",
         "adcs x8, x12, xzr",
@@ -572,6 +608,7 @@ pub unsafe extern "C" fn bignum_invsqrt_p25519(z: *mut u64, x: *const u64) -> i6
         "csel x12, x12, x8, pl",
         "csel x13, x13, x9, pl",
         "bic x13, x13, #0x8000000000000000",
+        // Copy result back into destination and return
         "stp x10, x11, [x0]",
         "stp x12, x13, [x0, #16]",
         "ret",

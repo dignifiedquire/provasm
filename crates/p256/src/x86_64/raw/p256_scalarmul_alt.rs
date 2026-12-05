@@ -49,6 +49,9 @@
 pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // The Windows version literally calls the standard ABI version.
+        // This simplifies the proofs since subroutine offsets are fixed.
+        // Real start of the standard ABI code.
         "push r15",
         "push r14",
         "push r13",
@@ -56,12 +59,17 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "push rbp",
         "push rbx",
         "sub rsp, 32*32",
+        // Preserve the "res" and "point" input arguments. We load and process the
+        // scalar immediately so we don't bother preserving that input argument.
+        // Also, "point" is only needed early on and so its register gets re-used.
         "mov rbx, rdx",
         "mov [rsp+(31*32)], rdi",
+        // Load the digits of group order n_256 = [r15;r14;r13;r12]
         "mov r12, 0xf3b9cac2fc632551",
         "mov r13, 0xbce6faada7179e84",
         "mov r14, 0xffffffffffffffff",
         "mov r15, 0xffffffff00000000",
+        // First, reduce the input scalar mod n_256, i.e. conditionally subtract n_256
         "mov r8, [rsi]",
         "sub r8, r12",
         "mov r9, [rsi+8]",
@@ -74,6 +82,9 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "cmovc r9, [rsi+8]",
         "cmovc r10, [rsi+16]",
         "cmovc r11, [rsi+24]",
+        // Now if the top bit of the reduced scalar is set, negate it mod n_256,
+        // i.e. do n |-> n_256 - n. Remember the sign in rbp so we can
+        // correspondingly negate the point below.
         "sub r12, r8",
         "sbb r13, r9",
         "sbb r14, r10",
@@ -84,6 +95,8 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "cmovnz r9, r13",
         "cmovnz r10, r14",
         "cmovnz r11, r15",
+        // In either case then add the recoding constant 0x08888...888 to allow
+        // signed digits.
         "mov rax, 0x8888888888888888",
         "add r8, rax",
         "adc r9, rax",
@@ -94,6 +107,8 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "mov [rsp+(0*32)+8], r9",
         "mov [rsp+(0*32)+16], r10",
         "mov [rsp+(0*32)+24], r11",
+        // Set the tab[0] table entry to Montgomery-Jacobian point = 1 * P
+        // The z coordinate is just the Montgomery form of the constant 1.
         "lea rdi, [rsp+(7*32)]",
         "mov rsi, rbx",
         "call 9f",
@@ -108,6 +123,7 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "mov [rsp+(7*32)+80], rax",
         "mov rax, 0x00000000fffffffe",
         "mov [rsp+(7*32)+88], rax",
+        // If the top bit of the scalar was set, negate (y coordinate of) the point
         "mov r12, [rsp+(7*32)+32]",
         "mov r13, [rsp+(7*32)+40]",
         "mov r14, [rsp+(7*32)+48]",
@@ -130,6 +146,7 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "mov [rsp+(7*32)+40], r9",
         "mov [rsp+(7*32)+48], r10",
         "mov [rsp+(7*32)+56], r11",
+        // Compute and record tab[1] = 2 * p, ..., tab[7] = 8 * P
         "lea rdi, [rsp+(7*32)+96*1]",
         "lea rsi, [rsp+(7*32)]",
         "call 13f",
@@ -154,6 +171,7 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "lea rdi, [rsp+(7*32)+96*7]",
         "lea rsi, [rsp+(7*32)+96*3]",
         "call 13f",
+        // Set up accumulator as table entry for top 4 bits (constant-time indexing)
         "mov rdi, [rsp+(0*32)+24]",
         "shr rdi, 60",
         "xor eax, eax",
@@ -284,6 +302,7 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "mov [rsp+(1*32)+72], r13",
         "mov [rsp+(1*32)+80], r14",
         "mov [rsp+(1*32)+88], r15",
+        // Main loop over size-4 bitfield
         "mov ebp, 252",
         "2:",
         "sub rbp, 4",
@@ -457,6 +476,7 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "call 12f",
         "test rbp, rbp",
         "jne 2b",
+        // Let z2 = 1/z^2 and z3 = 1/z^3, both without Montgomery form
         "lea rdi, [rsp+(7*32)]",
         "lea rsi, [rsp+(1*32)+64]",
         "call 8f",
@@ -474,6 +494,7 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "lea rsi, [rsp+(1*32)+64]",
         "lea rdx, [rsp+(8*32)]",
         "call 7f",
+        // Convert back from Jacobian (X, Y, Z) |-> (X/Z^2, Y/Z^3)
         "mov rdi, [rsp+(31*32)]",
         "lea rsi, [rsp+(1*32)]",
         "lea rdx, [rsp+(7*32)]",
@@ -483,6 +504,7 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "lea rsi, [rsp+(1*32)+32]",
         "lea rdx, [rsp+(8*32)]",
         "call 7f",
+        // Restore stack and registers and return
         "add rsp, 32*32",
         "pop rbx",
         "pop rbp",
@@ -491,6 +513,7 @@ pub unsafe extern "sysv64" fn p256_scalarmul_alt(res: *mut u64, scalar: *const u
         "pop r14",
         "pop r15",
         "ret",
+        // Local copies of subroutines, complete clones at the moment
         "3:",
         "mov r8, [rsi]",
         "mov r9, [rsi+0x8]",

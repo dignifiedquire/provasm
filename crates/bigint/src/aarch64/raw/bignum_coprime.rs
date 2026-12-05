@@ -54,12 +54,17 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const u64, t: *mut u64) -> u64 {
     core::arch::naked_asm!(
+        // We make use of just a couple of additional registers
         "stp x19, x20, [sp, #-16]!",
+        // Compute k = max(m,n), and if this is zero skip to the end. Note that
+        // in this case x0 = m = 0 so we return the right answer of "false"
         "cmp x0, x2",
         "csel x9, x2, x0, cc",
         "cbz x9, 21f",
+        // Set up inside w two size-k buffers m and n
         "lsl x10, x9, #3",
         "add x5, x4, x10",
+        // Copy the input x into the buffer m, padding with zeros as needed
         "mov x10, xzr",
         "cbz x0, 3f",
         "2:",
@@ -76,6 +81,7 @@ pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const
         "cmp x10, x9",
         "bcc 3b",
         "4:",
+        // Copy the input y into the buffer n, padding with zeros as needed
         "mov x10, xzr",
         "cbz x2, 6f",
         "5:",
@@ -92,11 +98,19 @@ pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const
         "cmp x10, x9",
         "bcc 6b",
         "7:",
+        // Set up the outer loop count of 64 * sum of input sizes.
+        // The invariant is that m * n < 2^t at all times.
         "add x2, x0, x2",
         "lsl x2, x2, #6",
+        // Record for the very end the OR of the lowest words.
+        // If the bottom bit is zero we know both are even so the answer is false.
+        // But since this is constant-time code we still execute all the main part.
         "ldr x0, [x4]",
         "ldr x6, [x5]",
         "orr x0, x0, x6",
+        // Now if n is even trigger a swap of m and n. This ensures that if
+        // one or other of m and n is odd then we make sure now that n is,
+        // as expected by our invariant later on.
         "and x6, x6, #1",
         "sub x6, x6, #1",
         "mov x10, xzr",
@@ -112,16 +126,26 @@ pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const
         "add x10, x10, #1",
         "cmp x10, x9",
         "bcc 8b",
+        // Start of the main outer loop iterated t / CHUNKSIZE times
         "9:",
+        // We need only bother with sharper l = min k (ceil(t/64)) digits
+        // Either both m and n fit in l digits, or m has become zero and so
+        // nothing happens in the loop anyway and this makes no difference.
         "add x10, x2, #63",
         "lsr x3, x10, #6",
         "cmp x3, x9",
         "csel x3, x9, x3, cs",
+        // Select upper and lower proxies for both m and n to drive the inner
+        // loop. The lower proxies are simply the lowest digits themselves,
+        // m_lo = m[0] and n_lo = n[0], while the upper proxies are bitfields
+        // of the two inputs selected so their top bit (63) aligns with the
+        // most significant bit of *either* of the two inputs.
         "mov x13, xzr",
         "mov x15, xzr",
         "mov x14, xzr",
         "mov x16, xzr",
         "mov x19, xzr",
+        // and in this case h1 and h2 are those words
         "mov x10, xzr",
         "12:",
         "ldr x11, [x4, x10, lsl #3]",
@@ -151,26 +175,63 @@ pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const
         "orr x14, x14, x16",
         "ldr x15, [x4]",
         "ldr x16, [x5]",
+        // Now the inner loop, with i as loop counter from CHUNKSIZE down.
+        // This records a matrix of updates to apply to the initial
+        // values of m and n with, at stage j:
+        //
+        // sgn * m' = (m_m * m - m_n * n) / 2^j
+        // -sgn * n' = (n_m * m - n_n * n) / 2^j
+        //
+        // where "sgn" is either +1 or -1, and we lose track of which except
+        // that both instance above are the same. This throwing away the sign
+        // costs nothing (since we have to correct in general anyway because
+        // of the proxied comparison) and makes things a bit simpler. But it
+        // is simply the parity of the number of times the first condition,
+        // used as the swapping criterion, fires in this loop.
         "mov x6, #1",
         "mov x7, xzr",
         "mov x8, xzr",
         "mov x1, #1",
         "mov x10, #58",
+        // Conceptually in the inner loop we follow these steps:
+        //
+        // * If m_lo is odd and m_hi < n_hi, then swap the four pairs
+        // (m_hi,n_hi); (m_lo,n_lo); (m_m,n_m); (m_n,n_n)
+        //
+        // * Now, if m_lo is odd (old or new, doesn't matter as initial n_lo is odd)
+        // m_hi := m_hi - n_hi, m_lo := m_lo - n_lo
+        // m_m := m_m + n_m, m_n := m_n + n_n
+        //
+        // * Halve and double them
+        // m_hi := m_hi / 2, m_lo := m_lo / 2
+        // n_m := n_m * 2, n_n := n_n * 2
+        //
+        // The actual computation computes updates before actually swapping and
+        // then corrects as needed. It also maintains the invariant ~ZF <=> odd(m_lo),
+        // since it seems to reduce the dependent latency. Set that up first.
         "ands xzr, x15, #1",
         "13:",
+        // At the start of the loop ~ZF <=> m_lo is odd; mask values accordingly
+        // Set the flags for m_hi - [~ZF] * n_hi so we know to flip things.
         "csel x11, x14, xzr, ne",
         "csel x12, x16, xzr, ne",
         "csel x17, x8, xzr, ne",
         "csel x19, x1, xzr, ne",
         "ccmp x13, x14, #0x2, ne",
+        // Compute subtractive updates, trivial in the case ZF <=> even(m_lo).
         "sub x11, x13, x11",
         "sub x12, x15, x12",
+        // If the subtraction borrows, swap things appropriately, negating where
+        // we've already subtracted so things are as if we actually swapped first.
         "csel x14, x14, x13, cs",
         "cneg x11, x11, cc",
         "csel x16, x16, x15, cs",
         "cneg x15, x12, cc",
         "csel x8, x8, x6, cs",
         "csel x1, x1, x7, cs",
+        // Update and shift while setting oddness flag for next iteration
+        // We look at bit 1 of t2 (m_lo before possible negation), which is
+        // safe because it is even.
         "ands xzr, x12, #2",
         "add x6, x6, x17",
         "add x7, x7, x19",
@@ -178,8 +239,17 @@ pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const
         "lsr x15, x15, #1",
         "add x8, x8, x8",
         "add x1, x1, x1",
+        // Next iteration; don't disturb the flags since they are used at entry
         "sub x10, x10, #1",
         "cbnz x10, 13b",
+        // Now actually compute the updates to m and n corresponding to that matrix,
+        // and correct the signs if they have gone negative. First we compute the
+        // (k+1)-sized updates
+        //
+        // c1::h1::m = m_m * m - m_n * n
+        // c2::h2::n = n_m * m - n_n * n
+        //
+        // then for each one, sign-correct and shift by CHUNKSIZE
         "mov x13, xzr",
         "mov x14, xzr",
         "mov x17, xzr",
@@ -213,6 +283,7 @@ pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const
         "add x10, x10, #1",
         "cmp x10, x3",
         "bcc 14b",
+        // Write back m optionally negated and shifted right CHUNKSIZE bits
         "adds xzr, x17, x17",
         "ldr x15, [x4]",
         "mov x10, xzr",
@@ -234,6 +305,7 @@ pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const
         "eor x15, x15, x17",
         "adcs x15, x15, xzr",
         "str x15, [x4, x10]",
+        // Write back n optionally negated and shifted right CHUNKSIZE bits
         "adds xzr, x19, x19",
         "ldr x15, [x5]",
         "mov x10, xzr",
@@ -255,8 +327,14 @@ pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const
         "eor x15, x15, x19",
         "adcs x15, x15, xzr",
         "str x15, [x5, x10]",
+        // End of main loop. We can stop if t' <= 0 since then m * n < 2^0, which
+        // since n is odd (in the main cases where we had one or other input odd)
+        // means that m = 0 and n is the final gcd. Moreover we do in fact need to
+        // maintain strictly t > 0 in the main loop, or the computation of the
+        // optimized digit bound l could collapse to 0.
         "subs x2, x2, #58",
         "bhi 9b",
+        // Now compare n with 1 (OR of the XORs in t1)
         "ldr x11, [x5]",
         "eor x11, x11, #1",
         "cmp x9, #1",
@@ -268,6 +346,7 @@ pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const
         "add x10, x10, #1",
         "cmp x10, x9",
         "bcc 19b",
+        // Now combine that with original oddness flag, which is still in x0
         "20:",
         "cmp x11, xzr",
         "cset x11, eq",

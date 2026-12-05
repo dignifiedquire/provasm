@@ -72,6 +72,8 @@
 pub unsafe extern "sysv64" fn mldsa_rej_uniform_variable_time_x86(r: *mut i32, buf: *const u8, table: *const u64) -> u32 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Shuffle mask: expand 24 bytes (8 x 3-byte coefficients) into
+        // 8 x 4-byte lanes (with a zero high byte in each).
         "mov r10, 0xff050403ff020100",
         "vmovq xmm0, r10",
         "mov r10, 0xff0b0a09ff080706",
@@ -81,15 +83,20 @@ pub unsafe extern "sysv64" fn mldsa_rej_uniform_variable_time_x86(r: *mut i32, b
         "mov r10, 0xff0f0e0dff0c0b0a",
         "vpinsrq xmm3, xmm3, r10, 0x1",
         "vinserti128 ymm0, ymm0, xmm3, 0x1",
+        // Mask 0x7fffff in all 8 lanes (keep low 23 bits)
         "mov r8d, 0x7fffff",
         "vmovd xmm1, r8d",
         "vpbroadcastd ymm1, xmm1",
+        // Threshold q = 0x7fe001 in all 8 lanes
         "mov r8d, 0x7fe001",
         "vmovd xmm2, r8d",
         "vpbroadcastd ymm2, xmm2",
+        // rax = accepted count, rcx = byte offset into buf
         "xor eax, eax",
         "xor ecx, ecx",
         "2:",
+        // Exit to scalar tail if we have 248 or more accepted (next 8 might
+        // overflow) or if byte offset is past 808 (would read past buf+840-24).
         "cmp eax, 0xf8",
         "ja 3f",
         "cmp ecx, 0x328",

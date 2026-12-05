@@ -41,6 +41,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load all the elements, set up an initial window [u6;...u1] = [23;03;01]
+        // and chain in the addition of 02 + 12 + 13 (no carry-out is possible).
+        // This gives all the "heterogeneous" terms of the squaring ready to double
         "ldp x2, x3, [x1]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -64,6 +67,7 @@ pub unsafe extern "C" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64) {
         "adds x12, x12, x6",
         "adcs x13, x13, x7",
         "adc x14, x14, xzr",
+        // Now just double it; this simple approach seems to work better than extr
         "adds x9, x9, x9",
         "adcs x10, x10, x10",
         "adcs x11, x11, x11",
@@ -71,6 +75,7 @@ pub unsafe extern "C" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64) {
         "adcs x13, x13, x13",
         "adcs x14, x14, x14",
         "cset x7, cs",
+        // Add the homogeneous terms 00 + 11 + 22 + 33
         "umulh x6, x2, x2",
         "mul x8, x2, x2",
         "adds x9, x9, x6",
@@ -86,6 +91,7 @@ pub unsafe extern "C" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64) {
         "adcs x14, x14, x6",
         "umulh x6, x5, x5",
         "adc x7, x7, x6",
+        // Squaring complete. Perform 4 Montgomery steps to rotate the lower half
         "lsl x4, x8, #32",
         "lsr x5, x8, #32",
         "subs x2, x4, x8",
@@ -118,11 +124,13 @@ pub unsafe extern "C" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64) {
         "sbcs x9, x9, x3",
         "sbcs x10, x10, x4",
         "sbc x11, x11, x5",
+        // Add high and low parts, catching carry in a0
         "adds x8, x8, x12",
         "adcs x9, x9, x13",
         "adcs x10, x10, x14",
         "adcs x11, x11, x7",
         "cset x2, cs",
+        // Set [a3;-1;a1;-1] = p_sm2 and form [u7,u6,u5,u4] = [a0;u3;u2;u1;u0] - p_sm2
         "mov x3, #0xffffffff00000000",
         "mov x5, #0xfffffffeffffffff",
         "subs x12, x8, #-1",
@@ -130,10 +138,13 @@ pub unsafe extern "C" fn bignum_montsqr_sm2_alt(z: *mut u64, x: *const u64) {
         "adcs x14, x10, xzr",
         "sbcs x7, x11, x5",
         "sbcs xzr, x2, xzr",
+        // Now CF is clear if the comparison carried so the original was fine
+        // Otherwise take the form with p_sm2 subtracted.
         "csel x8, x8, x12, cc",
         "csel x9, x9, x13, cc",
         "csel x10, x10, x14, cc",
         "csel x11, x11, x7, cc",
+        // Store back final result
         "stp x8, x9, [x0]",
         "stp x10, x11, [x0, #16]",
         "ret",

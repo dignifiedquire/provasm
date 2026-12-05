@@ -39,8 +39,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_deamont_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Set up an initial window with the input x
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
+        // Systematically scroll left doing 1-step reductions. This process
+        // keeps things inside 4 digits (i.e. < 2^256) at each stage, since
+        // we have w * p_sm2 + x <= (2^64 - 1) * p_sm2 + (2 EXP 256 - 1)
+        // <= (2^64 - 1) * (2^256 - 1) + (2 EXP 256 - 1) <= 2^64 * (2^256 - 1)
         "lsl x7, x2, #32",
         "lsr x6, x2, #32",
         "subs x9, x7, x2",
@@ -73,16 +78,20 @@ pub unsafe extern "C" fn bignum_deamont_sm2(z: *mut u64, x: *const u64) {
         "sbcs x3, x3, x8",
         "sbcs x4, x4, x7",
         "sbc x5, x5, x6",
+        // Let [w;v;u;t] = [d3;d2;d1;d0] - p_sm2
         "subs x6, x2, #-1",
         "mov x7, #0xffffffff00000000",
         "sbcs x7, x3, x7",
         "adcs x8, x4, xzr",
         "mov x9, #0xfffffffeffffffff",
         "sbcs x9, x5, x9",
+        // If [d3;d2;d1;d0] < p_sm2 then [d3;d2;d1;d0] is the final answer,
+        // being reduced mod p_sm2, otherwise [d3;d2;d1;d0] - p_sm2.
         "csel x2, x2, x6, cc",
         "csel x3, x3, x7, cc",
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
+        // Write back result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

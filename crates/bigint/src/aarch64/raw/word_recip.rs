@@ -43,11 +43,19 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn word_recip(a: u64) -> u64 {
     core::arch::naked_asm!(
+        // Scale the input down: b overestimates a/2^16 with b <= 2^48 and
+        // x underestimates 2^64/b with b * x =~= 2^64, accurate to ~2 bits.
         "lsr x2, x0, #16",
         "eor x1, x2, #0x1FFFFFFFFFFFF",
         "add x2, x2, #1",
         "lsr x1, x1, #32",
+        // Suppose x = 2^64/b * (1 - e). and get scaled error d = 2^64 * e
         "msub x4, x2, x1, xzr",
+        // Rescale to give c = 2^15 * e (so c <= 2^13) and compute
+        // e + e^2 + e^3 + e^4 = (1 + e^2) (e + e^2)
+        // = (2^30 + c^2) * (2^15 * c + c^2) / 2^60
+        // and then x * (1 + e + e^2 + e^3 + e^4)
+        // = (2^30 * x + x * (2^30 + c^2) * (2^30 * c + c^2) / 2^30) / 2^30
         "lsr x3, x4, #49",
         "mul x3, x3, x3",
         "lsr x4, x4, #34",
@@ -58,18 +66,27 @@ pub unsafe extern "C" fn word_recip(a: u64) -> u64 {
         "lsl x4, x1, #30",
         "madd x1, x1, x3, x4",
         "lsr x1, x1, #30",
+        // Now b * x =~= 2^64, accurate to ~10 bits.
+        // Do a 64-bit Newton step, scaling up x by 16 bits in the process.
         "msub x4, x2, x1, xzr",
         "lsr x4, x4, #24",
         "mul x4, x4, x1",
         "lsl x1, x1, #16",
         "lsr x4, x4, #24",
         "add x1, x1, x4",
+        // Now b * x =~= 2^80, accurate to ~20 bits.
+        // Do a 64-bit Newton step, scaling up x by 31 bits in the process
         "msub x4, x2, x1, xzr",
         "lsr x4, x4, #32",
         "mul x4, x4, x1",
         "lsl x1, x1, #31",
         "lsr x4, x4, #17",
         "add x1, x1, x4",
+        // Now a * x =~= 2^127, accurate to ~40 bits. Do a Newton step at full size.
+        // Instead of literally negating the product (h,l) we complement bits in
+        // the extracted bitfield, which is close enough and a bit faster.
+        // At the end we also shift x one more bit left, losing the known-1 top bit
+        // so that a * (2^64 + x) =~= 2^128.
         "mul x3, x0, x1",
         "umulh x4, x0, x1",
         "extr x3, x4, x3, #60",
@@ -79,10 +96,13 @@ pub unsafe extern "C" fn word_recip(a: u64) -> u64 {
         "lsl x1, x1, #1",
         "lsr x3, x3, #33",
         "add x1, x1, x3",
+        // Test if (x' + 1) * a < 2^128 where x' = 2^64 + x, catching the special
+        // case where x + 1 would wrap, corresponding to input a = 2^63.
         "adds x3, x1, #1",
         "cinv x3, x3, eq",
         "umulh x4, x0, x3",
         "adds x4, x4, x0",
+        // Select either x or x + 1 accordingly as the final answer
         "csel x0, x1, x3, cs",
         "ret",
     )

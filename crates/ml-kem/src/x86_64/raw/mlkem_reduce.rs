@@ -46,12 +46,16 @@
 pub unsafe extern "sysv64" fn mlkem_reduce(a: *mut i16) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load 3329 (0x0D01) into all elements of ymm0:
         "mov eax, 0x0D010D01",
         "movd xmm0, eax",
         "vpbroadcastd ymm0, xmm0",
+        // Load 20159 (0x4EBF) into all elements of ymm1:
         "mov eax, 0x4EBF4EBF",
         "movd xmm1, eax",
         "vpbroadcastd ymm1, xmm1",
+        // We process 128 coefficients (8 ymm regs) at once.
+        // Reduce the fist 128 coefficients:
         "vmovdqa ymm2, [rdi+0x00]",
         "vmovdqa ymm3, [rdi+0x20]",
         "vmovdqa ymm4, [rdi+0x40]",
@@ -132,6 +136,7 @@ pub unsafe extern "sysv64" fn mlkem_reduce(a: *mut i16) {
         "vmovdqa [rdi+0xa0], ymm7",
         "vmovdqa [rdi+0xc0], ymm8",
         "vmovdqa [rdi+0xe0], ymm9",
+        // Reduce the second 128 coefficients:
         "vmovdqa ymm2, [rdi+0x100]",
         "vmovdqa ymm3, [rdi+0x120]",
         "vmovdqa ymm4, [rdi+0x140]",

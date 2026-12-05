@@ -41,11 +41,17 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_normalize(k: u64, z: *mut u64) -> u64 {
     core::arch::naked_asm!(
+        // If k = 0 the whole operation is trivial. Otherwise initialize
+        // shift count r and top digit c, but then if k = 1 skip the digitwise part
         "subs x7, x0, #1",
         "bcc 6f",
         "ldr x5, [x1, x7, lsl #3]",
         "mov x2, xzr",
         "beq 4f",
+        // Do a rather stupid but constant-time digit normalization, conditionally
+        // shifting left (k-1) times based on whether the top word is zero.
+        // With careful binary striding this could be O(k*log(k)) instead of O(k^2)
+        // while still retaining the constant-time style.
         "2:",
         "mov x8, xzr",
         "cmp x5, xzr",
@@ -61,6 +67,9 @@ pub unsafe extern "C" fn bignum_normalize(k: u64, z: *mut u64) -> u64 {
         "cbnz x6, 3b",
         "subs x7, x7, #1",
         "bne 2b",
+        // We now have the top digit nonzero, assuming the input was nonzero,
+        // and as per the invariant of the loop above, c holds that digit. So
+        // now just count c's leading zeros and shift z bitwise that many bits.
         "4:",
         "lsl x2, x2, #6",
         "clz x5, x5",
@@ -80,6 +89,7 @@ pub unsafe extern "C" fn bignum_normalize(k: u64, z: *mut u64) -> u64 {
         "add x7, x7, #1",
         "cmp x7, x0",
         "bcc 5b",
+        // Return the final shift count
         "mov x0, x2",
         "6:",
         "ret",

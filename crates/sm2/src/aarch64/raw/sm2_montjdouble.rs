@@ -42,10 +42,15 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(
+        // Save registers and make room on stack for temporary variables
         "sub sp, sp, #(32*6+16+0)",
         "stp x19, x20, [sp, #(32*6)]",
+        // Move the input arguments to stable places
         "mov x19, x0",
         "mov x20, x1",
+        // Main code, just a sequence of basic field operations
+        // z2 = z^2
+        // y2 = y^2
         "ldp x2, x3, [x20, #(2*32)]",
         "ldp x4, x5, [x20, #(2*32)+16]",
         "umull x15, w2, w2",
@@ -298,6 +303,7 @@ pub unsafe extern "C" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "csel x6, x13, x6, hs",
         "stp x8, x9, [sp, #(32*1)]",
         "stp x10, x6, [sp, #(32*1)+16]",
+        // x2p = x^2 - z^4 = (x + z^2) * (x - z^2)
         "ldp x5, x6, [x20, #0]",
         "ldp x4, x3, [sp, #(32*0)]",
         "subs x5, x5, x4",
@@ -502,6 +508,9 @@ pub unsafe extern "C" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "adc x4, x4, x15",
         "stp x13, x14, [sp, #(32*3)]",
         "stp x3, x4, [sp, #(32*3)+16]",
+        // t1 = y + z
+        // xy2 = x * y^2
+        // x4p = x2p^2
         "ldp x4, x5, [x20, #32]",
         "ldp x8, x9, [x20, #(2*32)]",
         "adds x4, x4, x8",
@@ -820,6 +829,7 @@ pub unsafe extern "C" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "csel x6, x13, x6, hs",
         "stp x8, x9, [sp, #(32*5)]",
         "stp x10, x6, [sp, #(32*5)+16]",
+        // t1 = (y + z)^2
         "ldp x2, x3, [sp, #(32*2)]",
         "ldp x4, x5, [sp, #(32*2)+16]",
         "umull x15, w2, w2",
@@ -946,6 +956,8 @@ pub unsafe extern "C" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "csel x6, x13, x6, hs",
         "stp x8, x9, [sp, #(32*2)]",
         "stp x10, x6, [sp, #(32*2)+16]",
+        // d = 12 * xy2 - 9 * x4p
+        // t1 = y^2 + 2 * y * z
         "mov x1, 9",
         "mov x2, #-1",
         "ldp x9, x10, [sp, #(32*5)]",
@@ -1021,6 +1033,7 @@ pub unsafe extern "C" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "adc x8, x8, x4",
         "stp x5, x6, [sp, #(32*2)]",
         "stp x7, x8, [sp, #(32*2)+16]",
+        // y4 = y^4
         "ldp x2, x3, [sp, #(32*1)]",
         "ldp x4, x5, [sp, #(32*1)+16]",
         "umull x15, w2, w2",
@@ -1147,6 +1160,7 @@ pub unsafe extern "C" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "csel x6, x13, x6, hs",
         "stp x8, x9, [sp, #(32*0)]",
         "stp x10, x6, [sp, #(32*0)+16]",
+        // dx2 = d * x2p
         "ldp x3, x4, [sp, #(32*5)]",
         "ldp x5, x6, [sp, #(32*5)+16]",
         "ldp x7, x8, [sp, #(32*3)]",
@@ -1317,6 +1331,7 @@ pub unsafe extern "C" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "adc x4, x4, x15",
         "stp x13, x14, [sp, #(32*3)]",
         "stp x3, x4, [sp, #(32*3)+16]",
+        // z_3' = 2 * y * z
         "ldp x5, x6, [sp, #(32*2)]",
         "ldp x4, x3, [sp, #(32*1)]",
         "subs x5, x5, x4",
@@ -1334,6 +1349,7 @@ pub unsafe extern "C" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "adc x8, x8, x4",
         "stp x5, x6, [x19, #(2*32)]",
         "stp x7, x8, [x19, #(2*32)+16]",
+        // x' = 4 * xy2 - d
         "ldp x1, x2, [sp, #(32*4)]",
         "lsl x0, x1, #2",
         "ldp x6, x7, [sp, #(32*5)]",
@@ -1364,6 +1380,7 @@ pub unsafe extern "C" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "adc x3, x3, x5",
         "stp x0, x1, [x19, #0]",
         "stp x2, x3, [x19, #0+16]",
+        // y' = 3 * dx2 - 8 * y4
         "mov x1, 8",
         "mov x2, #-1",
         "ldp x9, x10, [sp, #(32*0)]",
@@ -1415,6 +1432,7 @@ pub unsafe extern "C" fn sm2_montjdouble(p3: *mut u64, p1: *const u64) {
         "adc x6, x6, x8",
         "stp x3, x4, [x19, #32]",
         "stp x5, x6, [x19, #32+16]",
+        // Restore registers and stack and return
         "ldp x19, x20, [sp, #(32*6+0)]",
         "add sp, sp, #((32*6+16)+0)",
         "ret",

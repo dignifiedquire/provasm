@@ -36,6 +36,7 @@
 pub unsafe extern "sysv64" fn bignum_neg_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the 4 digits of x and let q be an OR of all the digits
         "mov rax, [rsi]",
         "mov rdx, rax",
         "mov rcx, [rsi+8]",
@@ -44,10 +45,12 @@ pub unsafe extern "sysv64" fn bignum_neg_p256k1(z: *mut u64, x: *const u64) {
         "or rdx, r8",
         "mov r9, [rsi+24]",
         "or rdx, r9",
+        // Turn q into a strict bitmask, and c a masked constant -4294968273
         "neg rdx",
         "sbb rdx, rdx",
         "mov r10, -4294968273",
         "and r10, rdx",
+        // Now just do [2^256 - 4294968273] - x where the constant is masked
         "sub r10, rax",
         "mov [rdi], r10",
         "mov r10, rdx",

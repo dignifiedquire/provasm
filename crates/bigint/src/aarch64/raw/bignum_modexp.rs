@@ -48,17 +48,21 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, p: *const u64, m: *const u64, t: *mut u64) {
     core::arch::naked_asm!(
+        // Save some registers including link register
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "stp x25, x30, [sp, #-16]!",
+        // If size is zero (which falsifies the oddness condition) do nothing
         "cbz x0, 3f",
+        // Move parameters into permanent homes
         "mov x19, x0",
         "mov x20, x1",
         "mov x21, x2",
         "mov x22, x3",
         "mov x23, x4",
         "mov x24, x5",
+        // Let x == 2^64k * a (mod m) and initialize z == 2^64k * 1 (mod m)
         "mov x0, x19",
         "add x1, x24, x19, lsl #4",
         "mov x2, x23",
@@ -75,6 +79,7 @@ pub unsafe extern "C" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, p: *c
         "add x2, x24, x19, lsl #4",
         "mov x3, x23",
         "bl 34f",
+        // Main loop with z == 2^64k * a^(p >> 2^i) (mod m)
         "lsl x25, x19, #6",
         "2:",
         "sub x25, x25, #1",
@@ -100,6 +105,8 @@ pub unsafe extern "C" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, p: *c
         "add x4, x24, x19, lsl #3",
         "bl 42f",
         "cbnz x25, 2b",
+        // Convert back from Montgomery representation and copy the result
+        // (via a degenerate case of multiplexing) into the output buffer
         "mov x0, x19",
         "add x1, x24, x19, lsl #4",
         "add x2, x24, x19, lsl #4",
@@ -111,12 +118,14 @@ pub unsafe extern "C" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, p: *c
         "add x3, x24, x19, lsl #4",
         "add x4, x24, x19, lsl #4",
         "bl 42f",
+        // Restore registers and return
         "3:",
         "ldp x25, x30, [sp], #16",
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // Local copy of bignum_amontifier
         "4:",
         "cbz x0, 25f",
         "mov x4, xzr",
@@ -336,6 +345,7 @@ pub unsafe extern "C" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, p: *c
         "cbnz x7, 24b",
         "25:",
         "ret",
+        // Local copy of bignum_amontmul
         "26:",
         "cbz x0, 33f",
         "ldr x14, [x4]",
@@ -420,6 +430,7 @@ pub unsafe extern "C" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, p: *c
         "cbnz x14, 32b",
         "33:",
         "ret",
+        // Local copy of bignum_demont
         "34:",
         "cbz x0, 41f",
         "ldr x11, [x3]",
@@ -494,6 +505,7 @@ pub unsafe extern "C" fn bignum_modexp(k: u64, z: *mut u64, a: *const u64, p: *c
         "cbnz x11, 40b",
         "41:",
         "ret",
+        // Local copy of bignum_mux
         "42:",
         "cbz x1, 44f",
         "cmp x0, #0x0",

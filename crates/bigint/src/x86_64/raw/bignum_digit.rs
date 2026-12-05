@@ -41,9 +41,11 @@
 pub unsafe extern "sysv64" fn bignum_digit(k: u64, x: *const u64, n: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Set the default digit to 0, and for length zero finish immediately
         "xor rax, rax",
         "test rdi,rdi",
         "jz 3f",
+        // Main loop: run over all the digits and take note of the n'th one
         "xor rcx, rcx",
         "2:",
         "mov r8, [rsi+8*rcx]",
@@ -52,6 +54,7 @@ pub unsafe extern "sysv64" fn bignum_digit(k: u64, x: *const u64, n: u64) -> u64
         "inc rcx",
         "cmp rcx, rdi",
         "jc 2b",
+        // Return
         "3:",
         "ret",
     )

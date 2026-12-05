@@ -49,18 +49,25 @@
 pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Make more registers available and make temporary space on stack
         "push r12",
         "push r13",
         "push r14",
         "push r15",
         "sub rsp, 72",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Copy y into a safe register to start with
         "mov rcx, rdx",
+        // Start doing a conventional columnwise multiplication,
+        // temporarily storing the lower 9 digits to the stack.
+        // Start with result term 0
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx]",
         "mov [rsp], rax",
         "mov r9, rdx",
         "xor r10, r10",
+        // Result term 1
         "xor r11, r11",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+8]",
@@ -72,6 +79,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "adc r10, rdx",
         "adc r11, r11",
         "mov [rsp+8], r9",
+        // Result term 2
         "xor r12, r12",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+16]",
@@ -89,6 +97,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "adc r11, rdx",
         "adc r12, 0",
         "mov [rsp+16], r10",
+        // Result term 3
         "xor r13, r13",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+24]",
@@ -111,6 +120,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "adc r12, rdx",
         "adc r13, 0",
         "mov [rsp+24], r11",
+        // Result term 4
         "xor r14, r14",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+32]",
@@ -138,6 +148,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "adc r13, rdx",
         "adc r14, 0",
         "mov [rsp+32], r12",
+        // Result term 5
         "xor r15, r15",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+40]",
@@ -170,6 +181,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "adc r14, rdx",
         "adc r15, 0",
         "mov [rsp+40], r13",
+        // Result term 6
         "xor r8, r8",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+48]",
@@ -207,6 +219,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "adc r15, rdx",
         "adc r8, 0",
         "mov [rsp+48], r14",
+        // Result term 7
         "xor r9, r9",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+56]",
@@ -249,6 +262,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "adc r8, rdx",
         "adc r9, 0",
         "mov [rsp+56], r15",
+        // Result term 8
         "xor r10, r10",
         "mov rax, [rsi]",
         "mul QWORD PTR [rcx+64]",
@@ -296,6 +310,8 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "adc r9, rdx",
         "adc r10, 0",
         "mov [rsp+64], r8",
+        // At this point we suspend writing back results and collect them
+        // in a register window. Next is result term 9
         "xor r11, r11",
         "mov rax, [rsi+8]",
         "mul QWORD PTR [rcx+64]",
@@ -337,6 +353,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "add r9, rax",
         "adc r10, rdx",
         "adc r11, 0",
+        // Result term 10
         "xor r12, r12",
         "mov rax, [rsi+16]",
         "mul QWORD PTR [rcx+64]",
@@ -373,6 +390,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "add r10, rax",
         "adc r11, rdx",
         "adc r12, 0",
+        // Result term 11
         "xor r13, r13",
         "mov rax, [rsi+24]",
         "mul QWORD PTR [rcx+64]",
@@ -404,6 +422,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "add r11, rax",
         "adc r12, rdx",
         "adc r13, 0",
+        // Result term 12
         "xor r14, r14",
         "mov rax, [rsi+32]",
         "mul QWORD PTR [rcx+64]",
@@ -430,6 +449,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "add r12, rax",
         "adc r13, rdx",
         "adc r14, 0",
+        // Result term 13
         "xor r15, r15",
         "mov rax, [rsi+40]",
         "mul QWORD PTR [rcx+64]",
@@ -451,6 +471,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "add r13, rax",
         "adc r14, rdx",
         "adc r15, 0",
+        // Result term 14
         "xor r8, r8",
         "mov rax, [rsi+48]",
         "mul QWORD PTR [rcx+64]",
@@ -467,6 +488,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "add r14, rax",
         "adc r15, rdx",
         "adc r8, 0",
+        // Result term 15
         "mov rax, [rsi+56]",
         "mul QWORD PTR [rcx+64]",
         "add r15, rax",
@@ -475,9 +497,13 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "mul QWORD PTR [rcx+56]",
         "add r15, rax",
         "adc r8, rdx",
+        // Result term 16
         "mov rax, [rsi+64]",
         "imul rax, [rcx+64]",
         "add rax, r8",
+        // Now the upper portion is [rax;r15;r14;r13;r12;r11;r10;r9;[rsp+64]].
+        // Rotate the upper portion right 9 bits since 2^512 == 2^-9 (mod p_521)
+        // Let rotated result rdx,r15,r14,...,r8 be h (high) and rsp[0..7] be l (low)
         "mov r8, [rsp+64]",
         "mov rdx, r8",
         "and rdx, 0x1FF",
@@ -491,6 +517,8 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "shrd r15, rax, 9",
         "shr rax, 9",
         "add rdx, rax",
+        // Force carry-in then add to get s = h + l + 1
+        // but actually add all 1s in the top 53 bits to get simple carry out
         "stc",
         "adc r8, [rsp]",
         "adc r9, [rsp+8]",
@@ -501,6 +529,11 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "adc r14,[rsp+48]",
         "adc r15,[rsp+56]",
         "adc rdx, ~0x1FF",
+        // Now CF is set <=> h + l + 1 >= 2^521 <=> h + l >= p_521,
+        // in which case the lower 521 bits are already right. Otherwise if
+        // CF is clear, we want to subtract 1. Hence subtract the complement
+        // of the carry flag then mask the top word, which scrubs the
+        // padding in either case.
         "cmc",
         "sbb r8, 0",
         "sbb r9, 0",
@@ -512,6 +545,10 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "sbb r15, 0",
         "sbb rdx, 0",
         "and rdx, 0x1FF",
+        // So far, this has been the same as a pure modular multiply.
+        // Now finally the Montgomery ingredient, which is just a 521-bit
+        // rotation by 9*64 - 521 = 55 bits right. Write digits back as
+        // they are created.
         "mov rax, r8",
         "shrd r8, r9, 55",
         "mov [rdi], r8",
@@ -533,6 +570,7 @@ pub unsafe extern "sysv64" fn bignum_montmul_p521_alt(z: *mut u64, x: *const u64
         "mov [rdi+56], r15",
         "shr rdx, 55",
         "mov [rdi+64], rdx",
+        // Restore registers and return
         "add rsp, 72",
         "pop r15",
         "pop r14",

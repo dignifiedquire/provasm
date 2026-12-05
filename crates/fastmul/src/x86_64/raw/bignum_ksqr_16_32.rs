@@ -44,11 +44,13 @@
 pub unsafe extern "sysv64" fn bignum_ksqr_16_32(z: *mut u64, x: *const u64, t: *mut u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Now just systematically add in the rows to get all off-diagonal elements
         "xor ebp, ebp",
         "mov rdx, [rsi]",
         "mulx rax, r9, [rsi+8]",
@@ -499,6 +501,7 @@ pub unsafe extern "sysv64" fn bignum_ksqr_16_32(z: *mut u64, x: *const u64, t: *
         "mov [rdi+8*(20+8)], r12",
         "mov [rdi+8*(21+8)], r13",
         "mov [rdi+8*(22+8)], r14",
+        // Double and add the diagonal elements. Note that z[0] was never written above
         "xor ebp, ebp",
         "mov rdx, [rsi]",
         "mulx rcx, rax, rdx",
@@ -656,6 +659,7 @@ pub unsafe extern "sysv64" fn bignum_ksqr_16_32(z: *mut u64, x: *const u64, t: *
         "adcx rcx, rbp",
         "adox rcx, rbp",
         "mov [rdi+8*(2*15+1)], rcx",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",

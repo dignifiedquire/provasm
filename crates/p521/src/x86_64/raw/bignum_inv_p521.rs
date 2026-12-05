@@ -40,6 +40,7 @@
 pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers and make room for temporaries
         "push rbx",
         "push rbp",
         "push r12",
@@ -47,7 +48,9 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "push r14",
         "push r15",
         "sub rsp, 45*8",
+        // Save the return pointer for the end so we can overwrite rdi later
         "mov QWORD PTR [rsp+(44*8)], rdi",
+        // Copy the prime p_521 = 2^521 - 1 into the f variable
         "xor eax, eax",
         "not rax",
         "mov [rsp+0], rax",
@@ -60,6 +63,9 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "mov [rsp+0+56], rax",
         "mov eax, 0x1FF",
         "mov [rsp+0+64], rax",
+        // Copy the input into the g variable, but reduce it strictly mod p_521
+        // so that g <= f as assumed in the bound proof. This code fragment is
+        // very similar to bignum_mod_p521_9.
         "mov r8, [rsi+64]",
         "mov ebx, 0x1FF",
         "and rbx, r8",
@@ -101,6 +107,19 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "sbb rbx, 0",
         "and rbx, 0x1FF",
         "mov [rsp+(9*8)+64], rbx",
+        // Also maintain weakly reduced < 2*p_521 vector [u,v] such that
+        // [f,g] == x * 2^{1239-59*i} * [u,v] (mod p_521)
+        // starting with [p_521,x] == x * 2^{1239-59*0} * [0,2^-1239] (mod p_521)
+        // Note that because (2^{a+521} == 2^a) (mod p_521) we simply have
+        // (2^-1239 == 2^324) (mod p_521) so the constant initializer is simple.
+        //
+        // Based on the standard divstep bound, for inputs <= 2^b we need at least
+        // n >= (9437 * b + 1) / 4096. Since b is 521, that means 1201 iterations.
+        // Since we package divstep in multiples of 59 bits, we do 21 blocks of 59
+        // making *1239* total. (With a bit more effort we could avoid the full 59
+        // divsteps and use a shorter tail computation, but we keep it simple.)
+        // Hence, after the 21st iteration we have [f,g] == x * [u,v] and since
+        // |f| = 1 we get the modular inverse from u by flipping its sign with f.
         "xor eax, eax",
         "mov [rsp+(18*8)], rax",
         "mov [rsp+(18*8)+8], rax",
@@ -121,10 +140,14 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "mov [rsp+(27*8)+48], rax",
         "mov [rsp+(27*8)+56], rax",
         "mov [rsp+(27*8)+64], rax",
+        // Start of main loop. We jump into the middle so that the divstep
+        // portion is common to the special 21st iteration after a uniform
+        // first 20.
         "mov QWORD PTR [rsp+(38*8)], 21",
         "mov QWORD PTR [rsp+(39*8)], 1",
         "jmp 3f",
         "2:",
+        // Separate out the matrix into sign-magnitude pairs
         "mov r9, r8",
         "sar r9, 63",
         "xor r8, r9",
@@ -141,6 +164,9 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "sar r15, 63",
         "xor r14, r15",
         "sub r14, r15",
+        // Adjust the initial values to allow for complement instead of negation
+        // This initial offset is the same for [f,g] and [u,v] compositions.
+        // Save it in temporary storage for the [u,v] part and do [f,g] first.
         "mov rax, r8",
         "and rax, r9",
         "mov rdi, r10",
@@ -153,6 +179,12 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "and rsi, r15",
         "add rsi, rax",
         "mov QWORD PTR [rsp+(37*8)], rsi",
+        // Now the computation of the updated f and g values. This maintains a
+        // 2-word carry between stages so we can conveniently insert the shift
+        // right by 59 before storing back, and not overwrite digits we need
+        // again of the old f and g values.
+        //
+        // Digit 0 of [f,g]
         "xor ebx, ebx",
         "mov rax, [rsp+0]",
         "xor rax, r9",
@@ -175,6 +207,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "mul r14",
         "add rsi, rax",
         "adc rbp, rdx",
+        // Digit 1 of [f,g]
         "xor ecx, ecx",
         "mov rax, [rsp+0+8]",
         "xor rax, r9",
@@ -201,6 +234,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc rdi, rdx",
         "shrd rsi, rbp, 59",
         "mov [rsp+(9*8)], rsi",
+        // Digit 2 of [f,g]
         "xor esi, esi",
         "mov rax, [rsp+0+2*8]",
         "xor rax, r9",
@@ -227,6 +261,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc rbx, rdx",
         "shrd rbp, rdi, 59",
         "mov [rsp+(9*8)+8], rbp",
+        // Digit 3 of [f,g]
         "xor ebp, ebp",
         "mov rax, [rsp+0+3*8]",
         "xor rax, r9",
@@ -253,6 +288,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc rcx, rdx",
         "shrd rdi, rbx, 59",
         "mov [rsp+(9*8)+2*8], rdi",
+        // Digit 4 of [f,g]
         "xor edi, edi",
         "mov rax, [rsp+0+4*8]",
         "xor rax, r9",
@@ -279,6 +315,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc rsi, rdx",
         "shrd rbx, rcx, 59",
         "mov [rsp+(9*8)+3*8], rbx",
+        // Digit 5 of [f,g]
         "xor ebx, ebx",
         "mov rax, [rsp+0+5*8]",
         "xor rax, r9",
@@ -305,6 +342,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc rbp, rdx",
         "shrd rcx, rsi, 59",
         "mov [rsp+(9*8)+4*8], rcx",
+        // Digit 6 of [f,g]
         "xor ecx, ecx",
         "mov rax, [rsp+0+6*8]",
         "xor rax, r9",
@@ -331,6 +369,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc rdi, rdx",
         "shrd rsi, rbp, 59",
         "mov [rsp+(9*8)+5*8], rsi",
+        // Digit 7 of [f,g]
         "xor esi, esi",
         "mov rax, [rsp+0+7*8]",
         "xor rax, r9",
@@ -357,6 +396,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc rbx, rdx",
         "shrd rbp, rdi, 59",
         "mov [rsp+(9*8)+6*8], rbp",
+        // Digits 8 and 9 of [f,g]
         "mov rax, [rsp+0+8*8]",
         "xor rax, r9",
         "mov rbp, rax",
@@ -401,8 +441,10 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "mov [rsp+(9*8)+7*8], rdi",
         "shrd rbx, rsi, 59",
         "mov [rsp+(9*8)+8*8], rbx",
+        // Get the initial carries back from storage and do the [u,v] accumulation
         "mov rbx, QWORD PTR [rsp+(36*8)]",
         "mov rbp, QWORD PTR [rsp+(37*8)]",
+        // Digit 0 of [u,v]
         "xor ecx, ecx",
         "mov rax, [rsp+(18*8)]",
         "xor rax, r9",
@@ -427,6 +469,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rbp, rax",
         "adc rsi, rdx",
         "mov [rsp+(27*8)], rbp",
+        // Digit 1 of [u,v]
         "xor ebx, ebx",
         "mov rax, [rsp+(18*8)+8]",
         "xor rax, r9",
@@ -451,6 +494,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rsi, rax",
         "adc rbp, rdx",
         "mov [rsp+(27*8)+8], rsi",
+        // Digit 2 of [u,v]
         "xor ecx, ecx",
         "mov rax, [rsp+(18*8)+2*8]",
         "xor rax, r9",
@@ -475,6 +519,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rbp, rax",
         "adc rsi, rdx",
         "mov [rsp+(27*8)+2*8], rbp",
+        // Digit 3 of [u,v]
         "xor ebx, ebx",
         "mov rax, [rsp+(18*8)+3*8]",
         "xor rax, r9",
@@ -499,6 +544,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rsi, rax",
         "adc rbp, rdx",
         "mov [rsp+(27*8)+3*8], rsi",
+        // Digit 4 of [u,v]
         "xor ecx, ecx",
         "mov rax, [rsp+(18*8)+4*8]",
         "xor rax, r9",
@@ -523,6 +569,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rbp, rax",
         "adc rsi, rdx",
         "mov [rsp+(27*8)+4*8], rbp",
+        // Digit 5 of [u,v]
         "xor ebx, ebx",
         "mov rax, [rsp+(18*8)+5*8]",
         "xor rax, r9",
@@ -547,6 +594,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rsi, rax",
         "adc rbp, rdx",
         "mov [rsp+(27*8)+5*8], rsi",
+        // Digit 6 of [u,v]
         "xor ecx, ecx",
         "mov rax, [rsp+(18*8)+6*8]",
         "xor rax, r9",
@@ -571,6 +619,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rbp, rax",
         "adc rsi, rdx",
         "mov [rsp+(27*8)+6*8], rbp",
+        // Digit 7 of [u,v]
         "xor ebx, ebx",
         "mov rax, [rsp+(18*8)+7*8]",
         "xor rax, r9",
@@ -595,6 +644,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rsi, rax",
         "adc rbp, rdx",
         "mov [rsp+(27*8)+7*8], rsi",
+        // Digits 8 and 9 of u (top is unsigned)
         "mov rax, [rsp+(18*8)+8*8]",
         "xor rax, r9",
         "mov rcx, r9",
@@ -611,6 +661,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "mul r10",
         "add rbx, rax",
         "adc rdx, rcx",
+        // Modular reduction of u
         "mov rax, rdx",
         "shld rdx, rbx, 55",
         "sar rax, 63",
@@ -645,8 +696,10 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "adc rcx, rax",
         "mov [rsp+(18*8)+7*8], rcx",
         "adc rbx, rax",
+        // Preload for last use of old u digit 8
         "mov rax, [rsp+(18*8)+8*8]",
         "mov [rsp+(18*8)+8*8], rbx",
+        // Digits 8 and 9 of v (top is unsigned)
         "xor rax, r13",
         "mov rbx, r13",
         "and rbx, r12",
@@ -662,6 +715,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "mul r14",
         "add rbp, rax",
         "adc rdx, rbx",
+        // Modular reduction of v
         "mov rax, rdx",
         "shld rdx, rbp, 55",
         "sar rax, 63",
@@ -1597,14 +1651,29 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add r14, r12",
         "lea r12, [rax+rdx]",
         "mov QWORD PTR [rsp+(39*8)], rsi",
+        // Next iteration
         "dec QWORD PTR [rsp+(38*8)]",
         "jnz 2b",
+        // The 21st and last iteration does not need anything except the
+        // u value and the sign of f; the latter can be obtained from the
+        // lowest word of f. So it's done differently from the main loop.
+        // Find the sign of the new f. For this we just need one digit
+        // since we know (for in-scope cases) that f is either +1 or -1.
+        // We don't explicitly shift right by 59 either, but looking at
+        // bit 63 (or any bit >= 60) of the unshifted result is enough
+        // to distinguish -1 from +1; this is then made into a mask.
         "mov rax, [rsp+0]",
         "mov rcx, [rsp+(9*8)]",
         "imul rax, r8",
         "imul rcx, r10",
         "add rax, rcx",
         "sar rax, 63",
+        // Now separate out the matrix into sign-magnitude pairs
+        // and adjust each one based on the sign of f.
+        //
+        // Note that at this point we expect |f|=1 and we got its
+        // sign above, so then since [f,0] == x * [u,v] (mod p_521)
+        // we want to flip the sign of u according to that of f.
         "mov r9, r8",
         "sar r9, 63",
         "xor r8, r9",
@@ -1625,11 +1694,13 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "xor r14, r15",
         "sub r14, r15",
         "xor r15, rax",
+        // Adjust the initial value to allow for complement instead of negation
         "mov rax, r8",
         "and rax, r9",
         "mov rbx, r10",
         "and rbx, r11",
         "add rbx, rax",
+        // Digit 0 of u
         "xor ecx, ecx",
         "mov rax, [rsp+(18*8)]",
         "xor rax, r9",
@@ -1642,6 +1713,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rbx, rax",
         "mov [rsp+(18*8)], rbx",
         "adc rcx, rdx",
+        // Digit 1 of u
         "xor ebx, ebx",
         "mov rax, [rsp+(18*8)+8]",
         "xor rax, r9",
@@ -1654,6 +1726,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rcx, rax",
         "mov [rsp+(18*8)+8], rcx",
         "adc rbx, rdx",
+        // Digit 2 of u
         "xor ecx, ecx",
         "mov rax, [rsp+(18*8)+2*8]",
         "xor rax, r9",
@@ -1666,6 +1739,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rbx, rax",
         "mov [rsp+(18*8)+2*8], rbx",
         "adc rcx, rdx",
+        // Digit 3 of u
         "xor ebx, ebx",
         "mov rax, [rsp+(18*8)+3*8]",
         "xor rax, r9",
@@ -1678,6 +1752,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rcx, rax",
         "mov [rsp+(18*8)+3*8], rcx",
         "adc rbx, rdx",
+        // Digit 4 of u
         "xor ecx, ecx",
         "mov rax, [rsp+(18*8)+4*8]",
         "xor rax, r9",
@@ -1690,6 +1765,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rbx, rax",
         "mov [rsp+(18*8)+4*8], rbx",
         "adc rcx, rdx",
+        // Digit 5 of u
         "xor ebx, ebx",
         "mov rax, [rsp+(18*8)+5*8]",
         "xor rax, r9",
@@ -1702,6 +1778,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rcx, rax",
         "mov [rsp+(18*8)+5*8], rcx",
         "adc rbx, rdx",
+        // Digit 6 of u
         "xor ecx, ecx",
         "mov rax, [rsp+(18*8)+6*8]",
         "xor rax, r9",
@@ -1714,6 +1791,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rbx, rax",
         "mov [rsp+(18*8)+6*8], rbx",
         "adc rcx, rdx",
+        // Digit 7 of u
         "xor ebx, ebx",
         "mov rax, [rsp+(18*8)+7*8]",
         "xor rax, r9",
@@ -1726,6 +1804,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "add rcx, rax",
         "mov [rsp+(18*8)+7*8], rcx",
         "adc rbx, rdx",
+        // Digits 8 and 9 of u (top is unsigned)
         "mov rax, [rsp+(18*8)+8*8]",
         "xor rax, r9",
         "mov rcx, r9",
@@ -1742,6 +1821,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "mul r10",
         "add rbx, rax",
         "adc rdx, rcx",
+        // Modular reduction of u
         "mov rax, rdx",
         "shld rdx, rbx, 55",
         "sar rax, 63",
@@ -1777,6 +1857,8 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "mov [rsp+(18*8)+7*8], rcx",
         "adc rbx, rax",
         "mov [rsp+(18*8)+8*8], rbx",
+        // Further strict reduction ready for the output, which just means
+        // a conditional subtraction of p_521
         "xor eax, eax",
         "not rax",
         "mov r8, [rsp+(18*8)]",
@@ -1807,6 +1889,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "cmovc r14, [rsp+(18*8)+6*8]",
         "cmovc r15, [rsp+(18*8)+7*8]",
         "cmovc rbp, [rsp+(18*8)+8*8]",
+        // Store it back to the final output
         "mov rdi, QWORD PTR [rsp+(44*8)]",
         "mov [rdi], r8",
         "mov [rdi+8], r9",
@@ -1817,6 +1900,7 @@ pub unsafe extern "sysv64" fn bignum_inv_p521(z: *mut u64, x: *const u64) {
         "mov [rdi+6*8], r14",
         "mov [rdi+7*8], r15",
         "mov [rdi+8*8], rbp",
+        // Restore stack and registers
         "add rsp, 45*8",
         "pop r15",
         "pop r14",

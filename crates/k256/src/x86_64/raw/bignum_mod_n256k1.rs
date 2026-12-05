@@ -38,17 +38,24 @@
 pub unsafe extern "sysv64" fn bignum_mod_n256k1(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save extra registers
         "push rbx",
         "push r12",
         "push r13",
+        // If the input is already <= 3 words long, go to a trivial "copy" path
         "cmp rsi, 4",
         "jc 4f",
+        // Otherwise load the top 4 digits (top-down) and reduce k by 4
         "sub rsi, 4",
         "mov r11, [rdx+8*rsi+24]",
         "mov r10, [rdx+8*rsi+16]",
         "mov r9, [rdx+8*rsi+8]",
         "mov r8, [rdx+8*rsi]",
+        // Move x into another register to leave rdx free for multiplies
         "mov rcx, rdx",
+        // Reduce the top 4 digits mod n_256k1 (conditional subtraction of n_256k1).
+        // We add 2^256 - n_256k1 = [0; 1; 0x4551231950b75fc4; 0x402da1732fc9bebf];
+        // if this carries, value >= n_256k1 so keep the reduced value.
         "mov rax, 0x402da1732fc9bebf",
         "mov rbx, 0x4551231950b75fc4",
         "add r8, rax",
@@ -64,21 +71,30 @@ pub unsafe extern "sysv64" fn bignum_mod_n256k1(z: *mut u64, k: u64, x: *const u
         "sbb r9, rbx",
         "sbb r10, r12",
         "sbb r11, 0",
+        // Now do (k-4) iterations of 5->4 word modular reduction
         "test rsi, rsi",
         "jz 3f",
         "2:",
+        // Writing the input as z = 2^256 * m3 + rest, our quotient approximation is
+        // q = min(m3 + 1, 2^64 - 1). This is accurate because 2^256 - n_256k1 is
+        // only about 2^129, so the true quotient is m3 or m3 + 1.
         "mov rax, r11",
         "add rax, 1",
         "sbb rdx, rdx",
         "or rax, rdx",
         "mov rbx, rax",
+        // Load the next digit so current m to reduce = [m3;m2;m1;m0;d]
         "mov r12, [rcx+8*rsi-8]",
+        // Compensate m3 for 2^256 * q
         "sub r11, rbx",
+        // Compute [t3;t2;t1;t0] = q * (2^256 - n_256k1) = q * [0; 1; n1; n0]
+        // First multiply: q * n0
         "mov rax, 0x402da1732fc9bebf",
         "mul rbx",
         "mov r13, rdx",
         "add r12, rax",
         "adc r13, 0",
+        // Second multiply: q * n1
         "mov rax, 0x4551231950b75fc4",
         "mul rbx",
         "add r13, rax",
@@ -86,10 +102,15 @@ pub unsafe extern "sysv64" fn bignum_mod_n256k1(z: *mut u64, k: u64, x: *const u
         "add rdx, rbx",
         "mov eax, 0",
         "adc rax, 0",
+        // Add product to residue [m3;m2;m1;m0] (t0 already added to d)
         "add r8, r13",
         "adc r9, rdx",
         "adc r10, rax",
         "adc r11, 0",
+        // Now our top word m3 is either zero or all 1s. Use it for a masked
+        // addition of n_256k1, which we can do by a *subtraction* of
+        // 2^256 - n_256k1 from our portion. Compute all masks first since
+        // AND clears CF, which would break the sub/sbb borrow chain.
         "mov rax, 0x402da1732fc9bebf",
         "and rax, r11",
         "mov rdx, 0x4551231950b75fc4",
@@ -100,17 +121,20 @@ pub unsafe extern "sysv64" fn bignum_mod_n256k1(z: *mut u64, k: u64, x: *const u
         "sbb r8, rdx",
         "sbb r9, r13",
         "sbb r10, 0",
+        // Shuffle registers up and loop
         "mov r11, r10",
         "mov r10, r9",
         "mov r9, r8",
         "mov r8, r12",
         "dec rsi",
         "jnz 2b",
+        // Write back
         "3:",
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r13",
         "pop r12",
         "pop rbx",

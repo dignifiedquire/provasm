@@ -35,11 +35,13 @@
 pub unsafe extern "sysv64" fn bignum_sqr_4_8_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Result term 0
         "mov rax, [rsi]",
         "mul rax",
         "mov [rdi], rax",
         "mov rcx, rdx",
         "xor r8, r8",
+        // Result term 1
         "xor r9, r9",
         "mov rax, [rsi]",
         "mul QWORD PTR [rsi+8]",
@@ -50,6 +52,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_4_8_alt(z: *mut u64, x: *const u64) {
         "adc r8, rdx",
         "adc r9, 0",
         "mov [rdi+8], rcx",
+        // Result term 2
         "xor rcx, rcx",
         "mov rax, [rsi+8]",
         "mul rax",
@@ -65,6 +68,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_4_8_alt(z: *mut u64, x: *const u64) {
         "adc r9, rdx",
         "adc rcx, 0",
         "mov [rdi+16], r8",
+        // Result term 3
         "xor r8, r8",
         "mov rax, [rsi]",
         "mul QWORD PTR [rsi+24]",
@@ -83,6 +87,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_4_8_alt(z: *mut u64, x: *const u64) {
         "adc rcx, rdx",
         "adc r8, 0",
         "mov [rdi+24], r9",
+        // Result term 4
         "xor r9, r9",
         "mov rax, [rsi+8]",
         "mul QWORD PTR [rsi+24]",
@@ -98,6 +103,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_4_8_alt(z: *mut u64, x: *const u64) {
         "adc r8, rdx",
         "adc r9, 0",
         "mov [rdi+32], rcx",
+        // Result term 5
         "xor rcx, rcx",
         "mov rax, [rsi+16]",
         "mul QWORD PTR [rsi+24]",
@@ -108,13 +114,16 @@ pub unsafe extern "sysv64" fn bignum_sqr_4_8_alt(z: *mut u64, x: *const u64) {
         "adc r9, rdx",
         "adc rcx, 0",
         "mov [rdi+40], r8",
+        // Result term 6
         "xor r8, r8",
         "mov rax, [rsi+24]",
         "mul rax",
         "add r9, rax",
         "adc rcx, rdx",
         "mov [rdi+48], r9",
+        // Result term 7
         "mov [rdi+56], rcx",
+        // Return
         "ret",
     )
 }

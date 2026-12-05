@@ -48,11 +48,14 @@
 pub unsafe extern "sysv64" fn bignum_demont(k: u64, z: *mut u64, x: *const u64, m: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers
         "push rbx",
         "push rbp",
         "push r12",
+        // If k = 0 the whole operation is trivial
         "test rdi, rdi",
         "jz 8f",
+        // Compute word-level negated modular inverse w for m == m[0].
         "mov rax, [rcx]",
         "mov rbx, rax",
         "mov r8, rax",
@@ -77,6 +80,9 @@ pub unsafe extern "sysv64" fn bignum_demont(k: u64, z: *mut u64, x: *const u64, 
         "mov eax, 1",
         "add rax, rbx",
         "imul r8, rax",
+        // Initially just copy the input to the output. It would be a little more
+        // efficient but somewhat fiddlier to tweak the zeroth iteration below instead.
+        // After this we never use x again and can safely recycle RDX for muls
         "xor rbx, rbx",
         "2:",
         "mov rax, [rdx+8*rbx]",
@@ -84,6 +90,7 @@ pub unsafe extern "sysv64" fn bignum_demont(k: u64, z: *mut u64, x: *const u64, 
         "inc rbx",
         "cmp rbx, rdi",
         "jc 2b",
+        // Outer loop, just doing a standard Montgomery reduction on z
         "xor r9, r9",
         "3:",
         "mov r11, [rsi]",
@@ -112,9 +119,12 @@ pub unsafe extern "sysv64" fn bignum_demont(k: u64, z: *mut u64, x: *const u64, 
         "5:",
         "adc r10, 0",
         "mov [rsi+8*rbx-8], r10",
+        // End of outer loop.
         "inc r9",
         "cmp r9, rdi",
         "jc 3b",
+        // Now do a comparison of z with m to set a final correction mask
+        // indicating that z >= m and so we need to subtract m.
         "xor rbx, rbx",
         "mov r12, rdi",
         "6:",
@@ -125,6 +135,7 @@ pub unsafe extern "sysv64" fn bignum_demont(k: u64, z: *mut u64, x: *const u64, 
         "jnz 6b",
         "sbb rbp, rbp",
         "not rbp",
+        // Now do a masked subtraction of m for the final reduced result.
         "xor r11, r11",
         "xor rbx, rbx",
         "7:",

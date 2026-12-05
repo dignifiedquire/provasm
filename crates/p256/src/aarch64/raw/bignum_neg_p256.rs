@@ -34,21 +34,27 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_neg_p256(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the 4 digits of x
         "ldp x4, x5, [x1]",
         "ldp x6, x7, [x1, #16]",
+        // Set a bitmask p for the input being nonzero, so that we avoid doing
+        // -0 = p_256 and hence maintain strict modular reduction
         "orr x3, x4, x5",
         "orr x2, x6, x7",
         "orr x2, x2, x3",
         "cmp x2, #0",
         "csetm x2, ne",
+        // Mask the nontrivial words of p_256 = [n3;0;n1;-1] and subtract
         "subs x4, x2, x4",
         "and x3, x2, #0x00000000ffffffff",
         "sbcs x5, x3, x5",
         "sbcs x6, xzr, x6",
         "and x3, x2, #0xffffffff00000001",
         "sbc x7, x3, x7",
+        // Write back the result
         "stp x4, x5, [x0]",
         "stp x6, x7, [x0, #16]",
+        // Return
         "ret",
     )
 }

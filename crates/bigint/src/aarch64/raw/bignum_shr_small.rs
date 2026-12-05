@@ -42,7 +42,9 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_shr_small(k: u64, z: *mut u64, n: u64, x: *const u64, c: u64) -> u64 {
     core::arch::naked_asm!(
+        // Set default carry-in word to 0
         "mov x7, xzr",
+        // First, if p > n then pad output on the left with p-n zeros
         "cmp x2, x0",
         "bcs 3f",
         "2:",
@@ -50,15 +52,19 @@ pub unsafe extern "C" fn bignum_shr_small(k: u64, z: *mut u64, n: u64, x: *const
         "str xzr, [x1, x0, lsl #3]",
         "cmp x2, x0",
         "bcc 2b",
+        // We now know that p <= n. If in fact p < n let carry word = x[p] instead of 0
         "3:",
         "beq 4f",
         "ldr x7, [x3, x0, lsl #3]",
         "4:",
+        // Set up negated version of the shift and shift b in preparation.
+        // Use a mask for nonzero shift to fake 64-bit left shift in zero case
         "neg x5, x4",
         "lsl x7, x7, x5",
         "ands xzr, x4, #63",
         "csetm x8, ne",
         "and x7, x7, x8",
+        // Now the main loop
         "cbz x0, 6f",
         "5:",
         "sub x0, x0, #1",
@@ -69,6 +75,7 @@ pub unsafe extern "C" fn bignum_shr_small(k: u64, z: *mut u64, n: u64, x: *const
         "and x7, x7, x8",
         "str x6, [x1, x0, lsl #3]",
         "cbnz x0, 5b",
+        // Return top word, shifted back to be a modulus
         "6:",
         "lsr x0, x7, x5",
         "ret",

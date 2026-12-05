@@ -47,14 +47,20 @@
 pub unsafe extern "sysv64" fn bignum_shl_small(k: u64, z: *mut u64, n: u64, x: *const u64, c: u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // First clamp the input size n := min(p,n) since we can never need to read
+        // past the p'th term of the input to generate p-digit output.
         "cmp rdi, rdx",
         "cmovc rdx, rdi",
+        // Initialize "previous word" carry b to zero and main index i also to zero.
+        // Then just skip the main loop if n = 0
         "xor rax, rax",
         "xor r11, r11",
         "test rdx, rdx",
         "jz 3f",
+        // Reshuffle registers to put the shift count into CL
         "mov r9, rcx",
         "mov rcx, r8",
+        // Now the main loop
         "2:",
         "mov r10, [r9+8*r11]",
         "mov r8, r10",
@@ -64,9 +70,12 @@ pub unsafe extern "sysv64" fn bignum_shl_small(k: u64, z: *mut u64, n: u64, x: *
         "inc r11",
         "cmp r11, rdx",
         "jc 2b",
+        // Shift the top word correspondingly. Using shld one more time is easier
+        // than carefully producing a complementary shift with care over the zero case
         "xor r10, r10",
         "shld r10, rax, cl",
         "mov rax, r10",
+        // If we are at the end, finish, otherwise write carry word then zeros
         "3:",
         "cmp r11, rdi",
         "jnc 5f",
@@ -80,6 +89,7 @@ pub unsafe extern "sysv64" fn bignum_shl_small(k: u64, z: *mut u64, n: u64, x: *
         "inc r11",
         "cmp r11, rdi",
         "jc 4b",
+        // Return, with RAX = b as the top word
         "5:",
         "ret",
     )

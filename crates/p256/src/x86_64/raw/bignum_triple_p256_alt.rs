@@ -40,6 +40,8 @@
 pub unsafe extern "sysv64" fn bignum_triple_p256_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // First do the multiplication by 3, getting z = [h; d3; ...; d0]
+        // but immediately form the quotient estimate q = h + 1
         "mov ecx, 3",
         "mov rax, [rsi]",
         "mul rcx",
@@ -58,8 +60,15 @@ pub unsafe extern "sysv64" fn bignum_triple_p256_alt(z: *mut u64, x: *const u64)
         "mov rax, [rsi+24]",
         "mul rcx",
         "add r11, rax",
+        // For this limited range a simple quotient estimate of q = h + 1 works, where
+        // h = floor(z / 2^256). Then -p_256 <= z - q * p_256 < p_256, so we just need
+        // to subtract q * p_256 and then if that's negative, add back p_256.
         "mov ecx, 1",
         "adc rcx, rdx",
+        // Now compute the initial pre-reduced result z - p_256 * q
+        // = z - (2^256 - 2^224 + 2^192 + 2^96 - 1) * q
+        // = z - 2^192 * 0xffffffff00000001 * q - 2^64 * 0x0000000100000000 * q + q
+        // Since q is small just use q<<32 for 0x0000000100000000 * q.
         "mov rax, 0xffffffff00000001",
         "mul rcx",
         "mov rsi, rcx",
@@ -70,7 +79,10 @@ pub unsafe extern "sysv64" fn bignum_triple_p256_alt(z: *mut u64, x: *const u64)
         "sbb r10, 0",
         "sbb r11, rax",
         "sbb rcx, rdx",
+        // q is now effectively the top word of the 5-digit result; this step
+        // compensates for q = h + 1
         "dec rcx",
+        // Use that as a bitmask for a masked addition of p_256 and write back
         "mov eax, 0x00000000ffffffff",
         "and rax, rcx",
         "xor edx, edx",

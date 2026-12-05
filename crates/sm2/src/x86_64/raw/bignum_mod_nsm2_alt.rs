@@ -38,16 +38,21 @@
 pub unsafe extern "sysv64" fn bignum_mod_nsm2_alt(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save extra registers
         "push rbx",
         "push r12",
+        // If the input is already <= 3 words long, go to a trivial "copy" path
         "cmp rsi, 4",
         "jc 4f",
+        // Otherwise load the top 4 digits (top-down) and reduce k by 4
         "sub rsi, 4",
         "mov r11, [rdx+8*rsi+24]",
         "mov r10, [rdx+8*rsi+16]",
         "mov r9, [rdx+8*rsi+8]",
         "mov r8, [rdx+8*rsi]",
+        // Move x into another register to leave rdx free for multiplies and use of n3
         "mov rcx, rdx",
+        // Reduce the top 4 digits mod n_sm2 (a conditional subtraction of n_sm2)
         "mov rax, 0xac440bf6c62abedd",
         "mov rbx, 0x8dfc2094de39fad4",
         "mov rdx, 0x0000000100000000",
@@ -64,9 +69,13 @@ pub unsafe extern "sysv64" fn bignum_mod_nsm2_alt(z: *mut u64, k: u64, x: *const
         "sbb r9, rbx",
         "sbb r10, 0",
         "sbb r11, rdx",
+        // Now do (k-4) iterations of 5->4 word modular reduction
         "test rsi, rsi",
         "jz 3f",
         "2:",
+        // Writing the input, with the new zeroth digit implicitly appended, as
+        // z = 2^256 * m3 + 2^192 * m2 + t, our intended quotient approximation is
+        // MIN ((m3 * (1 + 2^32 + 2^64) + m2 + 2^64) >> 64) (2^64 - 1)
         "mov r12, r10",
         "mov ebx, 1",
         "add r12, r11",
@@ -76,7 +85,9 @@ pub unsafe extern "sysv64" fn bignum_mod_nsm2_alt(z: *mut u64, k: u64, x: *const
         "shr r12, 32",
         "add rbx, r12",
         "sbb rbx, 0",
+        // Load the next digit so current m to reduce = [m3;m2;m1;m0;d]
         "mov r12, [rcx+8*rsi-8]",
+        // Now form [m3;m2;m1;m0;d] = m - q * n_sm2
         "sub r11, rbx",
         "mov rax, 0xac440bf6c62abedd",
         "mul rbx",
@@ -95,6 +106,9 @@ pub unsafe extern "sysv64" fn bignum_mod_nsm2_alt(z: *mut u64, k: u64, x: *const
         "mul rbx",
         "add r10, rax",
         "adc r11, rdx",
+        // Now our top word m3 is either zero or all 1s. Use it for a masked
+        // addition of n_sm2, which we can do by a *subtraction* of
+        // 2^256 - n_sm2 from our portion
         "mov rax, 0xac440bf6c62abedd",
         "and rax, r11",
         "mov rbx, 0x8dfc2094de39fad4",
@@ -105,17 +119,20 @@ pub unsafe extern "sysv64" fn bignum_mod_nsm2_alt(z: *mut u64, k: u64, x: *const
         "sbb r8, rbx",
         "sbb r9, 0",
         "sbb r10, rdx",
+        // Now shuffle registers up and loop
         "mov r11, r10",
         "mov r10, r9",
         "mov r9, r8",
         "mov r8, r12",
         "dec rsi",
         "jnz 2b",
+        // Write back
         "3:",
         "mov [rdi], r8",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",
         "mov [rdi+24], r11",
+        // Restore registers and return
         "pop r12",
         "pop rbx",
         "ret",

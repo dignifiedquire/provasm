@@ -36,13 +36,16 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_n256k1(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // If the input is already <= 3 words long, go to a trivial "copy" path
         "cmp x1, #4",
         "bcc 4f",
+        // Otherwise load the top 4 digits (top-down) and reduce k by 4
         "sub x1, x1, #4",
         "lsl x7, x1, #3",
         "add x7, x7, x2",
         "ldp x5, x6, [x7, #16]",
         "ldp x3, x4, [x7]",
+        // Load the two complicated words of 2^256 - n_256k1 = [0; 1; n1; n0]
         "movz x12, #0xbebf",
         "movk x12, #0x2fc9, lsl #16",
         "movk x12, #0xa173, lsl #32",
@@ -51,6 +54,7 @@ pub unsafe extern "C" fn bignum_mod_n256k1(z: *mut u64, k: u64, x: *const u64) {
         "movk x13, #0x50b7, lsl #16",
         "movk x13, #0x2319, lsl #32",
         "movk x13, #0x4551, lsl #48",
+        // Reduce the top 4 digits mod n_256k1 (a conditional subtraction of n_256k1)
         "adds x7, x3, x12",
         "adcs x8, x4, x13",
         "mov x11, #1",
@@ -60,10 +64,15 @@ pub unsafe extern "C" fn bignum_mod_n256k1(z: *mut u64, k: u64, x: *const u64) {
         "csel x4, x4, x8, cc",
         "csel x5, x5, x9, cc",
         "csel x6, x6, x10, cc",
+        // Now do (k-4) iterations of 5->4 word modular reduction
         "cbz x1, 3f",
         "2:",
+        // Writing the input as z = 2^256 * m3 + rest, our quotient approximation is
+        // q = min(m3 + 1, 2^64 - 1). This is accurate because 2^256 - n_256k1 is
+        // only about 2^129, so the true quotient is m3 or m3 + 1.
         "adds x14, x6, #1",
         "csinv x14, x14, xzr, cc",
+        // [t3;t2;t1;t0] = q * (2^256 - n_256k1) = q * [0; 1; n1; n0]
         "mul x7, x12, x14",
         "mul x8, x13, x14",
         "umulh x9, x12, x14",
@@ -72,14 +81,20 @@ pub unsafe extern "C" fn bignum_mod_n256k1(z: *mut u64, k: u64, x: *const u64) {
         "adc x9, x9, xzr",
         "adds x9, x9, x14",
         "adc x10, xzr, xzr",
+        // Compensate for 2^256 * q
         "sub x6, x6, x14",
+        // Decrement k and load the next digit (note that d aliases to q)
         "sub x1, x1, #1",
         "ldr x14, [x2, x1, lsl #3]",
+        // [t4;t3;t2;t1;t0] = [m3;m2;m1;m0;d] - q * n_256k1
         "adds x7, x14, x7",
         "adcs x8, x3, x8",
         "adcs x9, x4, x9",
         "adcs x10, x5, x10",
         "adc x11, x6, xzr",
+        // Now our top word t4 is either zero or all 1s. Use it for a masked
+        // addition of n_256k1, which we can do by a *subtraction* of
+        // 2^256 - n_256k1 from our portion, re-using the constants
         "and x14, x11, x12",
         "subs x3, x7, x14",
         "and x14, x11, x13",
@@ -88,10 +103,12 @@ pub unsafe extern "C" fn bignum_mod_n256k1(z: *mut u64, k: u64, x: *const u64) {
         "sbcs x5, x9, x14",
         "sbc x6, x10, xzr",
         "cbnz x1, 2b",
+        // Finally write back [m3;m2;m1;m0] and return
         "3:",
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",
+        // Short case: just copy the input with zero-padding
         "4:",
         "mov x3, xzr",
         "mov x4, xzr",

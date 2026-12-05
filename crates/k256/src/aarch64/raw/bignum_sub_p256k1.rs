@@ -36,6 +36,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sub_p256k1(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
+        // First just subtract the numbers as [d3; d2; d1; d0] = x - y,
+        // with the inverted carry flag meaning CF <=> x >= y.
         "ldp x5, x6, [x1]",
         "ldp x4, x3, [x2]",
         "subs x5, x5, x4",
@@ -44,13 +46,18 @@ pub unsafe extern "C" fn bignum_sub_p256k1(z: *mut u64, x: *const u64, y: *const
         "ldp x4, x3, [x2, #16]",
         "sbcs x7, x7, x4",
         "sbcs x8, x8, x3",
+        // Now if x < y we want to add back p_256k1, which staying within 4 digits
+        // means subtracting 4294968273, since p_256k1 = 2^256 - 4294968273.
+        // Let c be that constant 4294968273 when x < y, zero otherwise.
         "mov x4, #977",
         "orr x3, x4, #0x100000000",
         "csel x3, x3, xzr, cc",
+        // Now correct by adding masked p_256k1, i.e. subtracting c
         "subs x5, x5, x3",
         "sbcs x6, x6, xzr",
         "sbcs x7, x7, xzr",
         "sbc x8, x8, xzr",
+        // Store the result
         "stp x5, x6, [x0]",
         "stp x7, x8, [x0, #16]",
         "ret",

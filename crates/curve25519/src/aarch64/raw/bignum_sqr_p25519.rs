@@ -31,6 +31,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sqr_p25519(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // First just a near-clone of bignum_sqr_4_8 to get the square, using
+        // different registers to collect full product without writeback.
         "ldp x10, x11, [x1]",
         "ldp x12, x13, [x1, #16]",
         "umull x2, w10, w10",
@@ -121,6 +123,13 @@ pub unsafe extern "C" fn bignum_sqr_p25519(z: *mut u64, x: *const u64) {
         "sbcs x7, x7, x14",
         "adcs x8, x8, x16",
         "adc x9, x9, x16",
+        // Now we have the full 8-digit product 2^256 * h + l where
+        // h = [u7,u6,u5,u4] and l = [u3,u2,u1,u0]
+        // and this is == 38 * h + l (mod p_25519).
+        // We do the 38 * h + l using 32-bit multiplies avoiding umulh,
+        // and pre-estimate and feed in the next-level quotient
+        // q = h + 1 where h = an early version of the high 255 bits.
+        // We add 2^255 * h - 19 * (h + 1), so end up offset by 2^255.
         "mov x10, #38",
         "umull x12, w6, w10",
         "add x12, x12, w2, uxtw",
@@ -159,6 +168,8 @@ pub unsafe extern "C" fn bignum_sqr_p25519(z: *mut u64, x: *const u64) {
         "lsl x11, x13, #63",
         "eor x5, x5, x11",
         "adc x5, x5, x10",
+        // Now we correct by a final 2^255-19 if the top bit is clear
+        // meaning that the "real" pre-reduced result is negative.
         "mov x10, #19",
         "tst x5, #0x8000000000000000",
         "csel x10, x10, xzr, pl",
@@ -167,6 +178,7 @@ pub unsafe extern "C" fn bignum_sqr_p25519(z: *mut u64, x: *const u64) {
         "sbcs x4, x4, xzr",
         "sbc x5, x5, xzr",
         "and x5, x5, #~0x8000000000000000",
+        // Write back result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

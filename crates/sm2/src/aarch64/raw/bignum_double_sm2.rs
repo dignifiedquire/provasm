@@ -34,6 +34,8 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_double_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Double the input number as 2 * x = c + [d3; d2; d1; d0]
+        // It's worth considering doing this with extr...63 instead
         "ldp x2, x3, [x1]",
         "ldp x4, x5, [x1, #16]",
         "adds x2, x2, x2",
@@ -41,6 +43,7 @@ pub unsafe extern "C" fn bignum_double_sm2(z: *mut u64, x: *const u64) {
         "adcs x4, x4, x4",
         "adcs x5, x5, x5",
         "adc x6, xzr, xzr",
+        // Subtract p_sm2 to give 2 * x - p_sm2 = c + [n3; n2; n1; n0]
         "subs x7, x2, #0xffffffffffffffff",
         "mov x8, #0xffffffff00000000",
         "sbcs x8, x3, x8",
@@ -48,10 +51,13 @@ pub unsafe extern "C" fn bignum_double_sm2(z: *mut u64, x: *const u64) {
         "mov x10, #0xfffffffeffffffff",
         "sbcs x10, x5, x10",
         "sbcs x6, x6, xzr",
+        // Now CF is set (because of inversion) if 2 * x >= p_sm2, in which case the
+        // correct result is [n3; n2; n1; n0], otherwise [d3; d2; d1; d0]
         "csel x2, x2, x7, cc",
         "csel x3, x3, x8, cc",
         "csel x4, x4, x9, cc",
         "csel x5, x5, x10, cc",
+        // Store the result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

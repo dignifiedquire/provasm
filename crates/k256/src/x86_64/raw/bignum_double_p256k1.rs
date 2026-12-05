@@ -37,6 +37,8 @@
 pub unsafe extern "sysv64" fn bignum_double_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the inputs and double top-down as z = 2^256 * c + [d3;d2;d1;d0]
+        // While doing this, create an AND dd of [d3;d2;d1] to condense comparison
         "mov r10, [rsi+24]",
         "mov rdx, r10",
         "mov r9, [rsi+16]",
@@ -50,12 +52,16 @@ pub unsafe extern "sysv64" fn bignum_double_p256k1(z: *mut u64, x: *const u64) {
         "shld r8, rcx, 1",
         "and rax, r8",
         "shl rcx, 1",
+        // Decide whether z >= p_256k1 <=> z + 4294968273 >= 2^256.
+        // For the lowest word use d0 + 4294968273 >= 2^64 <=> ~4294968273 < d0
         "mov rsi, ~4294968273",
         "cmp rsi, rcx",
         "adc rax, 0",
         "adc rdx, 0",
+        // Now c <> 0 <=> z >= p_256k1, so mask the constant l accordingly
         "not rsi",
         "cmovz rsi, rdx",
+        // If z >= p_256k1 do z := z - p_256k1, i.e. add l in 4 digits
         "add rcx, rsi",
         "mov [rdi], rcx",
         "adc r8, 0",

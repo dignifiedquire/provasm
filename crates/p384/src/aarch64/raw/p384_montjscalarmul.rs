@@ -70,7 +70,10 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "stp x23, x24, [sp, #-16]!",
         "stp x25, x30, [sp, #-16]!",
         "sub sp, sp, #(55*48+0)",
+        // Preserve the "res" input argument; others get processed early.
         "mov x25, x0",
+        // Reduce the input scalar mod n_384, i.e. conditionally subtract n_384.
+        // Store it to "scalarb".
         "ldp x3, x4, [x1]",
         "movz x15, #0x2973",
         "movk x15, #0xccc5, lsl #16",
@@ -101,6 +104,7 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "stp x3, x4, [sp, #(0*48)]",
         "stp x5, x6, [sp, #(0*48)+16]",
         "stp x7, x8, [sp, #(0*48)+32]",
+        // Set the tab[0] table entry to the input point = 1 * P
         "ldp x10, x11, [x2]",
         "stp x10, x11, [sp, #(7*48)]",
         "ldp x12, x13, [x2, #16]",
@@ -119,6 +123,7 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "stp x12, x13, [sp, #(7*48)+112]",
         "ldp x14, x15, [x2, #128]",
         "stp x14, x15, [sp, #(7*48)+128]",
+        // Compute and record tab[1] = 2 * p, ..., tab[15] = 16 * P
         "add x0, sp, #(7*48)+(3*48)*1",
         "add x1, sp, #(7*48)",
         "bl 4f",
@@ -171,6 +176,16 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "add x0, sp, #(7*48)+(3*48)*15",
         "add x1, sp, #(7*48)+(3*48)*7",
         "bl 4f",
+        // Add the recoding constant sum_i(16 * 32^i) to the scalar to allow signed
+        // digits. The digits of the constant, in lowest-to-highest order, are as
+        // follows; they are generated dynamically since none is a simple ARM load.
+        //
+        // 0x0842108421084210
+        // 0x1084210842108421
+        // 0x2108421084210842
+        // 0x4210842108421084
+        // 0x8421084210842108
+        // 0x0842108421084210
         "ldp x0, x1, [sp, #(0*48)]",
         "ldp x2, x3, [sp, #(0*48)+16]",
         "ldp x4, x5, [sp, #(0*48)+32]",
@@ -189,6 +204,8 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "lsr x8, x8, #4",
         "adcs x5, x5, x8",
         "cset x6, cs",
+        // Record the top bitfield then shift the whole scalar left 4 bits
+        // to align the top of the next bitfield with the MSB (bits 379..383).
         "extr x22, x6, x5, #60",
         "extr x5, x5, x4, #60",
         "extr x4, x4, x3, #60",
@@ -199,6 +216,9 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "stp x0, x1, [sp, #(0*48)]",
         "stp x2, x3, [sp, #(0*48)+16]",
         "stp x4, x5, [sp, #(0*48)+32]",
+        // Initialize the accumulator to the corresponding entry using constant-time
+        // lookup in the table. This top digit, uniquely, is not recoded so there is
+        // no sign adjustment to make.
         "mov x0, xzr",
         "mov x1, xzr",
         "mov x2, xzr",
@@ -692,6 +712,9 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "stp x14, x15, [sp, #(1*48)+112]",
         "stp x16, x17, [sp, #(1*48)+128]",
         "mov x24, #380",
+        // Main loop over size-5 bitfields: double 5 times then add signed digit
+        // At each stage we shift the scalar left by 5 bits so we can simply pick
+        // the top 5 bits as the bitfield, saving some fiddle over indexing.
         "2:",
         "sub x24, x24, #5",
         "add x0, sp, #(1*48)",
@@ -709,6 +732,7 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "add x0, sp, #(1*48)",
         "add x1, sp, #(1*48)",
         "bl 4f",
+        // Choose the bitfield and adjust it to sign and magnitude
         "ldp x0, x1, [sp, #(0*48)]",
         "ldp x2, x3, [sp, #(0*48)+16]",
         "ldp x4, x5, [sp, #(0*48)+32]",
@@ -725,6 +749,7 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "subs x22, x22, #16",
         "cset x23, lo",
         "cneg x22, x22, lo",
+        // Conditionally select the table entry tab[i-1] = i * P in constant time
         "mov x0, xzr",
         "mov x1, xzr",
         "mov x2, xzr",
@@ -1208,6 +1233,9 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "csel x16, x20, x16, eq",
         "csel x17, x21, x17, eq",
         "add x19, x19, #(3*48)",
+        // Store it to "tabent" with the y coordinate optionally negated.
+        // This is done carefully to give coordinates < p_384 even in
+        // the degenerate case y = 0 (when z = 0 for points on the curve).
         "stp x0, x1, [sp, #(4*48)]",
         "stp x2, x3, [sp, #(4*48)+16]",
         "stp x4, x5, [sp, #(4*48)+32]",
@@ -1240,11 +1268,14 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "stp x6, x7, [sp, #(4*48)+48]",
         "stp x8, x9, [sp, #(4*48)+64]",
         "stp x10, x11, [sp, #(4*48)+80]",
+        // Add to the accumulator
         "add x0, sp, #(1*48)",
         "add x1, sp, #(1*48)",
         "add x2, sp, #(4*48)",
         "bl 3f",
         "cbnz x24, 2b",
+        // That's the end of the main loop, and we just need to copy the
+        // result in "acc" to the output.
         "ldp x0, x1, [sp, #(1*48)]",
         "stp x0, x1, [x25]",
         "ldp x0, x1, [sp, #(1*48)+16]",
@@ -1263,12 +1294,14 @@ pub unsafe extern "C" fn p384_montjscalarmul(res: *mut u64, scalar: *const u64, 
         "stp x0, x1, [x25, #112]",
         "ldp x0, x1, [sp, #(1*48)+128]",
         "stp x0, x1, [x25, #128]",
+        // Restore stack and registers and return
         "add sp, sp, #(55*48+0)",
         "ldp x25, x30, [sp], #16",
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",
         "ldp x19, x20, [sp], #16",
         "ret",
+        // Local copies of subroutines, complete clones at the moment
         "3:",
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",

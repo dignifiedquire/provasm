@@ -50,10 +50,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn secp256k1_jadd_alt(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
+        // Make room on stack for temporary variables
+        // Move the input arguments to stable places
         "sub sp, sp, #(32*7+0)",
         "mov x15, x0",
         "mov x16, x1",
         "mov x17, x2",
+        // Main code, just a sequence of basic field operations
         "ldp x2, x3, [x16, #(2*32)]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -1685,6 +1688,10 @@ pub unsafe extern "C" fn secp256k1_jadd_alt(p3: *mut u64, p1: *const u64, p2: *c
         "sbc x8, x8, xzr",
         "stp x5, x6, [sp, #(32*4)]",
         "stp x7, x8, [sp, #(32*4)+16]",
+        // Load in the z coordinates of the inputs to check for P1 = 0 and P2 = 0
+        // The condition codes get set by a comparison (P2 != 0) - (P1 != 0)
+        // So "HI" <=> CF /\ ~ZF <=> P1 = 0 /\ ~(P2 = 0)
+        // and "LO" <=> ~CF <=> ~(P1 = 0) /\ P2 = 0
         "ldp x0, x1, [x16, #(2*32)]",
         "ldp x2, x3, [x16, #(2*32)+16]",
         "orr x12, x0, x1",
@@ -1700,6 +1707,7 @@ pub unsafe extern "C" fn secp256k1_jadd_alt(p3: *mut u64, p1: *const u64, p2: *c
         "cmp x13, xzr",
         "cset x13, ne",
         "cmp x13, x12",
+        // Multiplex the outputs accordingly, re-using the z's in registers
         "ldp x8, x9, [sp, #(32*5)]",
         "csel x8, x0, x8, lo",
         "csel x9, x1, x9, lo",
@@ -1738,12 +1746,14 @@ pub unsafe extern "C" fn secp256k1_jadd_alt(p3: *mut u64, p1: *const u64, p2: *c
         "ldp x12, x13, [x17, #32+16]",
         "csel x6, x12, x6, hi",
         "csel x7, x13, x7, hi",
+        // Finally store back the multiplexed values
         "stp x0, x1, [x15, #0]",
         "stp x2, x3, [x15, #0+16]",
         "stp x4, x5, [x15, #32]",
         "stp x6, x7, [x15, #32+16]",
         "stp x8, x9, [x15, #(2*32)]",
         "stp x10, x11, [x15, #(2*32)+16]",
+        // Restore stack and return
         "add sp, sp, #(32*7+0)",
         "ret",
     )

@@ -42,10 +42,14 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_optsub(k: u64, z: *mut u64, x: *const u64, p: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
+        // if k = 0 do nothing. This is also the right top carry in X0
         "cbz x0, 3f",
+        // Convert p into a strict bitmask (same register in fact)
         "cmp x3, xzr",
         "csetm x3, ne",
+        // Set i = 0 *and* make sure initial ~CF = 0
         "subs x7, xzr, xzr",
+        // Main loop
         "2:",
         "ldr x5, [x2, x7]",
         "ldr x6, [x4, x7]",
@@ -55,6 +59,7 @@ pub unsafe extern "C" fn bignum_optsub(k: u64, z: *mut u64, x: *const u64, p: u6
         "add x7, x7, #8",
         "sub x0, x0, #1",
         "cbnz x0, 2b",
+        // Return (non-inverted) carry flag
         "cset x0, cc",
         "3:",
         "ret",

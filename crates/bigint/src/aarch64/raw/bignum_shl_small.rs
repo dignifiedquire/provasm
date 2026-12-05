@@ -45,14 +45,21 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_shl_small(k: u64, z: *mut u64, n: u64, x: *const u64, c: u64) -> u64 {
     core::arch::naked_asm!(
+        // First clamp the input size n := min(p,n) since we can never need to read
+        // past the p'th term of the input to generate p-digit output.
         "cmp x2, x0",
         "csel x2, x0, x2, cs",
+        // Initialize counter i and "previous word" carry b to zero
+        // and skip main loop if n = 0
         "mov x7, xzr",
         "mov x10, xzr",
         "cbz x2, 3f",
+        // Set up a mask for nonzero shift and a negated version of the shift.
+        // Note that all basic word-level shifts are predictably masked to 6 bits.
         "ands xzr, x4, #63",
         "csetm x8, ne",
         "neg x5, x4",
+        // Now the main loop
         "2:",
         "ldr x9, [x3, x10, lsl #3]",
         "lsl x6, x9, x4",
@@ -63,6 +70,7 @@ pub unsafe extern "C" fn bignum_shl_small(k: u64, z: *mut u64, n: u64, x: *const
         "add x10, x10, #1",
         "cmp x10, x2",
         "bcc 2b",
+        // If we are at the end, finish, otherwise write carry word then zeros
         "3:",
         "cmp x10, x0",
         "bcs 5f",
@@ -76,6 +84,7 @@ pub unsafe extern "C" fn bignum_shl_small(k: u64, z: *mut u64, n: u64, x: *const
         "add x10, x10, #1",
         "cmp x10, x0",
         "bcc 4b",
+        // Return top word
         "5:",
         "mov x0, x7",
         "ret",

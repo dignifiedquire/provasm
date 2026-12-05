@@ -39,12 +39,15 @@
 pub unsafe extern "sysv64" fn bignum_cmul_p521(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save additional registers to use
         "push rbx",
         "push rbp",
         "push r12",
         "push r13",
+        // Shuffle inputs (since we want the multiplier in rdx)
         "mov rcx, rdx",
         "mov rdx, rsi",
+        // Multiply as [d9; ...; d0] = c * x.
         "mulx r8, rsi, [rcx]",
         "mulx r9, rax, [rcx+8]",
         "add r8, rax",
@@ -63,6 +66,11 @@ pub unsafe extern "sysv64" fn bignum_cmul_p521(z: *mut u64, c: u64, x: *const u6
         "mulx rcx, rax, [rcx+64]",
         "adc r13, rax",
         "adc rcx, 0",
+        // Create an AND "dd" of digits d7,...,d1, a computation we hope will
+        // get nicely interleaved with the multiplication chain above.
+        // From the point of view of architectural dependencies we have to
+        // bunch it up here since AND destroys the flags and we overwrite the
+        // register used as a stage temporary variable for the multiplications.
         "mov rax, r8",
         "and rax, r9",
         "and rax, r10",
@@ -70,14 +78,26 @@ pub unsafe extern "sysv64" fn bignum_cmul_p521(z: *mut u64, c: u64, x: *const u6
         "and rax, rbx",
         "and rax, rbp",
         "and rax, r12",
+        // Extract the high part h==d9 and mask off the low part l = [d8;d7;...;d0]
+        // but stuff d8 with 1 bits at the left to ease a comparison below
         "shld rcx, r13, 55",
         "or r13, ~0x1FF",
+        // Decide whether h + l >= p_521 <=> h + l + 1 >= 2^521. Since this can only
+        // happen if digits d7,...d1 are all 1s, we use the AND of them "dd" to
+        // condense the carry chain, and since we stuffed 1 bits into d8 we get
+        // the result in CF without an additional comparison. Hereafter we use c = 0.
+        // Since x was assumed reduced, h cannot be maximal, so the "lea" is safe,
+        // i.e. does not carry or wrap round.
         "lea rdx, [rcx+1]",
         "add rdx, rsi",
         "mov edx, 0",
         "adc rax, rdx",
         "mov rax, r13",
         "adc rax, rdx",
+        // Now if CF is set we want (h + l) - p_521 = (h + l + 1) - 2^521
+        // while otherwise we want just h + l. So mask h + l + CF to 521 bits.
+        // This masking also gets rid of the stuffing with 1s we did above.
+        // Write back the digits as they are generated.
         "adc rsi, rcx",
         "mov [rdi], rsi",
         "adc r8, rdx",
@@ -97,6 +117,7 @@ pub unsafe extern "sysv64" fn bignum_cmul_p521(z: *mut u64, c: u64, x: *const u6
         "adc r13, rdx",
         "and r13, 0x1FF",
         "mov [rdi+64], r13",
+        // Restore registers and return
         "pop r13",
         "pop r12",
         "pop rbp",

@@ -43,9 +43,13 @@
 pub unsafe extern "sysv64" fn bignum_clz(k: u64, x: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Initialize the index i and also prepare default return value of 0 (i = rax)
         "xor rax, rax",
+        // If the bignum is zero-length, just return 0
         "test rdi, rdi",
         "jz 3f",
+        // Use w = a[i-1] to store nonzero words in a bottom-up sweep
+        // Set the initial default to be as if we had a 11...11 word directly below
         "mov rdx, -1",
         "xor r8, r8",
         "2:",
@@ -56,6 +60,10 @@ pub unsafe extern "sysv64" fn bignum_clz(k: u64, x: *const u64) -> u64 {
         "cmovnz rdx, rcx",
         "cmp r8, rdi",
         "jnz 2b",
+        // Now w = a[i-1] is the highest nonzero word, or in the zero case the
+        // default of the "extra" 11...11 = a[0-1]. We now want 64*(k - i) + clz(w) =
+        // 64*(k - i) + (63 - bsr(w)). Note that this code does not rely on the
+        // behavior of the bsr instruction for zero inputs, where it is undefined
         "sub rdi, rax",
         "shl rdi, 6",
         "bsr rax, rdx",

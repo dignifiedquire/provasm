@@ -35,15 +35,20 @@
 pub unsafe extern "sysv64" fn bignum_sqr_4_8(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbp",
         "push r12",
         "push r13",
+        // Set up an initial window [d6;...d1] = [23;03;01]
         "mov rdx, [rsi]",
         "mulx r9, r8, [rsi+8]",
         "mulx r11, r10, [rsi+24]",
         "mov rdx, [rsi+16]",
         "mulx r13, r12, [rsi+24]",
+        // Clear our zero register, and also initialize the flags for the carry chain
         "xor ebp, ebp",
+        // Chain in the addition of 02 + 12 + 13 to that window (no carry-out possible)
+        // This gives all the "heterogeneous" terms of the squaring ready to double
         "mulx rcx, rax, [rsi]",
         "adcx r9, rax",
         "adox r10, rcx",
@@ -57,7 +62,16 @@ pub unsafe extern "sysv64" fn bignum_sqr_4_8(z: *mut u64, x: *const u64) {
         "adcx r12, rbp",
         "adox r13, rbp",
         "adcx r13, rbp",
+        // In principle this is otiose as CF and OF carries are absorbed at this point
+        // However it seems helpful for the OOO engine to be told it's a fresh start
         "xor ebp, ebp",
+        // Double and add to the 00 + 11 + 22 + 33 terms
+        //
+        // We could use shift-double but this seems tidier and in larger squarings
+        // it was actually more efficient. I haven't experimented with this small
+        // case to see how much that matters. Note: the writeback here is sprinkled
+        // into the sequence in such a way that things still work if z = x, i.e. if
+        // the output overwrites the input buffer and beyond.
         "mov rdx, [rsi]",
         "mulx rdx, rax, rdx",
         "mov [rdi], rax",
@@ -88,6 +102,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_4_8(z: *mut u64, x: *const u64) {
         "adcx rdx, rbp",
         "adox rdx, rbp",
         "mov [rdi+56], rdx",
+        // Restore saved registers and return
         "pop r13",
         "pop r12",
         "pop rbp",

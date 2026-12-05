@@ -53,6 +53,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_bigendian_6(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // 0 and 5 words
         "ldrb w2, [x1, #7]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #6]",
@@ -87,6 +88,7 @@ pub unsafe extern "C" fn bignum_bigendian_6(z: *mut u64, x: *const u64) {
         "extr x4, x2, x4, #8",
         "str x3, [x0, #40]",
         "str x4, [x0]",
+        // 1 and 4 words
         "ldrb w2, [x1, #15]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #14]",
@@ -121,6 +123,7 @@ pub unsafe extern "C" fn bignum_bigendian_6(z: *mut u64, x: *const u64) {
         "extr x4, x2, x4, #8",
         "str x3, [x0, #32]",
         "str x4, [x0, #8]",
+        // 2 and 3 words
         "ldrb w2, [x1, #23]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #22]",

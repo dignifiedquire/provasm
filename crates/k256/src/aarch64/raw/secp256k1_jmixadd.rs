@@ -54,14 +54,18 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn secp256k1_jmixadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
+        // Save registers and make room on stack for temporary variables
         "sub sp, sp, #(32*6+32+0)",
         "stp x19, x20, [sp, #(32*6)]",
         "stp x21, x22, [sp, #(32*6+16)]",
+        // Move the input arguments to stable place
         "mov x19, x0",
         "mov x20, x1",
         "mov x21, x2",
+        // Set up pconst = 4294968273, so p_256k1 = 2^256 - pconst
         "mov x17, #977",
         "orr x17, x17, #0x100000000",
+        // Main code, just a sequence of basic field operations
         "ldp x10, x11, [x20, #(2*32)]",
         "ldp x12, x13, [x20, #(2*32)+16]",
         "umull x2, w10, w10",
@@ -1831,12 +1835,16 @@ pub unsafe extern "C" fn secp256k1_jmixadd(p3: *mut u64, p1: *const u64, p2: *co
         "sbc x8, x8, xzr",
         "stp x5, x6, [sp, #(32*4)]",
         "stp x7, x8, [sp, #(32*4)+16]",
+        // Test if z_1 = 0 to decide if p1 = 0 (up to projective equivalence)
         "ldp x0, x1, [x20, #(2*32)]",
         "ldp x2, x3, [x20, #(2*32)+16]",
         "orr x4, x0, x1",
         "orr x5, x2, x3",
         "orr x4, x4, x5",
         "cmp x4, xzr",
+        // Multiplex: if p1 <> 0 just copy the computed result from the staging area.
+        // If p1 = 0 then return the point p2 augmented with an extra z = 1
+        // coordinate, hence giving 0 + p2 = p2 for the final result.
         "ldp x0, x1, [sp, #(32*0)]",
         "ldp x12, x13, [x21, #0]",
         "csel x0, x0, x12, ne",
@@ -1866,6 +1874,7 @@ pub unsafe extern "C" fn secp256k1_jmixadd(p3: *mut u64, p1: *const u64, p2: *co
         "stp x6, x7, [x19, #32+16]",
         "stp x8, x9, [x19, #(2*32)]",
         "stp x10, x11, [x19, #(2*32)+16]",
+        // Restore stack and return
         "ldp x19, x20, [sp, #(32*6+0)]",
         "ldp x21, x22, [sp, #(32*6+16+0)]",
         "add sp, sp, #((32*6+32)+0)",

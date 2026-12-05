@@ -32,7 +32,12 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // It's convenient to have two more registers to play with
         "stp x19, x20, [sp, #-16]!",
+        // Load all the elements as [a5;a4;a3;a2;a1;a0], set up an initial
+        // window [u8;u7; u6;u5; u4;u3; u2;u1] = [34;05;03;01], and then
+        // chain in the addition of 02 + 12 + 13 + 14 + 15 to that window
+        // (no carry-out possible since we add it to the top of a product).
         "ldp x2, x3, [x1]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -67,6 +72,7 @@ pub unsafe extern "C" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "umulh x8, x3, x7",
         "adcs x15, x15, x8",
         "adc x16, x16, xzr",
+        // Now chain in the 04 + 23 + 24 + 25 + 35 + 45 terms
         "mul x8, x2, x6",
         "adds x12, x12, x8",
         "mul x8, x4, x5",
@@ -92,6 +98,7 @@ pub unsafe extern "C" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "umulh x8, x5, x7",
         "adcs x17, x17, x8",
         "adc x19, x19, xzr",
+        // Double that, with h holding the top carry
         "adds x9, x9, x9",
         "adcs x10, x10, x10",
         "adcs x11, x11, x11",
@@ -103,6 +110,7 @@ pub unsafe extern "C" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "adcs x17, x17, x17",
         "adcs x19, x19, x19",
         "cset x20, cs",
+        // Add the homogeneous terms 00 + 11 + 22 + 33 + 44 + 55
         "umulh x8, x2, x2",
         "mul x2, x2, x2",
         "adds x9, x9, x8",
@@ -126,12 +134,14 @@ pub unsafe extern "C" fn bignum_sqr_6_12_alt(z: *mut u64, x: *const u64) {
         "adcs x19, x19, x8",
         "umulh x8, x7, x7",
         "adc x20, x20, x8",
+        // Store back final result
         "stp x2, x9, [x0]",
         "stp x10, x11, [x0, #16]",
         "stp x12, x13, [x0, #32]",
         "stp x14, x15, [x0, #48]",
         "stp x16, x17, [x0, #64]",
         "stp x19, x20, [x0, #80]",
+        // Restore registers and return
         "ldp x19, x20, [sp], #16",
         "ret",
     )

@@ -63,6 +63,9 @@
 pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // The Windows version literally calls the standard ABI version.
+        // This simplifies the proofs since subroutine offsets are fixed.
+        // Real start of the standard ABI code.
         "push r15",
         "push r14",
         "push r13",
@@ -70,10 +73,17 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "push rbp",
         "push rbx",
         "sub rsp, 56*72",
+        // Preserve the "res" input argument; others get processed early.
         "mov [rsp+(55*72)], rdi",
+        // Reduce the input scalar mod n_521 and store it to "scalarb".
         "mov rbx, rdx",
         "lea rdi, [rsp+(0*72)]",
         "call 4f",
+        // Set the tab[0] table entry to the input point = 1 * P, but also
+        // reduce all coordinates modulo p. In principle we assume reduction
+        // as a precondition, but this reduces the scope for surprise, e.g.
+        // making sure that any input with z = 0 is treated as zero, even
+        // if the other coordinates are not in fact reduced.
         "lea rdi, [rsp+(7*72)]",
         "mov rsi, rbx",
         "call 3f",
@@ -83,6 +93,13 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "lea rdi, [rsp+(7*72)+2*72]",
         "lea rsi, [rbx+2*72]",
         "call 3f",
+        // If bit 520 of the scalar is set, then negate the scalar mod n_521,
+        // i.e. do scalar |-> n_521 - scalar, and also the point to compensate
+        // by negating its y coordinate. This further step is not needed by
+        // the indexing scheme (the top window is only a couple of bits either
+        // way), but is convenient to exclude a problem with the specific value
+        // scalar = n_521 - 18, where the last Jacobian addition is of the form
+        // (n_521 - 9) * P + -(9 * P) and hence is a degenerate doubling case.
         "xor eax, eax",
         "not rax",
         "mov r8, 0xbb6fb71e91386409",
@@ -163,6 +180,7 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "mov [rsp+(7*72)+72+48], r14",
         "mov [rsp+(7*72)+72+56], r15",
         "mov [rsp+(7*72)+72+64], rax",
+        // Compute and record tab[1] = 2 * p, ..., tab[15] = 16 * P
         "lea rdi, [rsp+(7*72)+(3*72)*1]",
         "lea rsi, [rsp+(7*72)]",
         "call 6f",
@@ -215,6 +233,19 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "lea rdi, [rsp+(7*72)+(3*72)*15]",
         "lea rsi, [rsp+(7*72)+(3*72)*7]",
         "call 6f",
+        // Add the recoding constant sum_i(16 * 32^i) to the scalar to allow signed
+        // digits. The digits of the constant, in lowest-to-highest order, are as
+        // follows; they are generated dynamically to use fewer large constant loads.
+        //
+        // 0x0842108421084210 rax
+        // 0x1084210842108421 rbx
+        // 0x2108421084210842 rbx<<1
+        // 0x4210842108421084 rbx<<2
+        // 0x8421084210842108 rbx<<3
+        // 0x0842108421084210 rax
+        // 0x1084210842108421 rbx
+        // 0x2108421084210842 rbx<<1
+        // 0x0000000000000084
         "mov rax, 0x1084210842108421",
         "mov rbx, rax",
         "shr rax, 1",
@@ -240,6 +271,10 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "adc r15, rcx",
         "mov rax, [rsp+(0*72)+64]",
         "adc rax, 0x84",
+        // Because of the initial reduction the top bitfield (>= bits 520) is <= 1,
+        // i.e. just a single bit. Record that in rdi, then shift the whole
+        // scalar left 56 bits to align the top of the next bitfield with the MSB
+        // (bits 571..575).
         "mov rdi, rax",
         "shr rdi, 8",
         "shld rax, r15, 56",
@@ -260,6 +295,9 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "mov [rsp+(0*72)+48], r14",
         "mov [rsp+(0*72)+56], r15",
         "mov [rsp+(0*72)+64], rax",
+        // According to the top bit, initialize the accumulator to P or 0. This top
+        // digit, uniquely, is not recoded so there is no sign adjustment to make.
+        // We only really need to adjust the z coordinate to zero, but do all three.
         "xor ecx, ecx",
         "test rdi, rdi",
         "mov rax, [rsp+(7*72)]",
@@ -343,6 +381,9 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "mov rax, [rsp+(7*72)+208]",
         "cmovz rax, rcx",
         "mov [rsp+(1*72)+208], rax",
+        // Main loop over size-5 bitfields: double 5 times then add signed digit
+        // At each stage we shift the scalar left by 5 bits so we can simply pick
+        // the top 5 bits as the bitfield, saving some fiddle over indexing.
         "mov ebp, 520",
         "2:",
         "sub rbp, 5",
@@ -361,6 +402,7 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "lea rsi, [rsp+(1*72)]",
         "lea rdi, [rsp+(1*72)]",
         "call 6f",
+        // Choose the bitfield and adjust it to sign and magnitude
         "mov r8, [rsp+(0*72)]",
         "mov r9, [rsp+(0*72)+8]",
         "mov r10, [rsp+(0*72)+16]",
@@ -394,6 +436,8 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "sbb rsi, rsi",
         "xor rdi, rsi",
         "sub rdi, rsi",
+        // Conditionally select the table entry tab[i-1] = i * P in constant time
+        // Again, this is done in separate sweeps per coordinate, doing y last.
         "xor eax, eax",
         "xor ebx, ebx",
         "xor ecx, ecx",
@@ -919,6 +963,9 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "cmovz r10, [rsp+(7*72)+(3*72)*(16-1)+48+1*72]",
         "cmovz r11, [rsp+(7*72)+(3*72)*(16-1)+56+1*72]",
         "cmovz r12, [rsp+(7*72)+(3*72)*(16-1)+64+1*72]",
+        // Store it to "tabent" with the y coordinate optionally negated.
+        // This is done carefully to give coordinates < p_521 even in
+        // the degenerate case y = 0 (when z = 0 for points on the curve).
         "mov r13, rax",
         "or r13, rbx",
         "mov r14, rcx",
@@ -951,12 +998,15 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "mov [rsp+(4*72)+72+48], r10",
         "mov [rsp+(4*72)+72+56], r11",
         "mov [rsp+(4*72)+72+64], r12",
+        // Add to the accumulator
         "lea rdx, [rsp+(4*72)]",
         "lea rsi, [rsp+(1*72)]",
         "lea rdi, [rsp+(1*72)]",
         "call 5f",
         "test rbp, rbp",
         "jne 2b",
+        // That's the end of the main loop, and we just need to copy the
+        // result in "acc" to the output.
         "mov rdi, [rsp+(55*72)]",
         "mov rax, [rsp+(1*72)]",
         "mov [rdi], rax",
@@ -1012,6 +1062,7 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "mov [rdi+200], rax",
         "mov rax, [rsp+(1*72)+208]",
         "mov [rdi+208], rax",
+        // Restore stack and registers and return
         "add rsp, 56*72",
         "pop rbx",
         "pop rbp",
@@ -1020,6 +1071,7 @@ pub unsafe extern "sysv64" fn p521_jscalarmul(res: *mut u64, scalar: *const u64,
         "pop r14",
         "pop r15",
         "ret",
+        // Local copies of subroutines, complete clones at the moment
         "3:",
         "push rbx",
         "mov rax, [rsi+0x40]",

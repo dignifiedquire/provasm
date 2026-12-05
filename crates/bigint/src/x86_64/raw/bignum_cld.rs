@@ -37,9 +37,12 @@
 pub unsafe extern "sysv64" fn bignum_cld(k: u64, x: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Initialize the index i and also prepare default return value of 0 (i = rax)
         "xor rax, rax",
+        // If the bignum is zero-length, just return k = 0
         "test rdi, rdi",
         "jz 3f",
+        // Run over the words j = 0..i-1, and set i := j + 1 when hitting nonzero a[j]
         "xor rdx, rdx",
         "2:",
         "mov rcx, [rsi+8*rdx]",

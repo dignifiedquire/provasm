@@ -38,6 +38,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_fromlebytes_p521(z: *mut u64, x: *const u8) {
     core::arch::naked_asm!(
+        // word 0
         "ldrb w2, [x1]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #1]",
@@ -55,6 +56,7 @@ pub unsafe extern "C" fn bignum_fromlebytes_p521(z: *mut u64, x: *const u8) {
         "ldrb w2, [x1, #7]",
         "extr x3, x2, x3, #8",
         "str x3, [x0]",
+        // word 1
         "ldrb w2, [x1, #8]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #9]",
@@ -72,6 +74,7 @@ pub unsafe extern "C" fn bignum_fromlebytes_p521(z: *mut u64, x: *const u8) {
         "ldrb w2, [x1, #15]",
         "extr x3, x2, x3, #8",
         "str x3, [x0, #8]",
+        // word 2
         "ldrb w2, [x1, #16]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #17]",
@@ -89,6 +92,7 @@ pub unsafe extern "C" fn bignum_fromlebytes_p521(z: *mut u64, x: *const u8) {
         "ldrb w2, [x1, #23]",
         "extr x3, x2, x3, #8",
         "str x3, [x0, #16]",
+        // word 3
         "ldrb w2, [x1, #24]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #25]",
@@ -106,6 +110,7 @@ pub unsafe extern "C" fn bignum_fromlebytes_p521(z: *mut u64, x: *const u8) {
         "ldrb w2, [x1, #31]",
         "extr x3, x2, x3, #8",
         "str x3, [x0, #24]",
+        // word 4
         "ldrb w2, [x1, #32]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #33]",
@@ -123,6 +128,7 @@ pub unsafe extern "C" fn bignum_fromlebytes_p521(z: *mut u64, x: *const u8) {
         "ldrb w2, [x1, #39]",
         "extr x3, x2, x3, #8",
         "str x3, [x0, #32]",
+        // word 5
         "ldrb w2, [x1, #40]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #41]",
@@ -140,6 +146,7 @@ pub unsafe extern "C" fn bignum_fromlebytes_p521(z: *mut u64, x: *const u8) {
         "ldrb w2, [x1, #47]",
         "extr x3, x2, x3, #8",
         "str x3, [x0, #40]",
+        // word 6
         "ldrb w2, [x1, #48]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #49]",
@@ -157,6 +164,7 @@ pub unsafe extern "C" fn bignum_fromlebytes_p521(z: *mut u64, x: *const u8) {
         "ldrb w2, [x1, #55]",
         "extr x3, x2, x3, #8",
         "str x3, [x0, #48]",
+        // word 7
         "ldrb w2, [x1, #56]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #57]",
@@ -174,6 +182,7 @@ pub unsafe extern "C" fn bignum_fromlebytes_p521(z: *mut u64, x: *const u8) {
         "ldrb w2, [x1, #63]",
         "extr x3, x2, x3, #8",
         "str x3, [x0, #56]",
+        // word 8
         "ldrb w2, [x1, #64]",
         "extr x3, x2, xzr, #8",
         "ldrb w2, [x1, #65]",

@@ -53,14 +53,19 @@
 pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64, t: *mut u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save some additional registers for use, copy args out of RCX and RDX
         "push rbp",
         "push rbx",
         "push r12",
         "push r13",
         "mov r12, rdx",
         "mov r13, rcx",
+        // If k = 0 the whole operation is trivial
         "test rdi, rdi",
         "jz 27f",
+        // Copy the input m into the temporary buffer t. The temporary register
+        // c matters since we want it to hold the highest digit, ready for the
+        // normalization phase.
         "xor rbx, rbx",
         "2:",
         "mov rcx, [r12+8*rbx]",
@@ -68,6 +73,11 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "inc rbx",
         "cmp rbx, rdi",
         "jc 2b",
+        // Do a rather stupid but constant-time digit normalization, conditionally
+        // shifting left (k-1) times based on whether the top word is zero.
+        // With careful binary striding this could be O(k*log(k)) instead of O(k^2)
+        // while still retaining the constant-time style.
+        // The "neg c" sets the zeroness predicate (~CF) for the entire inner loop
         "mov rbx, rdi",
         "dec rbx",
         "jz 5f",
@@ -86,6 +96,11 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "jnz 4b",
         "dec rbx",
         "jnz 3b",
+        // We now have the top digit nonzero, assuming the input was nonzero,
+        // and as per the invariant of the loop above, c holds that digit. So
+        // now just count c's leading zeros and shift t bitwise that many bits.
+        // Note that we don't care about the result of bsr for zero inputs so
+        // the simple xor-ing with 63 is safe.
         "5:",
         "bsr rcx, rcx",
         "xor rcx, 63",
@@ -100,6 +115,12 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "inc rbx",
         "cmp rbx, rdi",
         "jc 6b",
+        // Let h be the high word of n, which in all the in-scope cases is >= 2^63.
+        // Now successively form q = 2^i div h and r = 2^i mod h as i goes from
+        // 64 to 126. We avoid just using division out of constant-time concerns
+        // (at the least we would need to fix up h = 0 for out-of-scope inputs) and
+        // don't bother with Newton-Raphson, since this stupid simple loop doesn't
+        // contribute much of the overall runtime at typical sizes.
         "mov r11, [r13+8*rdi-8]",
         "mov r8d, 1",
         "mov r9, r11",
@@ -118,9 +139,47 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "sub r9, rax",
         "dec rbx",
         "jnz 7b",
+        // Strictly speaking the above loop doesn't quite give the true remainder
+        // and quotient in the special case r = h = 2^63, so fix it up. We get
+        // q = 2^63 - 1 and r = 2^63 and really want q = 2^63 and r = 0. This is
+        // supererogatory, because the main property of q used below still holds
+        // in this case unless the initial m = 1, and then anyway the overall
+        // specification (congruence modulo m) holds degenerately. But it seems
+        // nicer to get a "true" quotient and remainder.
         "inc r9",
         "cmp r11, r9",
         "adc r8, 0",
+        // So now we have q and r with 2^126 = q * h + r (imagining r = 0 in the
+        // fixed-up case above: note that we never actually use the computed
+        // value of r below and so didn't adjust it). And we can assume the ranges
+        // q <= 2^63 and r < h < 2^64.
+        //
+        // The idea is to use q as a first quotient estimate for a remainder
+        // of 2^{p+62} mod n, where p = 64 * k. We have, splitting n into the
+        // high and low parts h and l:
+        //
+        // 2^{p+62} - q * n = 2^{p+62} - q * (2^{p-64} * h + l)
+        // = 2^{p+62} - (2^{p-64} * (q * h) + q * l)
+        // = 2^{p+62} - 2^{p-64} * (2^126 - r) - q * l
+        // = 2^{p-64} * r - q * l
+        //
+        // Note that 2^{p-64} * r < 2^{p-64} * h <= n
+        // and also q * l < 2^63 * 2^{p-64} = 2^{p-1} <= n
+        // so |diff| = |2^{p-64} * r - q * l| < n.
+        //
+        // If in fact diff >= 0 then it is already 2^{p+62} mod n.
+        // otherwise diff + n is the right answer.
+        //
+        // To (maybe?) make the computation slightly easier we actually flip
+        // the sign and compute d = q * n - 2^{p+62}. Then the answer is either
+        // -d (when negative) or n - d; in either case we effectively negate d.
+        // This negating tweak in fact spoils the result for cases where
+        // 2^{p+62} mod n = 0, when we get n instead. However the only case
+        // where this can happen is m = 1, when the whole spec holds trivially,
+        // and actually the remainder of the logic below works anyway since
+        // the latter part of the code only needs a congruence for the k-digit
+        // result, not strict modular reduction (the doublings will maintain
+        // the non-strict inequality).
         "xor rcx, rcx",
         "xor rbx, rbx",
         "8:",
@@ -133,10 +192,13 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "inc rbx",
         "cmp rbx, rdi",
         "jc 8b",
+        // Now c is the high word of the product, so subtract 2^62
+        // and then turn it into a bitmask in q = h
         "mov rax, 0x4000000000000000",
         "sub rcx, rax",
         "sbb r8, r8",
         "not r8",
+        // Now do [c] * n - d for our final answer
         "xor rcx, rcx",
         "xor rbx, rbx",
         "9:",
@@ -149,6 +211,8 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "inc rbx",
         "cmp rbx, rdi",
         "jc 9b",
+        // Now still need to do a couple of modular doublings to get us all the
+        // way up to 2^{p+64} == r from initial 2^{p+62} == r (mod n).
         "xor rcx, rcx",
         "xor rbp, rbp",
         "xor r9, r9",
@@ -177,6 +241,8 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "inc rbp",
         "cmp rbp, rdi",
         "jc 13b",
+        // This is not exactly the same: we also copy output to t giving the
+        // initialization t_1 = r == 2^{p+64} mod n for the main loop next.
         "xor rcx, rcx",
         "xor rbp, rbp",
         "xor r9, r9",
@@ -206,7 +272,24 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "inc rbp",
         "cmp rbp, rdi",
         "jc 15b",
+        // We then successively generate (k+1)-digit values satisfying
+        // t_i == 2^{p+64*i} mod n, each of which is stored in h::t. Finish
+        // initialization by zeroing h initially
         "xor r11, r11",
+        // Then if t_i = 2^{p} * h + l
+        // we have t_{i+1} == 2^64 * t_i
+        // = (2^{p+64} * h) + (2^64 * l)
+        // == r * h + l<<64
+        // Do this k more times so we end up == 2^{128*k+64}, one more than we want
+        //
+        // Writing B = 2^{64k}, the possible correction of adding r, which for
+        // a (k+1)-digit result is equivalent to subtracting q = 2^{64*(k+1)} - r
+        // would give the overall worst-case value minus q of
+        // [ B * (B^k - 1) + (B - 1) * r ] - [B^{k+1} - r]
+        // = B * (r - 1) < B^{k+1} so we keep inside k+1 digits as required.
+        //
+        // This implementation makes the shift implicit by starting b with the
+        // "previous" digit (initially 0) to offset things by 1.
         "mov rbx, rdi",
         "16:",
         "xor r9, r9",
@@ -245,6 +328,7 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "sub r11, rcx",
         "dec rbx",
         "jnz 16b",
+        // Compute the negated modular inverse w (same register as i, not used again).
         "mov rax, [r12]",
         "mov rcx, rax",
         "mov rbx, rax",
@@ -269,6 +353,9 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "mov eax, 1",
         "add rax, rcx",
         "imul rbx, rax",
+        // Now do one almost-Montgomery reduction w.r.t. the original m
+        // which lops off one 2^64 from the congruence and, with the usual
+        // almost-Montgomery correction, gets us back inside k digits
         "mov rcx, [r13]",
         "mov r9, rbx",
         "imul r9, rcx",
@@ -309,6 +396,11 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "inc rbp",
         "cmp rbp, rdi",
         "jc 21b",
+        // So far, the code (basically the same as bignum_amontifier) has produced
+        // a k-digit value z == 2^{128k} (mod m), not necessarily fully reduced mod m.
+        // We now do a short Montgomery reduction (similar to bignum_demont) so that
+        // we achieve full reduction mod m while lopping 2^{64k} off the congruence.
+        // We recycle h as the somewhat strangely-named outer loop counter.
         "mov r11, rdi",
         "22:",
         "mov rcx, [rsi]",
@@ -339,6 +431,8 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "mov [rsi+8*rdi-8], rcx",
         "dec r11",
         "jnz 22b",
+        // Now do a comparison of z with m to set a final correction mask
+        // indicating that z >= m and so we need to subtract m.
         "xor rbp, rbp",
         "mov r8, rdi",
         "25:",
@@ -349,6 +443,7 @@ pub unsafe extern "sysv64" fn bignum_modifier(k: u64, z: *mut u64, m: *const u64
         "jnz 25b",
         "sbb rdx, rdx",
         "not rdx",
+        // Now do a masked subtraction of m for the final reduced result.
         "xor r10, r10",
         "xor rbp, rbp",
         "26:",

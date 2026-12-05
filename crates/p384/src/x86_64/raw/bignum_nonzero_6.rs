@@ -33,6 +33,7 @@
 pub unsafe extern "sysv64" fn bignum_nonzero_6(x: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Generate a = an OR of all the words in the bignum
         "mov rax, [rdi]",
         "mov rdx, [rdi+8]",
         "or rax, [rdi+16]",
@@ -40,6 +41,7 @@ pub unsafe extern "sysv64" fn bignum_nonzero_6(x: *const u64) -> u64 {
         "or rax, [rdi+32]",
         "or rdx, [rdi+40]",
         "or rax, rdx",
+        // Set a standard C condition based on whether a is nonzero
         "mov edx, 1",
         "cmovnz rax, rdx",
         "ret",

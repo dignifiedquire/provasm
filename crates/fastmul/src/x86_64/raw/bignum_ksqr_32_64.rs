@@ -50,17 +50,23 @@
 pub unsafe extern "sysv64" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *mut u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save callee-preserved registers once and for all at the outset
+        // Later we further reshuffle the input arguments to avoid extra saves
         "push rbp",
         "push rbx",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
+        // Move the temp space pointer since we need rdx for multiplications
         "mov rcx, rdx",
+        // Square the low half
         "call 2f",
+        // Square the high half; from here on x and z are modified
         "lea rsi,[rsi+8*16]",
         "lea rdi,[rdi+16*16]",
         "call 2f",
+        // Form |x_lo - x_hi|, stored at t
         "mov rax, [rsi-8*16]",
         "sub rax, [rsi]",
         "mov [rcx], rax",
@@ -207,6 +213,11 @@ pub unsafe extern "sysv64" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *
         "adcx rdx, rbx",
         "cmovz rdx, rax",
         "mov [rcx+8*15], rdx",
+        // Compose the middle parts [2,1] + [1,0] + [3,2]
+        // Put the low half of this at t[K] and the top half in place at z[2*K]; a
+        // fully in-place version is awkward with the otherwise beneficial double
+        // carry chain. Stash the carry suspended from the 3k position at the end of
+        // the temp buffer t[4*K].
         "xor edx, edx",
         "mov rax, [rdi-16*16+8*16+8*0]",
         "adcx rax, [rdi-16*16+8*0]",
@@ -339,10 +350,16 @@ pub unsafe extern "sysv64" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *
         "adox rdx, rdx",
         "adc rdx, 0",
         "mov [rcx+32*16], rdx",
+        // Square the absolute difference, putting the result M at t[2*K].
+        // This involves another shuffle so now t' = z_orig and x' = t_orig
+        // while z' points within the temp buffer to the product M itself
         "mov rsi, rcx",
         "lea rcx, [rdi-16*16]",
         "lea rdi, [rsi+16*16]",
         "call 2f",
+        // Subtract M, pausing at the 3k position to bump down accumulated carry.
+        // The carry cannot go negative since it's the top word of a value
+        // of the form ... + h^2 + l^2 - (h - l)^2 >= 0
         "mov rax, [rsi+8*16]",
         "sub rax, [rdi]",
         "mov [rcx+8*16], rax",
@@ -441,6 +458,7 @@ pub unsafe extern "sysv64" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *
         "mov [rcx+8*16+8*31], rax",
         "mov rdx, [rsi+32*16]",
         "sbb rdx, 0",
+        // Finally propagate the carry to the top quarter
         "xor eax, eax",
         "add [rcx+24*16],rdx",
         "adc [rcx+24*16+8*1], rax",
@@ -458,6 +476,7 @@ pub unsafe extern "sysv64" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *
         "adc [rcx+24*16+8*13], rax",
         "adc [rcx+24*16+8*14], rax",
         "adc [rcx+24*16+8*15], rax",
+        // Restore registers and return
         "pop r15",
         "pop r14",
         "pop r13",
@@ -465,6 +484,7 @@ pub unsafe extern "sysv64" fn bignum_ksqr_32_64(z: *mut u64, x: *const u64, t: *
         "pop rbx",
         "pop rbp",
         "ret",
+        // Local copy of the half-length subroutine
         "2:",
         "xor ebp, ebp",
         "mov rdx, [rsi]",

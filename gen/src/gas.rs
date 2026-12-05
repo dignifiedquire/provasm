@@ -32,12 +32,25 @@ struct Macro {
     body: Vec<String>,
 }
 
-/// Splits preprocessed lines into trimmed, non-empty statements.
+/// Returns whether `statement` is a comment kept from the source.
+pub(crate) fn is_comment(statement: &str) -> bool {
+    statement.starts_with("//")
+}
+
+/// Splits preprocessed lines into trimmed, non-empty statements, with a comment line as one.
 pub(crate) fn statements(lines: &[String]) -> Vec<String> {
+    let pieces = |line: &'_ String| -> Vec<String> {
+        let parts: Vec<&str> = if is_comment(line) {
+            vec![line]
+        } else {
+            line.split(';').collect()
+        };
+        let squeezed = |part: &&str| part.split_whitespace().collect::<Vec<_>>().join(" ");
+        parts.iter().map(squeezed).collect()
+    };
     lines
         .iter()
-        .flat_map(|line| line.split(';'))
-        .map(|statement| statement.split_whitespace().collect::<Vec<_>>().join(" "))
+        .flat_map(pieces)
         .filter(|statement| !statement.is_empty())
         .collect()
 }
@@ -64,6 +77,7 @@ pub(crate) fn expand_macros(statements: &[String], context: &str) -> Result<Vec<
         let definition: Vec<String> = rest
             .by_ref()
             .take_while(|statement| statement.as_str() != ".endm")
+            .filter(|statement| !is_comment(statement))
             .cloned()
             .collect();
         if definition
@@ -164,7 +178,9 @@ impl Expansion<'_> {
                         if nesting == 0 {
                             break;
                         }
-                        block.push(inner.clone());
+                        if !is_comment(inner) {
+                            block.push(inner.clone());
+                        }
                     }
                     if nesting != 0 {
                         return Err(self.unsupported("a .rep is not closed".to_owned()));
@@ -176,6 +192,7 @@ impl Expansion<'_> {
                     }
                 }
                 _ if !is_active => {}
+                _ if is_comment(statement) => self.statements.push(statement.clone()),
                 ".set" => {
                     let Some((name, expression)) = operands.split_once(',') else {
                         return Err(self.unsupported(format!("directive {statement}")));
@@ -316,6 +333,13 @@ pub(crate) fn routine(statements: &[String], context: &str) -> Result<Routine> {
             continue;
         }
         let is_trailer = operands.starts_with(".note.GNU-stack");
+        if is_comment(statement) {
+            if symbol.is_some() && !is_finished {
+                body.push(statement.clone());
+            }
+            continue;
+        }
+        let code = body.iter().filter(|kept| !is_comment(kept)).count();
         match word {
             ".pushsection" => is_note = true,
             ".globl" | ".global" => exported.push(operands.trim().to_owned()),
@@ -352,14 +376,14 @@ pub(crate) fn routine(statements: &[String], context: &str) -> Result<Routine> {
             }
             _ => match label(statement) {
                 Some((name, rest)) if exported.iter().any(|export| export == name) => {
-                    if !rest.is_empty() || (symbol.is_some() && body.len() != entry) {
+                    if !rest.is_empty() || (symbol.is_some() && code != entry) {
                         return Err(unsupported("more than one entry point".to_owned()));
                     }
                     match &symbol {
                         Some(_) => aliases.push(name.to_owned()),
                         None => {
                             symbol = Some(name.to_owned());
-                            entry = body.len();
+                            entry = code;
                         }
                     }
                 }
@@ -397,6 +421,9 @@ fn numeric_labels(body: &[String], context: &str) -> Result<Vec<String>> {
     let mut definitions = HashMap::new();
     let mut numbers = label_numbers();
     for (index, statement) in body.iter().enumerate() {
+        if is_comment(statement) {
+            continue;
+        }
         if let Some((name, _)) = label(statement) {
             let number = numbers.next().unwrap_or_default();
             if definitions.insert(name, (index, number)).is_some() {
@@ -413,6 +440,9 @@ fn numeric_labels(body: &[String], context: &str) -> Result<Vec<String>> {
         .iter()
         .enumerate()
         .map(|(index, statement)| {
+            if is_comment(statement) {
+                return statement.clone();
+            }
             if let Some((name, _)) = label(statement) {
                 let number = definitions.get(name).map_or(0, |(_, number)| *number);
                 return format!("{number}:");
@@ -449,6 +479,9 @@ fn vector_register(operand: &str) -> Option<u32> {
 
 /// Forces the three-byte VEX prefix where LLVM would swap two sources to shorten it.
 pub(crate) fn force_vex3(statement: &str) -> String {
+    if is_comment(statement) {
+        return statement.to_owned();
+    }
     // The proofs cover the GNU assembler's encoding, and that assembler keeps the operand order.
     let (mnemonic, operands) = statement.split_once(' ').unwrap_or((statement, ""));
     let registers: Option<Vec<u32>> = operand_list(operands)
@@ -480,6 +513,25 @@ mod tests {
     fn statements_split_at_semicolons_and_normalize_spaces() {
         let split = statements(&lines("  ret ;   .cfi_endproc\n\n\tmov   x0,  x1\n"));
         assert_eq!(split, ["ret", ".cfi_endproc", "mov x0, x1"]);
+    }
+
+    #[test]
+    fn comment_is_one_statement_and_stays_in_the_body_after_the_entry() {
+        let source = "// before; dropped\n.globl f\nf:\n// step: uses done\nb done\n.macro m\n// inside\nnop\n.endm\nm\ndone:\nret\n";
+        let routine = reduce(source).unwrap();
+        assert_eq!(routine.symbol, "f");
+        assert_eq!(
+            routine.statements,
+            ["// step: uses done", "b 2f", "nop", "2:", "ret"]
+        );
+    }
+
+    #[test]
+    fn comment_between_two_entry_labels_keeps_the_alias() {
+        let source = ".globl f\n.globl g\nf:\n// same code\ng:\nret\n";
+        let routine = reduce(source).unwrap();
+        assert_eq!(routine.aliases, ["g"]);
+        assert_eq!(routine.statements, ["// same code", "ret"]);
     }
 
     #[test]

@@ -44,11 +44,15 @@
 pub unsafe extern "sysv64" fn bignum_optadd(k: u64, z: *mut u64, x: *const u64, p: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Initialize top carry to zero in all cases (also return value)
         "xor rax, rax",
+        // If k = 0 do nothing
         "test rdi, rdi",
         "jz 3f",
+        // Convert the nonzero/zero status of p into an all-1s or all-0s mask
         "neg rcx",
         "sbb rcx, rcx",
+        // Now go round the loop for i=0...k-1, saving the carry in c each iteration
         "xor r9, r9",
         "2:",
         "mov r11, [rdx+8*r9]",
@@ -61,6 +65,7 @@ pub unsafe extern "sysv64" fn bignum_optadd(k: u64, z: *mut u64, x: *const u64, 
         "inc r9",
         "cmp r9, rdi",
         "jc 2b",
+        // Return top carry
         "neg rax",
         "3:",
         "ret",

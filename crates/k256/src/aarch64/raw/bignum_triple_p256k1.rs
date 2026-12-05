@@ -38,8 +38,10 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_triple_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the inputs
         "ldp x3, x4, [x1]",
         "ldp x5, x6, [x1, #16]",
+        // First do the multiplication by 3, getting z = [h; d3; ...; d0]
         "adds x2, x3, x3, lsl #1",
         "extr x3, x4, x3, #63",
         "adcs x3, x3, x4",
@@ -49,18 +51,25 @@ pub unsafe extern "C" fn bignum_triple_p256k1(z: *mut u64, x: *const u64) {
         "adcs x5, x5, x6",
         "lsr x6, x6, #63",
         "adc x6, x6, xzr",
+        // For this limited range a simple quotient estimate of q = h + 1 works, where
+        // h = floor(z / 2^256). Then -p_256k1 <= z - q * p_256k1 < p_256k1.
         "mov x7, #977",
         "orr x7, x7, #0x100000000",
         "madd x6, x6, x7, x7",
+        // Initial subtraction of z - q * p_256k1, actually by adding q * 4294968273.
         "adds x2, x2, x6",
         "adcs x3, x3, xzr",
         "adcs x4, x4, xzr",
         "adcs x5, x5, xzr",
+        // With z = 2^256 * h + l, the underlying result z' is actually
+        // (2^256 * h + l) - q * (2^256 - 4294968273) = (l + q * 4294968273) - 2^256
+        // so carry-clear <=> z' is negative. Correct by subtracting in that case.
         "csel x7, x7, xzr, cc",
         "subs x2, x2, x7",
         "sbcs x3, x3, xzr",
         "sbcs x4, x4, xzr",
         "sbc x5, x5, xzr",
+        // Finally store the result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

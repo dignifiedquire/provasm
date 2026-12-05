@@ -69,6 +69,12 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn sha3_keccak4_f1600_alt(a: *mut u64, rc: *const u64) {
     core::arch::naked_asm!(
+        // This is similar to the code in the mlkem-native repository here:
+        //
+        // mlkem/fips202/native/aarch64/src/keccak_f1600_x4_v8a_scalar_hybrid_asm.S
+        //
+        // The main difference is the avoidance of ld2/st2 in favour of explicit
+        // transposition operations and conventional loads and stores.
         "sub sp, sp, #(224+0)",
         "stp x19, x20, [sp, #(48+0)]",
         "stp x21, x22, [sp, #(64+0)]",

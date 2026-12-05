@@ -82,6 +82,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_rej_uniform_eta4_variable_time(r: *mut i32, buf: *const u8, buflen: u64, table: *const u8) -> u64 {
     core::arch::naked_asm!(
+        // This matches the code in the mldsa-native repository
         "sub sp, sp, #0x240",
         "mov x7, #0x1",
         "movk x7, #0x2, lsl #16",

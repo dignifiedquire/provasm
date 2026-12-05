@@ -45,7 +45,11 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_amontifier(k: u64, z: *mut u64, m: *const u64, t: *mut u64) {
     core::arch::naked_asm!(
+        // If k = 0 the whole operation is trivial
         "cbz x0, 22f",
+        // Copy the input m into the temporary buffer t. The temporary register
+        // c matters since we want it to hold the highest digit, ready for the
+        // normalization phase.
         "mov x4, xzr",
         "2:",
         "ldr x9, [x2, x4, lsl #3]",
@@ -53,6 +57,11 @@ pub unsafe extern "C" fn bignum_amontifier(k: u64, z: *mut u64, m: *const u64, t
         "add x4, x4, #1",
         "cmp x4, x0",
         "bcc 2b",
+        // Do a rather stupid but constant-time digit normalization, conditionally
+        // shifting left (k-1) times based on whether the top word is zero.
+        // With careful binary striding this could be O(k*log(k)) instead of O(k^2)
+        // while still retaining the constant-time style.
+        // The "cmp c, xzr" sets the zeroness predicate (ZF) for the entire inner loop
         "subs x4, x0, #1",
         "beq 5f",
         "3:",
@@ -69,6 +78,9 @@ pub unsafe extern "C" fn bignum_amontifier(k: u64, z: *mut u64, m: *const u64, t
         "cbnz x11, 4b",
         "subs x4, x4, #1",
         "bne 3b",
+        // We now have the top digit nonzero, assuming the input was nonzero,
+        // and as per the invariant of the loop above, c holds that digit. So
+        // now just count c's leading zeros and shift t bitwise that many bits.
         "5:",
         "clz x9, x9",
         "mov x10, xzr",
@@ -86,6 +98,12 @@ pub unsafe extern "C" fn bignum_amontifier(k: u64, z: *mut u64, m: *const u64, t
         "add x4, x4, #1",
         "cmp x4, x0",
         "bcc 6b",
+        // Let h be the high word of n, which in all the in-scope cases is >= 2^63.
+        // Now successively form q = 2^i div h and r = 2^i mod h as i goes from
+        // 64 to 126. We avoid just using division out of constant-time concerns
+        // (at the least we would need to fix up h = 0 for out-of-scope inputs) and
+        // don't bother with Newton-Raphson, since this stupid simple loop doesn't
+        // contribute much of the overall runtime at typical sizes.
         "sub x6, x0, #1",
         "ldr x6, [x3, x6, lsl #3]",
         "mov x11, #1",
@@ -103,8 +121,46 @@ pub unsafe extern "C" fn bignum_amontifier(k: u64, z: *mut u64, m: *const u64, t
         "sub x10, x10, x7",
         "subs x4, x4, #1",
         "bne 7b",
+        // Strictly speaking the above loop doesn't quite give the true remainder
+        // and quotient in the special case r = h = 2^63, so fix it up. We get
+        // q = 2^63 - 1 and r = 2^63 and really want q = 2^63 and r = 0. This is
+        // supererogatory, because the main property of q used below still holds
+        // in this case unless the initial m = 1, and then anyway the overall
+        // specification (congruence modulo m) holds degenerately. But it seems
+        // nicer to get a "true" quotient and remainder.
         "cmp x10, x6",
         "csinc x11, x11, x11, ne",
+        // So now we have q and r with 2^126 = q * h + r (imagining r = 0 in the
+        // fixed-up case above: note that we never actually use the computed
+        // value of r below and so didn't adjust it). And we can assume the ranges
+        // q <= 2^63 and r < h < 2^64.
+        //
+        // The idea is to use q as a first quotient estimate for a remainder
+        // of 2^{p+62} mod n, where p = 64 * k. We have, splitting n into the
+        // high and low parts h and l:
+        //
+        // 2^{p+62} - q * n = 2^{p+62} - q * (2^{p-64} * h + l)
+        // = 2^{p+62} - (2^{p-64} * (q * h) + q * l)
+        // = 2^{p+62} - 2^{p-64} * (2^126 - r) - q * l
+        // = 2^{p-64} * r - q * l
+        //
+        // Note that 2^{p-64} * r < 2^{p-64} * h <= n
+        // and also q * l < 2^63 * 2^{p-64} = 2^{p-1} <= n
+        // so |diff| = |2^{p-64} * r - q * l| < n.
+        //
+        // If in fact diff >= 0 then it is already 2^{p+62} mod n.
+        // otherwise diff + n is the right answer.
+        //
+        // To (maybe?) make the computation slightly easier we actually flip
+        // the sign and compute d = q * n - 2^{p+62}. Then the answer is either
+        // -d (when negative) or n - d; in either case we effectively negate d.
+        // This negating tweak in fact spoils the result for cases where
+        // 2^{p+62} mod n = 0, when we get n instead. However the only case
+        // where this can happen is m = 1, when the whole spec holds trivially,
+        // and actually the remainder of the logic below works anyway since
+        // the latter part of the code only needs a congruence for the k-digit
+        // result, not strict modular reduction (the doublings will maintain
+        // the non-strict inequality).
         "mov x9, xzr",
         "adds x4, xzr, xzr",
         "8:",
@@ -120,6 +176,7 @@ pub unsafe extern "C" fn bignum_amontifier(k: u64, z: *mut u64, m: *const u64, t
         "mov x7, #0x4000000000000000",
         "subs x9, x9, x7",
         "csetm x11, cs",
+        // Now do [c] * n - d for our final answer
         "subs x4, xzr, xzr",
         "9:",
         "ldr x7, [x3, x4, lsl #3]",
@@ -130,6 +187,8 @@ pub unsafe extern "C" fn bignum_amontifier(k: u64, z: *mut u64, m: *const u64, t
         "add x4, x4, #1",
         "sub x7, x4, x0",
         "cbnz x7, 9b",
+        // Now still need to do a couple of modular doublings to get us all the
+        // way up to 2^{p+64} == r from the initial 2^{p+62} == r (mod n).
         "mov x9, xzr",
         "subs x5, xzr, xzr",
         "12:",
@@ -154,6 +213,8 @@ pub unsafe extern "C" fn bignum_amontifier(k: u64, z: *mut u64, m: *const u64, t
         "add x5, x5, #1",
         "sub x7, x5, x0",
         "cbnz x7, 13b",
+        // This is not exactly the same: we also copy output to t giving the
+        // initialization t_1 = r == 2^{p+64} mod n for the main loop next.
         "mov x9, xzr",
         "subs x5, xzr, xzr",
         "14:",
@@ -179,7 +240,24 @@ pub unsafe extern "C" fn bignum_amontifier(k: u64, z: *mut u64, m: *const u64, t
         "add x5, x5, #1",
         "sub x7, x5, x0",
         "cbnz x7, 15b",
+        // We then successively generate (k+1)-digit values satisfying
+        // t_i == 2^{p+64*i} mod n, each of which is stored in h::t. Finish
+        // initialization by zeroing h initially
         "mov x6, xzr",
+        // Then if t_i = 2^{p} * h + l
+        // we have t_{i+1} == 2^64 * t_i
+        // = (2^{p+64} * h) + (2^64 * l)
+        // == r * h + l<<64
+        // Do this k more times so we end up == 2^{128*k+64}, one more than we want
+        //
+        // Writing B = 2^{64k}, the possible correction of adding r, which for
+        // a (k+1)-digit result is equivalent to subtracting q = 2^{64*(k+1)} - r
+        // would give the overall worst-case value minus q of
+        // [ B * (B^k - 1) + (B - 1) * r ] - [B^{k+1} - r]
+        // = B * (r - 1) < B^{k+1} so we keep inside k+1 digits as required.
+        //
+        // This implementation makes the shift implicit by starting b with the
+        // "previous" digit (initially 0) to offset things by 1.
         "mov x4, x0",
         "16:",
         "mov x5, xzr",
@@ -212,6 +290,10 @@ pub unsafe extern "C" fn bignum_amontifier(k: u64, z: *mut u64, m: *const u64, t
         "adc x6, x6, xzr",
         "subs x4, x4, #1",
         "bne 16b",
+        // Now do one almost-Montgomery reduction w.r.t. the original m
+        // which lops off one 2^64 from the congruence and, with the usual
+        // almost-Montgomery correction, gets us back inside k digits for
+        // the end result.
         "ldr x7, [x2]",
         "lsl x11, x7, #2",
         "sub x11, x7, x11",

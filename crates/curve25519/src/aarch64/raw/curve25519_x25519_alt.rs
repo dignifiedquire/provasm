@@ -50,11 +50,21 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(
+        // Save regs and make room for temporaries
         "stp x19, x20, [sp, #-16]!",
         "stp x21, x22, [sp, #-16]!",
         "stp x23, x24, [sp, #-16]!",
         "sub sp, sp, #(10*32+0)",
+        // Move the output pointer to a stable place
         "mov x23, x0",
+        // Copy the inputs to the local variables with minimal mangling:
+        //
+        // - The scalar is in principle turned into 01xxx...xxx000 but
+        // in the structure below the special handling of these bits is
+        // explicit in the main computation; the scalar is just copied.
+        //
+        // - The point x coord is reduced mod 2^255 by masking off the
+        // top bit. In the main loop we only need reduction < 2 * p_25519.
         "ldp x10, x11, [x1]",
         "stp x10, x11, [sp, #(0*32)]",
         "ldp x12, x13, [x1, #16]",
@@ -64,6 +74,12 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "ldp x12, x13, [x2, #16]",
         "and x13, x13, #0x7fffffffffffffff",
         "stp x12, x13, [sp, #(1*32)+16]",
+        // Initialize with explicit doubling in order to handle set bit 254.
+        // Set swap = 1 and (xm,zm) = (x,1) then double as (xn,zn) = 2 * (x,1).
+        // We use the fact that the point x coordinate is still in registers.
+        // Since zm = 1 we could do the doubling with an operation count of
+        // 2 * S + M instead of 2 * S + 2 * M, but it doesn't seem worth
+        // the slight complication arising from a different linear combination.
         "mov x21, #1",
         "stp x10, x11, [sp, #(7*32)]",
         "stp x12, x13, [sp, #(7*32)+16]",
@@ -483,8 +499,12 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "adc x15, x15, xzr",
         "stp x12, x13, [sp, #(5*32)]",
         "stp x14, x15, [sp, #(5*32)+16]",
+        // The main loop over unmodified bits from i = 253, ..., i = 3 (inclusive).
+        // This is a classic Montgomery ladder, with the main coordinates only
+        // reduced mod 2 * p_25519, some intermediate results even more loosely.
         "mov x20, #253",
         "2:",
+        // sm = xm + zm; sn = xn + zn; dm = xm - zm; dn = xn - zn
         "ldp x5, x6, [sp, #(7*32)]",
         "ldp x4, x3, [sp, #(2*32)]",
         "subs x5, x5, x4",
@@ -549,6 +569,8 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "adc x6, x6, xzr",
         "stp x3, x4, [sp, #(2*32)]",
         "stp x5, x6, [sp, #(2*32)+16]",
+        // ADDING: dmsn = dm * sn
+        // DOUBLING: mux d = xt - zt and s = xt + zt for appropriate choice of (xt,zt)
         "ldp x3, x4, [sp, #(3*32)]",
         "ldp x7, x8, [sp, #(4*32)]",
         "mul x12, x3, x7",
@@ -669,6 +691,7 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "csel x0, x0, x2, ne",
         "csel x1, x1, x3, ne",
         "stp x0, x1, [sp, #(9*32)+16]",
+        // ADDING: dnsm = sm * dn
         "ldp x3, x4, [sp, #(2*32)]",
         "ldp x7, x8, [sp, #(5*32)]",
         "mul x12, x3, x7",
@@ -763,6 +786,7 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "adc x15, x15, xzr",
         "stp x12, x13, [sp, #(7*32)]",
         "stp x14, x15, [sp, #(7*32)+16]",
+        // DOUBLING: d = (xt - zt)^2
         "ldp x2, x3, [sp, #(8*32)]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -835,6 +859,8 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "adc x11, x11, xzr",
         "stp x8, x9, [sp, #(8*32)]",
         "stp x10, x11, [sp, #(8*32)+16]",
+        // ADDING: dpro = (dmsn - dnsm)^2, spro = (dmsn + dnsm)^2
+        // DOUBLING: s = (xt + zt)^2
         "ldp x5, x6, [sp, #(6*32)]",
         "ldp x4, x3, [sp, #(7*32)]",
         "subs x5, x5, x4",
@@ -1011,6 +1037,7 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "adc x11, x11, xzr",
         "stp x8, x9, [sp, #(2*32)]",
         "stp x10, x11, [sp, #(2*32)+16]",
+        // DOUBLING: p = 4 * xt * zt = s - d
         "ldp x5, x6, [sp, #(9*32)]",
         "ldp x4, x3, [sp, #(8*32)]",
         "subs x5, x5, x4",
@@ -1027,6 +1054,7 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "sbc x8, x8, xzr",
         "stp x5, x6, [sp, #(6*32)]",
         "stp x7, x8, [sp, #(6*32)+16]",
+        // ADDING: xm' = (dmsn + dnsm)^2
         "ldp x2, x3, [sp, #(7*32)]",
         "mul x9, x2, x3",
         "umulh x10, x2, x3",
@@ -1099,6 +1127,7 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "adc x11, x11, xzr",
         "stp x8, x9, [sp, #(7*32)]",
         "stp x10, x11, [sp, #(7*32)+16]",
+        // DOUBLING: e = 121666 * p + d
         "mov x1, 0xdb42",
         "orr x1, x1, 0x10000",
         "ldp x7, x8, [sp, #(6*32)]",
@@ -1133,6 +1162,7 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "adc x6, x6, xzr",
         "stp x3, x4, [sp, #(5*32)]",
         "stp x5, x6, [sp, #(5*32)+16]",
+        // DOUBLING: xn' = (xt + zt)^2 * (xt - zt)^2 = s * d
         "ldp x3, x4, [sp, #(9*32)]",
         "ldp x7, x8, [sp, #(8*32)]",
         "mul x12, x3, x7",
@@ -1227,6 +1257,7 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "adc x15, x15, xzr",
         "stp x12, x13, [sp, #(9*32)]",
         "stp x14, x15, [sp, #(9*32)+16]",
+        // ADDING: zm' = x * (dmsn - dnsm)^2
         "ldp x3, x4, [sp, #(2*32)]",
         "ldp x7, x8, [sp, #(1*32)]",
         "mul x12, x3, x7",
@@ -1321,6 +1352,8 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "adc x15, x15, xzr",
         "stp x12, x13, [sp, #(2*32)]",
         "stp x14, x15, [sp, #(2*32)+16]",
+        // DOUBLING: zn' = (4 * xt * zt) * ((xt - zt)^2 + 121666 * (4 * xt * zt))
+        // = p * (d + 121666 * p)
         "ldp x3, x4, [sp, #(6*32)]",
         "ldp x7, x8, [sp, #(5*32)]",
         "mul x12, x3, x7",
@@ -1415,9 +1448,13 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "adc x15, x15, xzr",
         "stp x12, x13, [sp, #(5*32)]",
         "stp x14, x15, [sp, #(5*32)+16]",
+        // Loop down as far as 3 (inclusive)
         "sub x20, x20, #1",
         "cmp x20, #3",
         "bcs 2b",
+        // Multiplex directly into (xn,zn) then do three pure doubling steps;
+        // this accounts for the implicit zeroing of the three lowest bits
+        // of the scalar.
         "cmp x21, xzr",
         "ldp x0, x1, [sp, #(7*32)]",
         "ldp x2, x3, [sp, #(9*32)]",
@@ -2681,8 +2718,16 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "adc x15, x15, xzr",
         "stp x12, x13, [sp, #(5*32)]",
         "stp x14, x15, [sp, #(5*32)+16]",
+        // The projective result of the scalar multiplication is now (xn,zn).
+        // Prepare to call the modular inverse function to get zn' = 1/zn
         "add x0, sp, #(5*32)",
         "add x1, sp, #(5*32)",
+        // Inline copy of bignum_inv_p25519, identical except for stripping out
+        // the prologue and epilogue saving and restoring registers and making
+        // and reclaiming room on the stack. For more details and explanations see
+        // "arm/curve25519/bignum_inv_p25519.S". Note that the stack it uses for
+        // its own temporaries is 128 bytes, so it has no effect on variables
+        // that are needed in the rest of our computation here: res, xn and zn.
         "mov x20, x0",
         "mov x10, #0xffffffffffffffed",
         "mov x11, #0xffffffffffffffff",
@@ -3711,6 +3756,11 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "mov x4, x20",
         "stp x0, x1, [x4]",
         "stp x2, x5, [x4, #16]",
+        // Now the result is xn * (1/zn), fully reduced modulo p.
+        // Note that in the degenerate case zn = 0 (mod p_25519), the
+        // modular inverse code above will produce 1/zn = 0, giving
+        // the correct overall X25519 result of zero for the point at
+        // infinity.
         "ldp x3, x4, [sp, #(9*32)]",
         "ldp x7, x8, [sp, #(5*32)]",
         "mul x12, x3, x7",
@@ -3811,6 +3861,7 @@ pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64
         "and x15, x15, #0x7fffffffffffffff",
         "stp x12, x13, [x23, #0]",
         "stp x14, x15, [x23, #0+16]",
+        // Restore stack and registers
         "add sp, sp, #(10*32+0)",
         "ldp x23, x24, [sp], #16",
         "ldp x21, x22, [sp], #16",

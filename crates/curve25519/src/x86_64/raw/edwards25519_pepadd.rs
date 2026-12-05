@@ -51,6 +51,7 @@
 pub unsafe extern "sysv64" fn edwards25519_pepadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save registers, make room for temps, preserve input arguments.
         "push rbx",
         "push rbp",
         "push r12",
@@ -58,6 +59,7 @@ pub unsafe extern "sysv64" fn edwards25519_pepadd(p3: *mut u64, p1: *const u64, 
         "push r14",
         "push r15",
         "sub rsp, 6*32",
+        // Main sequence of operations. after setting up p2 in its register
         "mov rbp, rdx",
         "mov rax, [rsi+(2*32)]",
         "add rax, rax",
@@ -786,6 +788,7 @@ pub unsafe extern "sysv64" fn edwards25519_pepadd(p3: *mut u64, p1: *const u64, 
         "mov [rdi+(3*32)+0x8], r9",
         "mov [rdi+(3*32)+0x10], r10",
         "mov [rdi+(3*32)+0x18], r11",
+        // Restore stack and registers
         "add rsp, 6*32",
         "pop r15",
         "pop r14",

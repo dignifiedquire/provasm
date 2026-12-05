@@ -36,6 +36,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmul_p256(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // First do the multiply, straightforwardly to [d;d3;d2;d1;d0]
         "ldp x9, x10, [x2]",
         "ldp x11, x12, [x2, #16]",
         "mul x3, x1, x9",
@@ -50,23 +51,44 @@ pub unsafe extern "C" fn bignum_cmul_p256(z: *mut u64, c: u64, x: *const u64) {
         "adcs x5, x5, x10",
         "adcs x6, x6, x11",
         "adcs x7, x7, xzr",
+        // Writing the product as z = 2^256 * h + 2^192 * l + t = 2^192 * hl + t, our
+        // intended quotient approximation is (hl + hl>>32 + 1)>>64. Note that by
+        // hypothesis our product is <= (2^64 - 1) * (p_256 - 1), so there is no need
+        // to max this out to avoid wrapping, unlike in the more general case of
+        // bignum_mod_p256.
         "subs xzr, xzr, xzr",
         "extr x12, x7, x6, #32",
         "adcs xzr, x6, x12",
         "lsr x12, x7, #32",
         "adcs x12, x7, x12",
+        // It's easy to see -p_256 <= z - q * p_256 < p_256, so we just need to
+        // subtract q * p_256 and then correct if that is negative by adding p_256.
+        // We want z - q * p_256
+        // = (z + 2^224 * q) - (2^256 + 2^192 + 2^96 - 1) * q
+        //
+        // We just do that computation in 5 words, freely ignoring the carry,
+        // since we have plenty to make our later decision just based on one bit,
+        // so one extra word is ample.
+        // First do [a2;a1] = 2^32 * q, which we use twice
         "lsl x10, x12, #32",
         "lsr x11, x12, #32",
+        // Add that to hl, hence including the 2^224 * q part
         "adds x6, x6, x10",
         "adc x7, x7, x11",
+        // Now accumulate [a2;a1;a0] = (2^96 - 1) * q.
+        // Remember q might be zero so we truly need a (short) carry chain here.
         "subs x9, xzr, x12",
         "sbcs x10, x10, xzr",
         "sbc x11, x11, xzr",
+        // Hence load remaining digits and do the subtraction
         "subs x3, x3, x9",
         "sbcs x4, x4, x10",
         "sbcs x5, x5, x11",
         "sbcs x6, x6, x12",
         "sbcs x8, x7, x12",
+        // Now our top word is either zero or all 1s, and we use this to discriminate
+        // whether a correction is needed because our result is negative
+        // So correct by adding masked p_256
         "adds x3, x3, x8",
         "mov x7, #0x00000000ffffffff",
         "and x7, x7, x8",
@@ -75,6 +97,7 @@ pub unsafe extern "C" fn bignum_cmul_p256(z: *mut u64, c: u64, x: *const u64) {
         "mov x7, #0xffffffff00000001",
         "and x7, x7, x8",
         "adc x6, x6, x7",
+        // Finally store the result
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",

@@ -66,6 +66,9 @@
 pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // The Windows version literally calls the standard ABI version.
+        // This simplifies the proofs since subroutine offsets are fixed.
+        // Real start of the standard ABI code.
         "push r15",
         "push r14",
         "push r13",
@@ -73,12 +76,17 @@ pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *con
         "push rbp",
         "push rbx",
         "sub rsp, 32*32",
+        // Preserve the "res" and "point" input arguments. We load and process the
+        // scalar immediately so we don't bother preserving that input argument.
+        // Also, "point" is only needed early on and so its register gets re-used.
         "mov rbx, rdx",
         "mov [rsp+(31*32)], rdi",
+        // Load the digits of group order n_sm2 = [r15;r14;r13;r12]
         "mov r12, 0x53bbf40939d54123",
         "mov r13, 0x7203df6b21c6052b",
         "mov r14, 0xffffffffffffffff",
         "mov r15, 0xfffffffeffffffff",
+        // First, reduce the input scalar mod n_sm2, i.e. conditionally subtract n_sm2
         "mov r8, [rsi]",
         "sub r8, r12",
         "mov r9, [rsi+8]",
@@ -91,6 +99,9 @@ pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *con
         "cmovc r9, [rsi+8]",
         "cmovc r10, [rsi+16]",
         "cmovc r11, [rsi+24]",
+        // Now if the top bit of the reduced scalar is set, negate it mod n_sm2,
+        // i.e. do n |-> n_sm2 - n. Remember the sign in rbp so we can
+        // correspondingly negate the point below.
         "sub r12, r8",
         "sbb r13, r9",
         "sbb r14, r10",
@@ -101,6 +112,8 @@ pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *con
         "cmovnz r9, r13",
         "cmovnz r10, r14",
         "cmovnz r11, r15",
+        // In either case then add the recoding constant 0x08888...888 to allow
+        // signed digits.
         "mov rax, 0x8888888888888888",
         "add r8, rax",
         "adc r9, rax",
@@ -111,6 +124,12 @@ pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *con
         "mov [rsp+(0*32)+8], r9",
         "mov [rsp+(0*32)+16], r10",
         "mov [rsp+(0*32)+24], r11",
+        // Set the tab[0] table entry to the input point = 1 * P, except
+        // that we negate it if the top bit of the scalar was set. This
+        // negation takes care over the y = 0 case to maintain all the
+        // coordinates < p_sm2 throughout, even though triples (x,y,z)
+        // with y = 0 can only represent a point on the curve when z = 0
+        // and it represents the point at infinity regardless of x and y.
         "mov rax, [rbx]",
         "mov [rsp+(7*32)], rax",
         "mov rax, [rbx+8]",
@@ -157,6 +176,7 @@ pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *con
         "mov [rsp+(7*32)+80], rax",
         "mov rax, [rbx+88]",
         "mov [rsp+(7*32)+88], rax",
+        // Compute and record tab[1] = 2 * p, ..., tab[7] = 8 * P
         "lea rdi, [rsp+(7*32)+96*1]",
         "lea rsi, [rsp+(7*32)]",
         "call 4f",
@@ -181,6 +201,7 @@ pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *con
         "lea rdi, [rsp+(7*32)+96*7]",
         "lea rsi, [rsp+(7*32)+96*3]",
         "call 4f",
+        // Set up accumulator as table entry for top 4 bits (constant-time indexing)
         "mov rdi, [rsp+(0*32)+24]",
         "shr rdi, 60",
         "xor eax, eax",
@@ -311,6 +332,7 @@ pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *con
         "mov [rsp+(1*32)+72], r13",
         "mov [rsp+(1*32)+80], r14",
         "mov [rsp+(1*32)+88], r15",
+        // Main loop over size-4 bitfield
         "mov ebp, 252",
         "2:",
         "sub rbp, 4",
@@ -452,6 +474,9 @@ pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *con
         "cmovz r13, [rsp+(7*32)+96*(8-1)+72]",
         "cmovz r14, [rsp+(7*32)+96*(8-1)+80]",
         "cmovz r15, [rsp+(7*32)+96*(8-1)+88]",
+        // Store it to "tabent" with the y coordinate optionally negated
+        // Again, do it carefully to give coordinates < p_sm2 even in
+        // the degenerate case y = 0 (when z = 0 for points on the curve).
         "mov [rsp+(4*32)], rax",
         "mov [rsp+(4*32)+8], rbx",
         "mov [rsp+(4*32)+16], rcx",
@@ -492,6 +517,8 @@ pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *con
         "call 3f",
         "test rbp, rbp",
         "jne 2b",
+        // That's the end of the main loop, and we just need to copy the
+        // result in "acc" to the output.
         "mov rdi, [rsp+(31*32)]",
         "mov rax, [rsp+(1*32)]",
         "mov [rdi], rax",
@@ -517,6 +544,7 @@ pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *con
         "mov [rdi+80], rax",
         "mov rax, [rsp+(1*32)+88]",
         "mov [rdi+88], rax",
+        // Restore stack and registers and return
         "add rsp, 32*32",
         "pop rbx",
         "pop rbp",
@@ -525,6 +553,7 @@ pub unsafe extern "sysv64" fn sm2_montjscalarmul_alt(res: *mut u64, scalar: *con
         "pop r14",
         "pop r15",
         "ret",
+        // Local copies of subroutines, complete clones at the moment
         "3:",
         "push rbx",
         "push rbp",

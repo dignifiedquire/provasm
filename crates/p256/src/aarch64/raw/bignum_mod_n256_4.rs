@@ -35,6 +35,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_n256_4(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
+        // Load the complicated three words of n_256, the other being all 1s
         "movz x2, #0x2551",
         "movk x2, #0xfc63, lsl #16",
         "movk x2, #0xcac2, lsl #32",
@@ -44,16 +45,22 @@ pub unsafe extern "C" fn bignum_mod_n256_4(z: *mut u64, x: *const u64) {
         "movk x3, #0xfaad, lsl #32",
         "movk x3, #0xbce6, lsl #48",
         "mov x5, #0xffffffff00000000",
+        // Load the input number
         "ldp x6, x7, [x1]",
         "ldp x8, x9, [x1, #16]",
+        // Do the subtraction. Since word 2 of n_256 is all 1s, that can be
+        // done by adding zero with carry, thanks to the inverted carry.
         "subs x2, x6, x2",
         "sbcs x3, x7, x3",
         "adcs x4, x8, xzr",
         "sbcs x5, x9, x5",
+        // Now if the carry is *clear* (inversion at work) the subtraction carried
+        // and hence we should have done nothing, so we reset each n_i = d_i
         "csel x2, x6, x2, cc",
         "csel x3, x7, x3, cc",
         "csel x4, x8, x4, cc",
         "csel x5, x9, x5, cc",
+        // Store the end result
         "stp x2, x3, [x0]",
         "stp x4, x5, [x0, #16]",
         "ret",

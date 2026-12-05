@@ -69,6 +69,9 @@
 pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // In this case the Windows form literally makes a subroutine call.
+        // This avoids hassle arising from subroutine offsets
+        // Save registers and make room for temporaries
         "push rbx",
         "push rbp",
         "push r12",
@@ -76,7 +79,11 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "push r14",
         "push r15",
         "sub rsp, 32*8",
+        // Save the return pointer for the end so we can overwrite rdi later
         "mov QWORD PTR [rsp+(28*8)], rdi",
+        // Load the inputs, which can be done word-wise since x86 is little-endian.
+        // Let y be the lowest 255 bits of the input and sgnbit the desired parity.
+        // If y >= p_25519 then already flag the input as invalid (badun = 1).
         "mov rax, [rsi]",
         "mov [rsp+0], rax",
         "mov rbx, [rsi+8]",
@@ -95,6 +102,9 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "adc rdx, 0",
         "shr rdx, 63",
         "mov QWORD PTR [rsp+(30*8)], rdx",
+        // u = y^2 - 1 (actually y + 2^255-20, not reduced modulo)
+        // v = 1 + d * y^2 (not reduced modulo from the +1)
+        // w = u * v
         "lea rdi, [rsp+(16*8)]",
         "mov rsi, 1",
         "lea rdx, [rsp+0]",
@@ -140,6 +150,8 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "lea rsi, [rsp+(12*8)]",
         "lea rdx, [rsp+(16*8)]",
         "call 2f",
+        // Get s = w^{252-3} as a candidate inverse square root 1/sqrt(w).
+        // This power tower computation is the same as bignum_invsqrt_p25519
         "lea rdi, [rsp+(8*8)]",
         "mov rsi, 1",
         "lea rdx, [rsp+(20*8)]",
@@ -228,6 +240,8 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "lea rsi, [rsp+(4*8)]",
         "lea rdx, [rsp+(20*8)]",
         "call 2f",
+        // Compute v' = s^2 * w to discriminate whether the square root sqrt(u/v)
+        // exists, in which case we should get 0, 1 or -1.
         "lea rdi, [rsp+(16*8)]",
         "mov rsi, 1",
         "lea rdx, [rsp+(4*8)]",
@@ -236,6 +250,8 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "lea rsi, [rsp+(16*8)]",
         "lea rdx, [rsp+(20*8)]",
         "call 2f",
+        // Get the two candidates for sqrt(u / v), one being s = u * w^{252-3}
+        // and the other being t = s * j_25519 where j_25519 = sqrt(-1).
         "lea rdi, [rsp+(4*8)]",
         "lea rsi, [rsp+(12*8)]",
         "lea rdx, [rsp+(4*8)]",
@@ -252,6 +268,7 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "lea rsi, [rsp+(4*8)]",
         "lea rdx, [rsp+(8*8)]",
         "call 2f",
+        // rax = 0 <=> s^2 * w = 0 or 1
         "mov r8, [rsp+(16*8)]",
         "mov r9, [rsp+(16*8)+8]",
         "mov r10, [rsp+(16*8)+16]",
@@ -262,6 +279,7 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "or rax, r9",
         "or rax, r10",
         "or rax, r11",
+        // r8 = 0 <=> s^2 * w = -1 (mod p_25519, i.e. s^2 * w = 2^255 - 20)
         "add r8, 20",
         "not r9",
         "not r10",
@@ -270,6 +288,7 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "or r8, r9",
         "or r10, r11",
         "or r8, r10",
+        // If s^2 * w is not 0 or 1 then replace s by t
         "test rax, rax",
         "mov r12, [rsp+(4*8)]",
         "mov rbx, [rsp+(8*8)]",
@@ -287,11 +306,13 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "mov [rsp+(4*8)+8], r13",
         "mov [rsp+(4*8)+16], r14",
         "mov [rsp+(4*8)+24], r15",
+        // Check invalidity, occurring if s^2 * w is not in {0,1,-1}
         "cmovz r8, rax",
         "neg r8",
         "sbb r8, r8",
         "neg r8",
         "or QWORD PTR [rsp+(30*8)], r8",
+        // Let [r11;r10;r9;r8] = s and [r15;r14;r13;r12] = p_25519 - s
         "mov r8, [rsp+(4*8)]",
         "mov r12, -19",
         "sub r12, r8",
@@ -304,6 +325,10 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "mov r11, [rsp+(4*8)+24]",
         "mov r15, 0x7FFFFFFFFFFFFFFF",
         "sbb r15, r11",
+        // Decide whether a flip is apparently indicated, s_0 <=> sgnbit
+        // Decide also if s = 0 by OR-ing its digits. Now if a flip is indicated:
+        // - if s = 0 then mark as invalid
+        // - if s <> 0 then indeed flip
         "mov ecx, 1",
         "and rcx, r8",
         "xor rcx, QWORD PTR [rsp+(29*8)]",
@@ -318,6 +343,7 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "or rax, rbx",
         "cmovz rcx, rbp",
         "cmovnz rdx, rsi",
+        // Actual selection of x as s or -s, copying of y and return of validity
         "test rcx, rcx",
         "cmovnz r8, r12",
         "cmovnz r9, r13",
@@ -337,6 +363,7 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "mov rcx, [rsp+0+24]",
         "mov [rdi+56], rcx",
         "mov rax, rdx",
+        // Restore stack and registers
         "add rsp, 32*8",
         "pop r15",
         "pop r14",
@@ -345,6 +372,9 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "pop rbp",
         "pop rbx",
         "ret",
+        // *************************************************************
+        // Local z = x * y
+        // *************************************************************
         "2:",
         "mov rcx, rdx",
         "xor ebp, ebp",
@@ -437,7 +467,11 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "mov [rdi+0x10], r10",
         "mov [rdi+0x18], r11",
         "ret",
+        // *************************************************************
+        // Local z = 2^n * x
+        // *************************************************************
         "3:",
+        // Copy input argument into q
         "mov rax, [rdx]",
         "mov rbx, [rdx+8]",
         "mov rcx, [rdx+16]",
@@ -446,6 +480,8 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "mov [rsp+(25*8)+8], rbx",
         "mov [rsp+(25*8)+16], rcx",
         "mov [rsp+(25*8)+24], rdx",
+        // Main squaring loop, accumulating in u consistently and
+        // only ensuring the intermediates are < 2 * p_25519 = 2^256 - 38
         "4:",
         "mov rdx, [rsp+(25*8)]",
         "mulx r15, r8, rdx",
@@ -515,8 +551,13 @@ pub unsafe extern "sysv64" fn edwards25519_decode(z: *mut u64, c: *const u8) -> 
         "mov [rsp+(25*8)+0x8], r9",
         "mov [rsp+(25*8)+0x10], r10",
         "mov [rsp+(25*8)+0x18], r11",
+        // Loop as applicable
         "dec rsi",
         "jnz 4b",
+        // We know the intermediate result x < 2^256 - 38, and now we do strict
+        // modular reduction mod 2^255 - 19. Note x < 2^255 - 19 <=> x + 19 < 2^255
+        // which is equivalent to a "ns" condition. We just use the results where
+        // they were in registers [r11;r10;r9;r8] instead of re-loading them.
         "mov eax, 19",
         "xor ebx, ebx",
         "xor ecx, ecx",

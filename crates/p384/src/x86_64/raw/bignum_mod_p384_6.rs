@@ -33,6 +33,7 @@
 pub unsafe extern "sysv64" fn bignum_mod_p384_6(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the input and subtract p_384 from it
         "mov rdx, [rsi]",
         "mov eax, 0x00000000ffffffff",
         "sub rdx, rax",
@@ -47,18 +48,27 @@ pub unsafe extern "sysv64" fn bignum_mod_p384_6(z: *mut u64, x: *const u64) {
         "sbb r10, -1",
         "mov r11, [rsi+40]",
         "sbb r11, -1",
+        // Capture the top carry as a bitmask to indicate we need to add p_384 back on,
+        // which we actually do in a more convenient way by subtracting r_384
+        // where r_384 = [-1; 0; 0; 0; 1; 0x00000000ffffffff; 0xffffffff00000001]
+        // We don't quite have enough ABI-modifiable registers to create all three
+        // nonzero digits of r while maintaining d0..d5, but make the first two now.
         "not rax",
         "sbb rsi, rsi",
         "and rax, rsi",
         "xor rsi, rsi",
         "sub rsi, rax",
+        // Do the first two digits of addition and writeback
         "sub rdx, rsi",
         "mov [rdi], rdx",
         "sbb rcx, rax",
         "mov [rdi+8], rcx",
+        // Preserve the carry chain while creating the extra masked digit since
+        // the logical operation will clear CF
         "sbb rdx, rdx",
         "and rax, rsi",
         "neg rdx",
+        // Do the rest of the addition and writeback
         "sbb r8, rax",
         "mov [rdi+16], r8",
         "sbb r9, 0",

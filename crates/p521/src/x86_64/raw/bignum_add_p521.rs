@@ -38,8 +38,11 @@
 pub unsafe extern "sysv64" fn bignum_add_p521(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with
         "push rbx",
         "push r12",
+        // Force carry-in to get s = [d8;d7;d6;d5;d4;d3;d2;d1;d0] = x + y + 1.
+        // We ignore the carry-out, assuming inputs are reduced so there is none.
         "stc",
         "mov rax, [rsi]",
         "adc rax, [rdx]",
@@ -59,8 +62,14 @@ pub unsafe extern "sysv64" fn bignum_add_p521(z: *mut u64, x: *const u64, y: *co
         "adc rbx, [rdx+56]",
         "mov rsi, [rsi+64]",
         "adc rsi, [rdx+64]",
+        // Now x + y >= p_521 <=> s = x + y + 1 >= 2^521
+        // Make m = 512 * [x + y >= p_521]
         "mov rdx, 512",
         "and rdx, rsi",
+        // Now if x + y >= p_521, we want (x + y) - p_521 = s - 2^521
+        // while otherwise we want x + y = s - 1
+        // We use the mask m both as an operand and to generate the dual carry
+        // Write back the results as generated
         "cmp rdx, 512",
         "sbb rax, 0",
         "mov [rdi], rax",
@@ -80,6 +89,7 @@ pub unsafe extern "sysv64" fn bignum_add_p521(z: *mut u64, x: *const u64, y: *co
         "mov [rdi+56], rbx",
         "sbb rsi, rdx",
         "mov [rdi+64], rsi",
+        // Restore registers and return
         "pop r12",
         "pop rbx",
         "ret",

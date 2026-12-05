@@ -36,6 +36,7 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmul_sm2(z: *mut u64, c: u64, x: *const u64) {
     core::arch::naked_asm!(
+        // First do the multiply, straightforwardly to get [h;d3;d2;d1;d0]
         "ldp x9, x10, [x2]",
         "ldp x11, x12, [x2, #16]",
         "mul x3, x1, x9",
@@ -50,27 +51,35 @@ pub unsafe extern "C" fn bignum_cmul_sm2(z: *mut u64, c: u64, x: *const u64) {
         "adcs x5, x5, x10",
         "adcs x6, x6, x11",
         "adc x7, x7, xzr",
+        // Quotient approximation is (h * (1 + 2^32 + 2^64) + d3 + 2^64) >> 64.
+        // Note that by hypothesis our product is <= (2^64 - 1) * (p_sm2 - 1),
+        // so there is no need to max this out to avoid wrapping, unlike in the
+        // more general case of bignum_mod_sm2.
         "adds x11, x6, x7",
         "mov x10, #1",
         "adc x9, x7, x10",
         "add x10, x7, x11, lsr #32",
         "add x8, x9, x10, lsr #32",
+        // Let a3 = q<<32 and a4 = q>>32 then [a2;a1] = 2^32 * q - q
         "lsl x11, x8, #32",
         "subs x9, x11, x8",
         "lsr x12, x8, #32",
         "sbc x10, x12, xzr",
+        // Do the basic correction as [h;d3;d2;d1;d0] := [h;d3;d2;d1;d0] - q * p_sm2
         "sub x7, x7, x8",
         "adds x3, x3, x8",
         "adcs x4, x4, x9",
         "adcs x5, x5, x10",
         "adcs x6, x6, x11",
         "adc x7, x7, x12",
+        // Use top word (which will be all zeros or all ones) as a mask to correct
         "adds x3, x3, x7",
         "and x9, x7, #0xffffffff00000000",
         "adcs x4, x4, x9",
         "adcs x5, x5, x7",
         "and x11, x7, #0xfffffffeffffffff",
         "adc x6, x6, x11",
+        // Finally store the result
         "stp x3, x4, [x0]",
         "stp x5, x6, [x0, #16]",
         "ret",

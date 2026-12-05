@@ -36,6 +36,9 @@
 pub unsafe extern "sysv64" fn bignum_neg_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the input digits as [d3;d2;d1;d0] and also set a bitmask q
+        // for the input being nonzero, so that we avoid doing -0 = p_sm2
+        // and hence maintain strict modular reduction
         "mov rax, [rsi]",
         "mov rcx, [rsi+8]",
         "mov r10, rax",
@@ -47,14 +50,18 @@ pub unsafe extern "sysv64" fn bignum_neg_sm2(z: *mut u64, x: *const u64) {
         "or r11, r10",
         "neg r11",
         "sbb rdx, rdx",
+        // Load the non-trivial words of p_sm2 = [n3;-1;n1;-1] and mask them with q
         "mov r10, 0xffffffff00000000",
         "mov r11, 0xfffffffeffffffff",
         "and r10, rdx",
         "and r11, rdx",
+        // Do the subtraction, using an xor for the first digit and getting the
+        // overall result as [n3;q;n1;d0], all these tweaks just to avoid moves
         "xor rax, rdx",
         "sub r10, rcx",
         "sbb rdx, r8",
         "sbb r11, r9",
+        // Write back
         "mov [rdi], rax",
         "mov [rdi+8], r10",
         "mov [rdi+16], rdx",

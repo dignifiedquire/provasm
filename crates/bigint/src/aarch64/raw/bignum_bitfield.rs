@@ -44,10 +44,13 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_bitfield(k: u64, x: *const u64, n: u64, l: u64) -> u64 {
     core::arch::naked_asm!(
+        // For length zero finish immediately (the return value in x0 is 0)
         "cbz x0, 3f",
+        // Decompose the index into n = 64 * n + m, then increment n for next part
         "and x8, x2, #63",
         "lsr x2, x2, #6",
         "add x2, x2, #1",
+        // Run over the digits setting d = n'th and e = (n+1)'th
         "mov x6, xzr",
         "mov x5, xzr",
         "2:",
@@ -58,14 +61,19 @@ pub unsafe extern "C" fn bignum_bitfield(k: u64, x: *const u64, n: u64, l: u64) 
         "add x6, x6, #1",
         "cmp x6, x0",
         "bcc 2b",
+        // Override d with 0 if we ran off the end (e will retain original 0).
         "cmp x6, x2",
         "csel x4, xzr, x4, cc",
+        // Override e if we have m = 0 (i.e. original n was divisible by 64)
+        // This is because then we want to shift it right by 64 below.
         "cmp x8, xzr",
         "csel x5, xzr, x5, eq",
+        // Combine shifted digits to get the bitfield(n,64)
         "lsr x4, x4, x8",
         "neg x8, x8",
         "lsl x5, x5, x8",
         "orr x7, x4, x5",
+        // Now mask it down to get bitfield (n,l)
         "cmp x3, #64",
         "cset x8, cc",
         "lsl x8, x8, x3",

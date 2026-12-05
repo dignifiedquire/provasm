@@ -97,6 +97,7 @@
 pub unsafe extern "sysv64" fn mldsa_pointwise_acc_l4_x86(c: *mut i32, a: *const i32, b: *const i32, qdata: *const i32) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load constants from qdata
         "vmovdqa ymm0, [rcx + (8)*4]",
         "vmovdqa ymm1, [rcx + (0)*4]",
         "xor eax, eax",
@@ -113,6 +114,7 @@ pub unsafe extern "sysv64" fn mldsa_pointwise_acc_l4_x86(c: *mut i32, a: *const 
         "{{vex3}} vpmuldq ymm7, ymm7, ymm11",
         "vpmuldq ymm8, ymm8, ymm12",
         "vpmuldq ymm9, ymm9, ymm13",
+        // Move first product
         "vmovdqa ymm2, ymm6",
         "vmovdqa ymm3, ymm7",
         "vmovdqa ymm4, ymm8",
@@ -165,6 +167,7 @@ pub unsafe extern "sysv64" fn mldsa_pointwise_acc_l4_x86(c: *mut i32, a: *const 
         "vpaddq ymm3, ymm7, ymm3",
         "vpaddq ymm4, ymm8, ymm4",
         "vpaddq ymm5, ymm9, ymm5",
+        // Montgomery reduction
         "vpmuldq ymm6, ymm0, ymm2",
         "vpmuldq ymm7, ymm0, ymm3",
         "vpmuldq ymm8, ymm0, ymm4",
@@ -177,6 +180,7 @@ pub unsafe extern "sysv64" fn mldsa_pointwise_acc_l4_x86(c: *mut i32, a: *const 
         "vpsubq ymm3, ymm3, ymm7",
         "{{vex3}} vpsubq ymm4, ymm4, ymm8",
         "{{vex3}} vpsubq ymm5, ymm5, ymm9",
+        // Repack and store results
         "vpsrlq ymm2, ymm2, 32",
         "vmovshdup ymm4, ymm4",
         "vpblendd ymm2, ymm2, ymm3, 0xAA",

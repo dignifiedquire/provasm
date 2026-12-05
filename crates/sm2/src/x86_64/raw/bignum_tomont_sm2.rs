@@ -33,10 +33,13 @@
 pub unsafe extern "sysv64" fn bignum_tomont_sm2(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the inputs
         "mov r8, [rsi]",
         "mov r9, [rsi+8]",
         "mov r10, [rsi+16]",
         "mov r11, [rsi+24]",
+        // Load non-trivial digits [n3; -1; n1; -1] = p_sm2 and do a conditional
+        // subtraction to reduce the four starting digits [m3;m2;m1;m0] modulo p_sm2
         "sub r8, -1",
         "mov rcx, 0xffffffff00000000",
         "sbb r9, rcx",
@@ -50,6 +53,7 @@ pub unsafe extern "sysv64" fn bignum_tomont_sm2(z: *mut u64, x: *const u64) {
         "adc r9, rcx",
         "adc r10, rax",
         "adc r11, rdx",
+        // Now do 4 iterations of 5->4 word modular reduction
         "mov rcx, r10",
         "mov eax, 1",
         "add rcx, r11",
@@ -173,6 +177,7 @@ pub unsafe extern "sysv64" fn bignum_tomont_sm2(z: *mut u64, x: *const u64) {
         "adc r9, rcx",
         "adc r10, r8",
         "adc r11, rdx",
+        // Write back result and return
         "mov [rdi], rax",
         "mov [rdi+8], r9",
         "mov [rdi+16], r10",

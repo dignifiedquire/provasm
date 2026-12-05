@@ -51,14 +51,21 @@
 pub unsafe extern "sysv64" fn bignum_cmnegadd(k: u64, z: *mut u64, c: u64, n: u64, y: *const u64) -> u64 {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Seems hard to avoid one more register
         "push rbx",
+        // First clamp the input size n := min(p,n) since we can never need to read
+        // past the p'th term of the input to generate p-digit output.
+        // Subtract p := p - min(n,p) so it holds the size of the extra tail needed
         "cmp rdi, rcx",
         "cmovc rcx, rdi",
         "sub rdi, rcx",
+        // Initialize high part h = 0; if n = 0 do nothing but return that zero
         "xor r11, r11",
         "test rcx, rcx",
         "jz 6f",
+        // Move c into a safer register as multiplies overwrite rdx
         "mov r9, rdx",
+        // Initialization of the loop: 2^64 * CF + [h,z_0'] = z_0 + c * ~x_0 + c
         "mov rax, [r8]",
         "not rax",
         "mul r9",
@@ -69,6 +76,7 @@ pub unsafe extern "sysv64" fn bignum_cmnegadd(k: u64, z: *mut u64, c: u64, n: u6
         "mov r10d, 1",
         "dec rcx",
         "jz 3f",
+        // Main loop, where we always have CF + previous high part h to add in
         "2:",
         "adc r11, [rsi+8*r10]",
         "sbb rbx, rbx",
@@ -82,9 +90,14 @@ pub unsafe extern "sysv64" fn bignum_cmnegadd(k: u64, z: *mut u64, c: u64, n: u6
         "inc r10",
         "dec rcx",
         "jnz 2b",
+        // At this point we have 2^{64n} * (h + CF) + z' = z + c * (2^{64n} - x)
+        // so z' - 2^{64n} * (c - (h + CF)) = z - c * x.
+        // Since z - c * x < 2^{64n} we must have c - (h + CF) >= 0.
+        // Accumulate the negative carry in h for consistency with trivial cases.
         "3:",
         "sbb r9, r11",
         "mov r11, r9",
+        // Propagate the carry all the way to the end with h as extra carry word
         "test rdi, rdi",
         "jz 6f",
         "sub [rsi+8*r10], r11",
@@ -98,7 +111,9 @@ pub unsafe extern "sysv64" fn bignum_cmnegadd(k: u64, z: *mut u64, c: u64, n: u6
         "dec rdi",
         "jnz 4b",
         "5:",
+        // Adjust the high word with the carry from subtraction
         "adc r11, 0",
+        // Return the high/carry word
         "6:",
         "mov rax, r11",
         "pop rbx",

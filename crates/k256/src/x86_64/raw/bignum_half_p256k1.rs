@@ -37,6 +37,8 @@
 pub unsafe extern "sysv64" fn bignum_half_p256k1(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Load the 4 digits of x, and letting b be the LSB (whether it's odd)
+        // construct the constant c = 4294968273 * b
         "mov rcx, [rsi]",
         "mov rax, 4294968273",
         "mov rdx, [rsi+8]",
@@ -45,11 +47,16 @@ pub unsafe extern "sysv64" fn bignum_half_p256k1(z: *mut u64, x: *const u64) {
         "mov r8, [rsi+16]",
         "cmovz rax, r9",
         "mov r9, [rsi+24]",
+        // We want (x + b * p_256k1) / 2 where b is that LSB, in {0,1}.
+        // That amounts to (2^256 * b + x - 4294968273 * b) / 2, and
+        // modulo 4 words that's the same as ([2^256 * c + x] - c) / 2.
+        // So do that subtraction and shift a place right as we go.
         "sub rcx, rax",
         "sbb rdx, 0",
         "sbb r8, 0",
         "sbb r9, 0",
         "sbb rax, 0",
+        // Shift right, pushing the carry back down, and store back
         "shrd rcx, rdx, 1",
         "mov [rdi], rcx",
         "shrd rdx, r8, 1",
@@ -58,6 +65,7 @@ pub unsafe extern "sysv64" fn bignum_half_p256k1(z: *mut u64, x: *const u64) {
         "mov [rdi+16], r8",
         "shrd r9, rax, 1",
         "mov [rdi+24], r9",
+        // Return
         "ret",
     )
 }

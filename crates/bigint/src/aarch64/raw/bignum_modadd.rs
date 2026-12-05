@@ -44,6 +44,7 @@ pub unsafe extern "C" fn bignum_modadd(k: u64, z: *mut u64, x: *const u64, y: *c
         "adds x6, x0, xzr",
         "beq 5f",
         "adds x5, xzr, xzr",
+        // First just add (c::z) := x + y
         "2:",
         "ldr x7, [x2, x5]",
         "ldr x8, [x3, x5]",
@@ -53,6 +54,7 @@ pub unsafe extern "C" fn bignum_modadd(k: u64, z: *mut u64, x: *const u64, y: *c
         "sub x6, x6, #1",
         "cbnz x6, 2b",
         "cset x9, cs",
+        // Now do a comparison subtraction (c::z) - m, recording mask for (c::z) >= m
         "mov x6, x0",
         "subs x5, xzr, xzr",
         "3:",
@@ -64,6 +66,7 @@ pub unsafe extern "C" fn bignum_modadd(k: u64, z: *mut u64, x: *const u64, y: *c
         "cbnz x6, 3b",
         "sbcs x9, x9, xzr",
         "mvn x9, x9",
+        // Now do a masked subtraction z := z - [c] * m
         "mov x6, x0",
         "subs x5, xzr, xzr",
         "4:",

@@ -37,12 +37,16 @@
 pub unsafe extern "sysv64" fn bignum_sqr_p521(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(
         ".byte 0xf3,0x0f,0x1e,0xfa",
+        // Save more registers to play with and make temporary space on stack
         "push rbp",
         "push r12",
         "push r13",
         "push r14",
         "push r15",
         "sub rsp, 64",
+        // Do a basic 8x8 squaring stashing in rsp[0..7] but keeping the
+        // top half in the usual rotating register window r15,...,r8. Except
+        // for the lack of full writeback this is the same as bignum_sqr_8_16.
         "xor ebp, ebp",
         "mov rdx, [rsi]",
         "mulx rax, r9, [rsi+8]",
@@ -203,6 +207,11 @@ pub unsafe extern "sysv64" fn bignum_sqr_p521(z: *mut u64, x: *const u64) {
         "adox r14, rdx",
         "adcx r15, rbp",
         "adox r15, rbp",
+        // Augment the high part with the contribution from the top little word C.
+        // If we write the input as 2^512 * C + x then we are otherwise just doing
+        // x^2, so we need to add to the high part 2^512 * C^2 + (2 * C) * x.
+        // The initial doubling add of C also clears the CF and OF flags as desired.
+        // We extend the window now to the 9-element rbp,r15,r14,...,r8.
         "mov rdx, [rsi+64]",
         "mov rbp, rdx",
         "imul rbp, rbp",
@@ -232,6 +241,8 @@ pub unsafe extern "sysv64" fn bignum_sqr_p521(z: *mut u64, x: *const u64) {
         "adcx r15, rax",
         "adox rbp, rcx",
         "adc rbp, 0",
+        // Rotate the upper portion right 9 bits since 2^512 == 2^-9 (mod p_521)
+        // Let rotated result rbp,r15,r14,...,r8 be h (high) and rsp[0..7] be l (low)
         "mov rax, r8",
         "and rax, 0x1FF",
         "shrd r8, r9, 9",
@@ -244,6 +255,8 @@ pub unsafe extern "sysv64" fn bignum_sqr_p521(z: *mut u64, x: *const u64) {
         "shrd r15, rbp, 9",
         "shr rbp, 9",
         "add rbp, rax",
+        // Force carry-in then add to get s = h + l + 1
+        // but actually add all 1s in the top 53 bits to get simple carry out
         "stc",
         "adc r8, [rsp]",
         "adc r9, [rsp+8]",
@@ -254,6 +267,11 @@ pub unsafe extern "sysv64" fn bignum_sqr_p521(z: *mut u64, x: *const u64) {
         "adc r14,[rsp+48]",
         "adc r15,[rsp+56]",
         "adc rbp, ~0x1FF",
+        // Now CF is set <=> h + l + 1 >= 2^521 <=> h + l >= p_521,
+        // in which case the lower 521 bits are already right. Otherwise if
+        // CF is clear, we want to subtract 1. Hence subtract the complement
+        // of the carry flag then mask the top word, which scrubs the
+        // padding in either case. Write digits back as they are created.
         "cmc",
         "sbb r8, 0",
         "mov [rdi], r8",
@@ -274,6 +292,7 @@ pub unsafe extern "sysv64" fn bignum_sqr_p521(z: *mut u64, x: *const u64) {
         "sbb rbp, 0",
         "and rbp, 0x1FF",
         "mov [rdi+64], rbp",
+        // Restore registers and return
         "add rsp, 64",
         "pop r15",
         "pop r14",

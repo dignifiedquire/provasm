@@ -43,17 +43,23 @@
 #[unsafe(naked)]
 pub unsafe extern "C" fn word_negmodinv(a: u64) -> u64 {
     core::arch::naked_asm!(
+        // Initial magical 5-bit approximation x = (a - a<<2) xor 2
         "lsl x1, x0, #2",
         "sub x1, x0, x1",
         "eor x1, x1, #2",
+        // Get error e = a * x + 1 for subsequent correction steps
         "mov x2, #1",
         "madd x2, x0, x1, x2",
+        // e2 = e^2, x' = x (1 + e) is good to 10 bits
         "mul x0, x2, x2",
         "madd x1, x2, x1, x1",
+        // e4 = e^4, x' = x (1 + e^2) is good to 20 bits
         "mul x2, x0, x0",
         "madd x1, x0, x1, x1",
+        // e8 = e^8, x' = x (1 + e^4) is good to 40 bits
         "mul x0, x2, x2",
         "madd x1, x2, x1, x1",
+        // Final x' = x (1 + e^8) is good to the 64-bit word size
         "madd x0, x0, x1, x1",
         "ret",
     )
