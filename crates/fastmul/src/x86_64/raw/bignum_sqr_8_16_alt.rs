@@ -22,7 +22,7 @@
 /// Input x[8]; output z[16]
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

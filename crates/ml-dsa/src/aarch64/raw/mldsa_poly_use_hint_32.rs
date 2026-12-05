@@ -43,7 +43,10 @@
 ///   3. b = (a1 + delta * h) & 15
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> val(x i:int32) < 8380417) /\ (forall i. i < 256 ==> val(y i:int32) <= 1)`
 ///
 /// # Safety
 ///

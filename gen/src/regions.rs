@@ -43,6 +43,8 @@ pub(crate) struct Regions {
     ///
     /// The theorem states nothing, memory safety included, for a state not meeting them.
     pub(crate) values: Vec<String>,
+    /// The conditions under which the theorem states a result, as it writes them.
+    pub(crate) results: Vec<String>,
 }
 
 impl Regions {
@@ -89,6 +91,11 @@ impl Regions {
         for condition in value_conditions(statement, &is_argument) {
             if !self.values.contains(&condition) {
                 self.values.push(condition);
+            }
+        }
+        for condition in result_conditions(statement) {
+            if !self.results.contains(&condition) {
+                self.results.push(condition);
             }
         }
         for hypothesis in hypotheses(statement) {
@@ -213,7 +220,7 @@ fn hypotheses(statement: &str) -> Vec<&str> {
     conjuncts
 }
 
-/// Splits `text` at each `/\\` outside brackets.
+/// Splits `text` at each `/\\` outside brackets, keeping a quantified formula whole.
 fn conjuncts(text: &str) -> Vec<&str> {
     let mut conjuncts = Vec::new();
     let (mut depth, mut start) = (0usize, 0);
@@ -222,8 +229,12 @@ fn conjuncts(text: &str) -> Vec<&str> {
             '(' | '[' => depth += 1,
             ')' | ']' => depth = depth.saturating_sub(1),
             '/' if depth == 0 && text.get(at..).is_some_and(|rest| rest.starts_with("/\\")) => {
-                conjuncts.push(text.get(start..at).unwrap_or_default().trim());
-                start = at + 2;
+                let current = text.get(start..at).unwrap_or_default().trim();
+                // A quantifier without brackets reaches to the end of the formula.
+                if !(current.starts_with('!') || current.starts_with("forall ")) {
+                    conjuncts.push(current);
+                    start = at + 2;
+                }
             }
             _ => {}
         }
@@ -282,6 +293,53 @@ fn is_binding(conjunct: &str) -> bool {
         is_variable && is_plain && !name.contains("word") && name != "MAP"
     };
     is_state && names.all(is_name)
+}
+
+/// Returns the offset of the first `==>` of `text` outside brackets.
+fn implication(text: &str) -> Option<usize> {
+    let mut depth = 0usize;
+    text.char_indices().find_map(|(at, c)| {
+        match c {
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        let is_arrow = depth == 0 && text.get(at..).is_some_and(|rest| rest.starts_with("==>"));
+        is_arrow.then_some(at)
+    })
+}
+
+/// Returns the conditions under which the final state of `statement` holds a stated result.
+fn result_conditions(statement: &str) -> Vec<String> {
+    let groups = statement.split_once("ensures").and_then(|(_, after)| {
+        let first = after.get(after.find('(')?..)?;
+        let rest = first.get(closing(first)? + 1..)?;
+        let second = rest.get(rest.find('(')?..)?;
+        second.get(1..closing(second)?)
+    });
+    let mut conditions = Vec::new();
+    for conjunct in conjuncts(groups.unwrap_or_default()) {
+        let mut text = conjunct.trim();
+        text = text.strip_prefix("\\s.").unwrap_or(text).trim();
+        while text.starts_with('(') && closing(text) == Some(text.len().saturating_sub(1)) {
+            text = text
+                .get(1..text.len().saturating_sub(1))
+                .unwrap_or_default()
+                .trim();
+        }
+        let is_quantified = text.starts_with('!') || text.starts_with("forall ");
+        let body = match text.split_once('.') {
+            Some((_, body)) if is_quantified => body.trim(),
+            _ => text,
+        };
+        if let Some(condition) = implication(body).and_then(|at| body.get(..at)) {
+            let condition: Vec<&str> = condition.split_whitespace().collect();
+            if !condition.is_empty() {
+                conditions.push(condition.join(" "));
+            }
+        }
+    }
+    conditions
 }
 
 /// Returns the conditions `statement` puts on values before the routine runs.
@@ -569,6 +627,19 @@ mod tests {
               (\\s. bignum_from_memory (z,4) s = a)";
         let values = read(statement, &["z", "x"]).values;
         assert_eq!(values.len(), 4, "{values:?}");
+    }
+
+    #[test]
+    fn condition_before_a_stated_result_is_kept_as_the_theorem_writes_it() {
+        let statement = "!z x a pc. nonoverlapping (word pc,8) (z,32)
+            ==> ensures arm (\\s. C_ARGUMENTS [z; x] s /\\ bignum_from_memory (x,4) s = a)
+              (\\s. read PC s = returnaddress /\\
+                   (a < p_256 ==> bignum_from_memory (z,4) s = (2 * a) MOD p_256) /\\
+                   !P1 P2. represents P1 t1 /\\ (P1 = P2 ==> P2 = NONE)
+                           ==> represents (group_mul g P1 P2) (z,4))
+              (MAYCHANGE [PC])";
+        let expected = ["a < p_256", "represents P1 t1 /\\ (P1 = P2 ==> P2 = NONE)"];
+        assert_eq!(read(statement, &["z", "x"]).results, expected);
     }
 
     #[test]

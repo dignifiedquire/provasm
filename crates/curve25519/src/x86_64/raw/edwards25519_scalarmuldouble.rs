@@ -42,7 +42,10 @@
 /// considered as implicitly reduced modulo the group order.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier edwards25519_group /\ paired (modular_decode (256,p_25519)) xy = P`
 ///
 /// # Safety
 ///

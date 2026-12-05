@@ -26,7 +26,7 @@
 ///
 /// It has the code of [`bignum_mod_n521_9`](super::bignum_mod_n521_9()).
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

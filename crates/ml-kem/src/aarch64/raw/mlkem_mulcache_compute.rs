@@ -44,7 +44,12 @@
 /// our "tests/test.c", as "mulcache_zetas" and "mulcache_zetas_twisted"
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `\s. // Assert that poly_mulcache_compute is loaded at PC aligned_bytes_loaded s (word pc) mlkem_mulcache_compute_mc`
+/// - `// Assert that zetas are correct have_mulcache_zetas zetas zetas_twisted s`
+/// - `// Odd coefficients have been multiplied with // respective root of unity forall i. i < 128`
 ///
 /// # Safety
 ///

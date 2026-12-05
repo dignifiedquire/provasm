@@ -26,7 +26,7 @@
 /// Reduction is modulo the order of the curve25519/edwards25519 basepoint.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

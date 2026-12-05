@@ -44,7 +44,12 @@
 ///   R = 2^32 (Montgomery parameter)
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> abs(ival(x i)) <= &75423752)`
+/// - `(forall i. i < 256 ==> abs(ival(y i)) <= &75423752)`
+/// - `i < 256`
 ///
 /// # Safety
 ///

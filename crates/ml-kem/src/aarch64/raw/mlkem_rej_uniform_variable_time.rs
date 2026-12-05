@@ -52,7 +52,7 @@
 /// needed to provide the 256 entries for the output.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

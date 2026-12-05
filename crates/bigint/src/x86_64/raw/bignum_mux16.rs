@@ -28,7 +28,10 @@
 /// The pointer xs is to a contiguous array of size 16, elements size-k bignums
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `val i < 16`
 ///
 /// # Safety
 ///

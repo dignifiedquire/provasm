@@ -23,7 +23,7 @@
 ///
 /// It has the code of [`bignum_tomont_p256k1`](super::bignum_tomont_p256k1()).
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

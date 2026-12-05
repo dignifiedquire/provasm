@@ -30,7 +30,10 @@
 /// special case a = 2^63 is the same thing as x' = floor(2^128 / a).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `bit 63 a`
 ///
 /// # Safety
 ///

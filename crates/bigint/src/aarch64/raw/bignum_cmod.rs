@@ -24,7 +24,10 @@
 /// Returns x mod m, assuming m is nonzero.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `~(val m = 0)`
 ///
 /// # Safety
 ///

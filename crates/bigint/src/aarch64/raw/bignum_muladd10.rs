@@ -24,7 +24,7 @@
 /// Although typically the input d < 10, this is not actually required.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

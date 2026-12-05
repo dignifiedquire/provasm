@@ -9,7 +9,10 @@ use super::raw;
 /// ```
 ///
 /// Calls [`raw::bignum_add_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `m < p_256 /\ n < p_256`
 ///
 /// Proof: theorem `BIGNUM_ADD_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_add_p256(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
@@ -31,7 +34,7 @@ pub fn bignum_add_p256(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_bigendian_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_BIGENDIAN_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_bigendian_4(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -53,7 +56,7 @@ pub fn bignum_bigendian_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_frombebytes_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_FROMBEBYTES_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_frombebytes_4(z: &mut [u64; 4], x: &[u8; 32]) {
@@ -75,7 +78,7 @@ pub fn bignum_frombebytes_4(z: &mut [u64; 4], x: &[u8; 32]) {
 /// ```
 ///
 /// Calls [`raw::bignum_tobebytes_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOBEBYTES_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_tobebytes_4(z: &mut [u8; 32], x: &[u64; 4]) {
@@ -90,7 +93,10 @@ pub fn bignum_tobebytes_4(z: &mut [u8; 32], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_cmul_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_256`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cmul_p256(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
@@ -105,7 +111,10 @@ pub fn bignum_cmul_p256(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_cmul_p256_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_256`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cmul_p256_alt(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
@@ -123,7 +132,7 @@ pub fn bignum_cmul_p256_alt(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_deamont_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DEAMONT_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_deamont_p256(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -141,7 +150,7 @@ pub fn bignum_deamont_p256(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_deamont_p256_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DEAMONT_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_deamont_p256_alt(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -159,7 +168,10 @@ pub fn bignum_deamont_p256_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_demont_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_256`
 ///
 /// Proof: theorem `BIGNUM_DEMONT_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_demont_p256(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -177,7 +189,10 @@ pub fn bignum_demont_p256(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_demont_p256_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_256`
 ///
 /// Proof: theorem `BIGNUM_DEMONT_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_demont_p256_alt(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -192,7 +207,10 @@ pub fn bignum_demont_p256_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_double_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_256`
 ///
 /// Proof: theorem `BIGNUM_DOUBLE_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_double_p256(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -207,7 +225,10 @@ pub fn bignum_double_p256(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_half_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_256`
 ///
 /// Proof: theorem `BIGNUM_HALF_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_half_p256(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -228,7 +249,7 @@ pub fn bignum_half_p256(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_inv_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_INV_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_inv_p256(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -250,7 +271,7 @@ pub fn bignum_inv_p256(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_littleendian_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_LITTLEENDIAN_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_littleendian_4(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -272,7 +293,7 @@ pub fn bignum_littleendian_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_fromlebytes_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_FROMLEBYTES_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_fromlebytes_4(z: &mut [u64; 4], x: &[u8; 32]) {
@@ -294,7 +315,7 @@ pub fn bignum_fromlebytes_4(z: &mut [u64; 4], x: &[u8; 32]) {
 /// ```
 ///
 /// Calls [`raw::bignum_tolebytes_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOLEBYTES_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_tolebytes_4(z: &mut [u8; 32], x: &[u64; 4]) {
@@ -311,7 +332,7 @@ pub fn bignum_tolebytes_4(z: &mut [u8; 32], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_n256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n256<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
@@ -330,7 +351,7 @@ pub fn bignum_mod_n256<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_n256_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n256_alt<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
@@ -349,7 +370,7 @@ pub fn bignum_mod_n256_alt<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_n256_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N256_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n256_4(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -364,7 +385,7 @@ pub fn bignum_mod_n256_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_p256<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
@@ -381,7 +402,7 @@ pub fn bignum_mod_p256<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_p256_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_p256_alt<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
@@ -398,7 +419,7 @@ pub fn bignum_mod_p256_alt<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_p256_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_P256_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_p256_4(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -424,7 +445,7 @@ pub fn bignum_mod_p256_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_montinv_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MONTINV_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montinv_p256(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -443,7 +464,10 @@ pub fn bignum_montinv_p256(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_montmul_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a * b <= 2 EXP 256 * p_256`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montmul_p256(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
@@ -462,7 +486,10 @@ pub fn bignum_montmul_p256(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_montmul_p256_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a * b <= 2 EXP 256 * p_256`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_P256_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montmul_p256_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
@@ -480,7 +507,10 @@ pub fn bignum_montmul_p256_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_montsqr_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a EXP 2 <= 2 EXP 256 * p_256`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montsqr_p256(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -498,7 +528,10 @@ pub fn bignum_montsqr_p256(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_montsqr_p256_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a EXP 2 <= 2 EXP 256 * p_256`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_P256_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montsqr_p256_alt(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -515,7 +548,7 @@ pub fn bignum_montsqr_p256_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mux_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUX_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mux_4(p: u64, z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
@@ -530,7 +563,10 @@ pub fn bignum_mux_4(p: u64, z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_neg_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n <= p_256`
 ///
 /// Proof: theorem `BIGNUM_NEG_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_neg_p256(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -545,7 +581,7 @@ pub fn bignum_neg_p256(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_nonzero_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_NONZERO_4_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -561,7 +597,10 @@ pub fn bignum_nonzero_4(x: &[u64; 4]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_optneg_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_256`
 ///
 /// Proof: theorem `BIGNUM_OPTNEG_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_optneg_p256(z: &mut [u64; 4], p: u64, x: &[u64; 4]) {
@@ -576,7 +615,10 @@ pub fn bignum_optneg_p256(z: &mut [u64; 4], p: u64, x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_sub_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `m < p_256 /\ n < p_256`
 ///
 /// Proof: theorem `BIGNUM_SUB_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sub_p256(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
@@ -591,7 +633,7 @@ pub fn bignum_sub_p256(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_tomont_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOMONT_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_tomont_p256(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -606,7 +648,7 @@ pub fn bignum_tomont_p256(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_tomont_p256_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOMONT_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_tomont_p256_alt(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -624,7 +666,7 @@ pub fn bignum_tomont_p256_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_triple_p256`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_triple_p256(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -642,7 +684,7 @@ pub fn bignum_triple_p256(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_triple_p256_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_triple_p256_alt(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -661,7 +703,10 @@ pub fn bignum_triple_p256_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::p256_montjadd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p256 P1 t1 /\ represents_p256 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `P256_MONTJADD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p256_montjadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12]) {
@@ -680,7 +725,10 @@ pub fn p256_montjadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12]) {
 /// ```
 ///
 /// Calls [`raw::p256_montjadd_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p256 P1 t1 /\ represents_p256 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `P256_MONTJADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p256_montjadd_alt(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12]) {
@@ -699,7 +747,10 @@ pub fn p256_montjadd_alt(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12]) {
 /// ```
 ///
 /// Calls [`raw::p256_montjdouble`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p256 P t1`
 ///
 /// Proof: theorem `P256_MONTJDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p256_montjdouble(p3: &mut [u64; 12], p1: &[u64; 12]) {
@@ -718,7 +769,10 @@ pub fn p256_montjdouble(p3: &mut [u64; 12], p1: &[u64; 12]) {
 /// ```
 ///
 /// Calls [`raw::p256_montjdouble_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p256 P t1`
 ///
 /// Proof: theorem `P256_MONTJDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p256_montjdouble_alt(p3: &mut [u64; 12], p1: &[u64; 12]) {
@@ -739,7 +793,10 @@ pub fn p256_montjdouble_alt(p3: &mut [u64; 12], p1: &[u64; 12]) {
 /// ```
 ///
 /// Calls [`raw::p256_montjmixadd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p256 P1 t1 /\ represents2_p256 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `P256_MONTJMIXADD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p256_montjmixadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 8]) {
@@ -760,7 +817,10 @@ pub fn p256_montjmixadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 8]) {
 /// ```
 ///
 /// Calls [`raw::p256_montjmixadd_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p256 P1 t1 /\ represents2_p256 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `P256_MONTJMIXADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p256_montjmixadd_alt(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 8]) {
@@ -788,7 +848,10 @@ pub fn p256_montjmixadd_alt(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 8]) {
 /// ```
 ///
 /// Calls [`raw::p256_montjscalarmul`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier p256_group /\ represents_p256 P xyz`
 ///
 /// Proof: theorem `P256_MONTJSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p256_montjscalarmul(res: &mut [u64; 12], scalar: &[u64; 4], point: &[u64; 12]) {
@@ -816,7 +879,10 @@ pub fn p256_montjscalarmul(res: &mut [u64; 12], scalar: &[u64; 4], point: &[u64;
 /// ```
 ///
 /// Calls [`raw::p256_montjscalarmul_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier p256_group /\ represents_p256 P xyz`
 ///
 /// Proof: theorem `P256_MONTJSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p256_montjscalarmul_alt(res: &mut [u64; 12], scalar: &[u64; 4], point: &[u64; 12]) {
@@ -836,7 +902,10 @@ pub fn p256_montjscalarmul_alt(res: &mut [u64; 12], scalar: &[u64; 4], point: &[
 /// ```
 ///
 /// Calls [`raw::p256_scalarmul`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier p256_group /\ affinepoint_p256 xy P`
 ///
 /// Proof: theorem `P256_SCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p256_scalarmul(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 8]) {
@@ -856,7 +925,10 @@ pub fn p256_scalarmul(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 8]) {
 /// ```
 ///
 /// Calls [`raw::p256_scalarmul_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier p256_group /\ affinepoint_p256 xy P`
 ///
 /// Proof: theorem `P256_SCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p256_scalarmul_alt(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 8]) {

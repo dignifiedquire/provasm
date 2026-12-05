@@ -42,7 +42,7 @@
 /// 2^{64*k} * carryout + z = x + y [for addition]
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

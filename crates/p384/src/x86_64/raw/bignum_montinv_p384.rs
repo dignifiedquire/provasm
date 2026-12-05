@@ -43,7 +43,7 @@
 /// the congruence x * z == 2^768 (mod p_384), and z = 0 is returned.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

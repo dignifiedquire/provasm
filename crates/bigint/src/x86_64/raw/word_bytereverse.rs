@@ -20,7 +20,10 @@
 /// Input a; output function return
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 8`
 ///
 /// # Safety
 ///

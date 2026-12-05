@@ -31,7 +31,10 @@
 /// unopt/bignum_emontredc_8n_base.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(n * val w + 1 == 0) (mod (2 EXP 64))`
 ///
 /// # Safety
 ///

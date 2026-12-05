@@ -33,7 +33,10 @@
 /// the result, (0,0) is returned.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier p256_group /\ affinepoint_p256 xy P`
 ///
 /// # Safety
 ///

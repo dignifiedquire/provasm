@@ -45,7 +45,11 @@
 /// can be found in the mlkem-native repo or our "tests/test.c".
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
+/// - `i < 128`
 ///
 /// # Safety
 ///

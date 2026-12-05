@@ -26,7 +26,7 @@
 /// Reduction is modulo the group order of the NIST curve P-256.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

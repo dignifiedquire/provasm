@@ -126,7 +126,14 @@
 /// (2^39 - 256 bits).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `read (memory :> bytes128 tag_p) s = word_reversefields 8 tag0`
+/// - `read (memory :> bytes128 ivec_p) s = word_reversefields 8 (ctr_block nonce c)`
+/// - `wordlist_from_memory(key_p,11) s = MAP (word_reversefields 8) rk`
+/// - `htable_mem_4 (ghash_twist (aes128_cipher (word 0) rk)) htable_p s`
+/// - `i < val len_bits DIV 128`
 ///
 /// # Safety
 ///

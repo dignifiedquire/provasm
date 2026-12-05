@@ -28,7 +28,7 @@
 /// Truncates the result in general unless k >= m + n
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

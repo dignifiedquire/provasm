@@ -26,7 +26,7 @@ use crate::Sha3;
 /// ```
 ///
 /// Calls [`raw::sha3_keccak2_f1600`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK2_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak2_f1600(a: &mut [u64; 50], _cpu: Sha3) {
@@ -59,7 +59,7 @@ pub fn sha3_keccak2_f1600(a: &mut [u64; 50], _cpu: Sha3) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak2_f1600_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK2_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak2_f1600_alt(a: &mut [u64; 50], _cpu: Sha3) {
@@ -93,7 +93,7 @@ pub fn sha3_keccak2_f1600_alt(a: &mut [u64; 50], _cpu: Sha3) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak4_f1600`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak4_f1600(a: &mut [u64; 100], _cpu: Sha3) {
@@ -127,7 +127,7 @@ pub fn sha3_keccak4_f1600(a: &mut [u64; 100], _cpu: Sha3) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak4_f1600_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak4_f1600_alt(a: &mut [u64; 100]) {
@@ -160,7 +160,7 @@ pub fn sha3_keccak4_f1600_alt(a: &mut [u64; 100]) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak4_f1600_alt2`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_ALT2_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak4_f1600_alt2(a: &mut [u64; 100], _cpu: Sha3) {
@@ -190,7 +190,7 @@ pub fn sha3_keccak4_f1600_alt2(a: &mut [u64; 100], _cpu: Sha3) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak_f1600`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak_f1600(a: &mut [u64; 25]) {
@@ -219,7 +219,7 @@ pub fn sha3_keccak_f1600(a: &mut [u64; 25]) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak_f1600_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak_f1600_alt(a: &mut [u64; 25], _cpu: Sha3) {
@@ -249,7 +249,7 @@ pub fn sha3_keccak_f1600_alt(a: &mut [u64; 25], _cpu: Sha3) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak_f1600_alt2`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK_F1600_ALT2_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak_f1600_alt2(a: &mut [u64; 25]) {

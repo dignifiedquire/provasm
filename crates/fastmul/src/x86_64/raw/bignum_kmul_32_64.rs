@@ -34,7 +34,7 @@
 /// actually only uses 65 elements of t (64 + 1 for a stashed sign).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

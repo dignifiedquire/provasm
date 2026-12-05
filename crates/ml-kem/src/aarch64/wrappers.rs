@@ -25,7 +25,11 @@ use super::{raw, tables};
 /// ```
 ///
 /// Calls [`raw::mlkem_basemul_k2`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `\s. // Assert that mlkem_basemul_k2 is loaded at PC aligned_bytes_loaded s (word pc) mlkem_basemul_k2_mc`
+/// - `(forall i. i < 256 ==> abs(ival(x0 i)) <= &2 pow 12 /\ abs(ival(x1 i)) <= &2 pow 12)`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k2(r: &mut [i16; 256], a: &[i16; 512], b: &[i16; 512], bt: &[i16; 256]) {
@@ -56,7 +60,11 @@ pub fn mlkem_basemul_k2(r: &mut [i16; 256], a: &[i16; 512], b: &[i16; 512], bt: 
 /// ```
 ///
 /// Calls [`raw::mlkem_basemul_k3`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `\s. // Assert that mlkem_basemul_k3 is loaded at PC aligned_bytes_loaded s (word pc) mlkem_basemul_k3_mc`
+/// - `(forall i. i < 256 ==> abs(ival(x0 i)) <= &2 pow 12 /\ abs(ival(x1 i)) <= &2 pow 12 /\ abs(ival(x2 i)) <= &2 pow 12)`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k3(r: &mut [i16; 256], a: &[i16; 768], b: &[i16; 768], bt: &[i16; 384]) {
@@ -87,7 +95,11 @@ pub fn mlkem_basemul_k3(r: &mut [i16; 256], a: &[i16; 768], b: &[i16; 768], bt: 
 /// ```
 ///
 /// Calls [`raw::mlkem_basemul_k4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `\s. // Assert that mlkem_basemul_k4 is loaded at PC aligned_bytes_loaded s (word pc) mlkem_basemul_k4_mc`
+/// - `(forall i. i < 256 ==> abs(ival(x0 i)) <= &2 pow 12 /\ abs(ival(x1 i)) <= &2 pow 12 /\ abs(ival(x2 i)) <= &2 pow 12 /\ abs(ival(x3 i)) <= &2 pow 12)`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k4(r: &mut [i16; 256], a: &[i16; 1024], b: &[i16; 1024], bt: &[i16; 512]) {
@@ -108,7 +120,10 @@ pub fn mlkem_basemul_k4(r: &mut [i16; 256], a: &[i16; 1024], b: &[i16; 1024], bt
 /// ```
 ///
 /// Calls [`raw::mlkem_intt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `zetas_01234 = MAP iword intt_zetas_layer01234 /\ zetas_56 = MAP iword intt_zetas_layer56`
 ///
 /// Proof: theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_intt(a: &mut [i16; 256]) {
@@ -136,7 +151,12 @@ pub fn mlkem_intt(a: &mut [i16; 256]) {
 /// ```
 ///
 /// Calls [`raw::mlkem_mulcache_compute`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `\s. // Assert that poly_mulcache_compute is loaded at PC aligned_bytes_loaded s (word pc) mlkem_mulcache_compute_mc`
+/// - `// Assert that zetas are correct have_mulcache_zetas zetas zetas_twisted s`
+/// - `// Odd coefficients have been multiplied with // respective root of unity forall i. i < 128`
 ///
 /// Proof: theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_mulcache_compute(x: &mut [i16; 128], a: &[i16; 256]) {
@@ -158,7 +178,10 @@ pub fn mlkem_mulcache_compute(x: &mut [i16; 128], a: &[i16; 256]) {
 /// ```
 ///
 /// Calls [`raw::mlkem_ntt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `zetas_01234 = MAP iword ntt_zetas_layer01234 /\ zetas_56 = MAP iword ntt_zetas_layer56 /\ (forall i. i < 256 ==> abs(ival(x i)) <= &8191)`
 ///
 /// Proof: theorem `MLKEM_NTT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_ntt(a: &mut [i16; 256]) {
@@ -180,7 +203,10 @@ pub fn mlkem_ntt(a: &mut [i16; 256]) {
 /// ```
 ///
 /// Calls [`raw::mlkem_reduce`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 256`
 ///
 /// Proof: theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_reduce(a: &mut [i16; 256]) {
@@ -209,7 +235,7 @@ pub fn mlkem_reduce(a: &mut [i16; 256]) {
 /// ```
 ///
 /// Calls [`raw::mlkem_rej_uniform_variable_time`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -237,7 +263,10 @@ pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: 
 /// ```
 ///
 /// Calls [`raw::mlkem_tobytes`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `LENGTH l = 256`
 ///
 /// Proof: theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_tobytes(r: &mut [u8; 384], a: &[i16; 256]) {
@@ -257,7 +286,11 @@ pub fn mlkem_tobytes(r: &mut [u8; 384], a: &[i16; 256]) {
 /// ```
 ///
 /// Calls [`raw::mlkem_tomont`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `\s. // Assert that poly_tomont is loaded at PC aligned_bytes_loaded s (word pc) mlkem_tomont_mc`
+/// - `// poly_tomont takes one argument, the base pointer C_ARGUMENTS [ptr] s`
 ///
 /// Proof: theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_tomont(a: &mut [i16; 256]) {

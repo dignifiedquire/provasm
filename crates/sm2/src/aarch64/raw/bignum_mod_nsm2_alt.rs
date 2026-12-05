@@ -27,7 +27,7 @@
 ///
 /// It has the code of [`bignum_mod_nsm2`](super::bignum_mod_nsm2()).
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

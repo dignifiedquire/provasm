@@ -24,7 +24,7 @@
 /// The result is as usual mod 2^{64*k}, so will be zero if n >= 64*k.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

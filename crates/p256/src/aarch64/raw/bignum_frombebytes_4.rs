@@ -43,7 +43,7 @@
 ///
 /// It has the code of [`bignum_bigendian_4`](super::bignum_bigendian_4()).
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

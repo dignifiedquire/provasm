@@ -51,7 +51,12 @@
 /// resistance. The transform operates in the ring R_Q = Z_Q[x]/(x^256 + 1).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(zetas,624) s = MAP (iword: int -> 32 word) mldsa_complete_qdata`
+/// - `(forall i. i < 256 ==> abs(ival(x i)) <= &8380416)`
+/// - `i < 256`
 ///
 /// # Safety
 ///

@@ -22,7 +22,10 @@
 /// Input a[256] (signed 32-bit words), bound (unsigned 32-bit); output function return
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> abs(ival(x i)) < &2 pow 31)`
 ///
 /// # Safety
 ///

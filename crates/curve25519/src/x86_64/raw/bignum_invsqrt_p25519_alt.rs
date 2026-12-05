@@ -43,7 +43,10 @@
 ///  -1: x is coprime to p_25519 but there is no (inverse or direct) square root
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `jacobi(n,p_25519) = &1`
 ///
 /// # Safety
 ///

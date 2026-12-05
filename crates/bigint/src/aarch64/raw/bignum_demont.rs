@@ -29,7 +29,10 @@
 /// This can handle almost-Montgomery inputs, i.e. any k-digit bignum.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD n`
 ///
 /// # Safety
 ///

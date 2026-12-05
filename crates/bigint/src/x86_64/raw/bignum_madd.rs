@@ -30,7 +30,10 @@
 /// fit in the destination) this is the remainder for the exact result.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `val m + val n <= val p`
 ///
 /// # Safety
 ///

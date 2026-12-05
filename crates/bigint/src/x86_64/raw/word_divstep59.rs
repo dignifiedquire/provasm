@@ -21,7 +21,10 @@
 /// Inputs d, f, g; output m[2][2] and function return
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ival d rem &2 = &1 /\ ival f rem &2 = &1 /\ abs(ival d) < &2 pow 62`
 ///
 /// # Safety
 ///

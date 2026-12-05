@@ -33,7 +33,10 @@
 /// implicit z coordinate assumed to be the identity.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p384 P1 t1 /\ represents2_p384 P2 t2 /\ ~(P1 = P2)`
 ///
 /// # Safety
 ///

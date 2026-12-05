@@ -27,7 +27,10 @@
 /// guaranteed in particular if x < m initially (the "intended" case).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD n /\ a EXP 2 <= 2 EXP (64 * val k) * n`
 ///
 /// # Safety
 ///

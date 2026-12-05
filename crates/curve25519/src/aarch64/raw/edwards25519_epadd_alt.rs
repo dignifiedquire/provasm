@@ -30,7 +30,10 @@
 /// where x = X / Z, y = Y / Z and x * y = T / Z.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P1 IN group_carrier edwards25519_group /\ P2 IN group_carrier edwards25519_group /\ edwards25519_exprojective P1 Q1 /\ edwards25519_exprojective P2 Q2`
 ///
 /// # Safety
 ///

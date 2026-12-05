@@ -29,7 +29,10 @@
 /// the "usual" case x < p_sm2 and y < p_sm2).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a * b <= 2 EXP 256 * p_sm2`
 ///
 /// # Safety
 ///

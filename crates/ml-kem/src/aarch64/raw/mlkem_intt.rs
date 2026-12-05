@@ -36,7 +36,10 @@
 /// repo (mlkem/native/aarch64/src/aarch64_zetas.c) or our "tests/test.c".
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `zetas_01234 = MAP iword intt_zetas_layer01234 /\ zetas_56 = MAP iword intt_zetas_layer56`
 ///
 /// # Safety
 ///

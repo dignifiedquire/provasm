@@ -24,7 +24,7 @@
 /// In the case of a zero bignum as input the result is 0
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

@@ -36,7 +36,10 @@
 /// this function (nor is any Y coordinate of the input point used).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `field f /\ ring_char f = p_25519 /\ P IN group_carrier(curve25519x_group f) /\ curve25519x_canonically_represents f P (X,1)`
 ///
 /// # Safety
 ///

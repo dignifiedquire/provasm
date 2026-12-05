@@ -29,7 +29,7 @@
 /// The return value is the inout mod 2^c'.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

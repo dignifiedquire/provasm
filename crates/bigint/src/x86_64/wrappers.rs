@@ -13,7 +13,7 @@ use super::raw;
 /// ```
 ///
 /// Calls [`raw::bignum_add`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_ADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -38,7 +38,10 @@ pub fn bignum_add<const P: usize, const M: usize, const N: usize>(z: &mut [u64; 
 /// ```
 ///
 /// Calls [`raw::bignum_amontifier`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_AMONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_amontifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
@@ -59,7 +62,10 @@ pub fn bignum_amontifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut
 /// ```
 ///
 /// Calls [`raw::bignum_amontmul`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_AMONTMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_amontmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
@@ -80,7 +86,10 @@ pub fn bignum_amontmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64;
 /// ```
 ///
 /// Calls [`raw::bignum_amontsqr`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_AMONTSQR_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_amontsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
@@ -103,7 +112,7 @@ pub fn bignum_amontsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64;
 /// ```
 ///
 /// Calls [`raw::bignum_bitfield`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_BITFIELD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -126,7 +135,7 @@ pub fn bignum_bitfield<const K: usize>(x: &[u64; K], n: u64, l: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_bitsize`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_BITSIZE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -148,7 +157,10 @@ pub fn bignum_bitsize<const K: usize>(x: &[u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_cdiv`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `~(val m = 0)`
 ///
 /// Proof: theorem `BIGNUM_CDIV_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -173,7 +185,10 @@ pub fn bignum_cdiv<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N
 /// ```
 ///
 /// Calls [`raw::bignum_cdiv_exact`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `~(val m = 0) /\ val m divides a`
 ///
 /// Proof: theorem `BIGNUM_CDIV_EXACT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cdiv_exact<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], m: u64) {
@@ -194,7 +209,7 @@ pub fn bignum_cdiv_exact<const K: usize, const N: usize>(z: &mut [u64; K], x: &[
 /// ```
 ///
 /// Calls [`raw::bignum_cld`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_CLD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -217,7 +232,7 @@ pub fn bignum_cld<const K: usize>(x: &[u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_clz`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_CLZ_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -242,7 +257,10 @@ pub fn bignum_clz<const K: usize>(x: &[u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_cmadd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `val n <= val p`
 ///
 /// Proof: theorem `BIGNUM_CMADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -268,7 +286,10 @@ pub fn bignum_cmadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y:
 /// ```
 ///
 /// Calls [`raw::bignum_cmnegadd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `val n <= val p`
 ///
 /// Proof: theorem `BIGNUM_CMNEGADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -290,7 +311,10 @@ pub fn bignum_cmnegadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64,
 /// ```
 ///
 /// Calls [`raw::bignum_cmod`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `~(val m = 0)`
 ///
 /// Proof: theorem `BIGNUM_CMOD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -317,7 +341,10 @@ pub fn bignum_cmod<const K: usize>(x: &[u64; K], m: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_cmul`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `p = n`
 ///
 /// Proof: theorem `BIGNUM_CMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -339,7 +366,7 @@ pub fn bignum_cmul<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: 
 /// ```
 ///
 /// Calls [`raw::bignum_ctd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_CTD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -362,7 +389,7 @@ pub fn bignum_ctd<const K: usize>(x: &[u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_ctz`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_CTZ_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -384,7 +411,10 @@ pub fn bignum_ctz<const K: usize>(x: &[u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_demont`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_DEMONT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_demont<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
@@ -405,7 +435,7 @@ pub fn bignum_demont<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K
 /// ```
 ///
 /// Calls [`raw::bignum_digit`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DIGIT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -425,7 +455,7 @@ pub fn bignum_digit<const K: usize>(x: &[u64; K], n: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_digitsize`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DIGITSIZE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -443,7 +473,7 @@ pub fn bignum_digitsize<const K: usize>(x: &[u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_divmod10`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DIVMOD10_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -461,7 +491,7 @@ pub fn bignum_divmod10<const K: usize>(z: &mut [u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_eq`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_EQ_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -481,7 +511,7 @@ pub fn bignum_eq<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// ```
 ///
 /// Calls [`raw::bignum_even`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_EVEN_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -499,7 +529,7 @@ pub fn bignum_even<const K: usize>(x: &[u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_ge`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_GE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -519,7 +549,7 @@ pub fn bignum_ge<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// ```
 ///
 /// Calls [`raw::bignum_gt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_GT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -539,7 +569,7 @@ pub fn bignum_gt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// ```
 ///
 /// Calls [`raw::bignum_iszero`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_ISZERO_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -557,7 +587,7 @@ pub fn bignum_iszero<const K: usize>(x: &[u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_le`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_LE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -577,7 +607,7 @@ pub fn bignum_le<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// ```
 ///
 /// Calls [`raw::bignum_lt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_LT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -601,7 +631,10 @@ pub fn bignum_lt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// ```
 ///
 /// Calls [`raw::bignum_madd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `val m + val n <= val p`
 ///
 /// Proof: theorem `BIGNUM_MADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -623,7 +656,10 @@ pub fn bignum_madd<const K: usize, const M: usize, const N: usize>(z: &mut [u64;
 /// ```
 ///
 /// Calls [`raw::bignum_moddouble`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < n`
 ///
 /// Proof: theorem `BIGNUM_MODDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_moddouble<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
@@ -642,7 +678,10 @@ pub fn bignum_moddouble<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64
 /// ```
 ///
 /// Calls [`raw::bignum_modexp`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_MODEXP_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -668,7 +707,10 @@ pub fn bignum_modexp<const K: usize>(z: &mut [u64; K], a: &[u64; K], p: &[u64; K
 /// ```
 ///
 /// Calls [`raw::bignum_modifier`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_MODIFIER_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_modifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
@@ -689,7 +731,10 @@ pub fn bignum_modifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [
 /// ```
 ///
 /// Calls [`raw::bignum_modinv`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `coprime(a,b) /\ ODD b /\ ~(b = 1)`
 ///
 /// Proof: theorem `BIGNUM_MODINV_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -709,7 +754,10 @@ pub fn bignum_modinv<const K: usize>(z: &mut [u64; K], a: &[u64; K], b: &[u64; K
 /// ```
 ///
 /// Calls [`raw::bignum_modoptneg`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a <= n`
 ///
 /// Proof: theorem `BIGNUM_MODOPTNEG_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_modoptneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K], m: &[u64; K]) {
@@ -731,7 +779,10 @@ pub fn bignum_modoptneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K], 
 /// ```
 ///
 /// Calls [`raw::bignum_montifier`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_MONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
@@ -751,7 +802,10 @@ pub fn bignum_montifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut 
 /// ```
 ///
 /// Calls [`raw::bignum_montmul`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD n /\ a * b <= 2 EXP (64 * val k) * n`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
@@ -771,7 +825,10 @@ pub fn bignum_montmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; 
 /// ```
 ///
 /// Calls [`raw::bignum_montsqr`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD n /\ a EXP 2 <= 2 EXP (64 * val k) * n`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
@@ -791,7 +848,7 @@ pub fn bignum_montsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; 
 /// ```
 ///
 /// Calls [`raw::bignum_mul`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul<const K: usize, const M: usize, const N: usize>(z: &mut [u64; K], x: &[u64; M], y: &[u64; N]) {
@@ -814,7 +871,7 @@ pub fn bignum_mul<const K: usize, const M: usize, const N: usize>(z: &mut [u64; 
 /// ```
 ///
 /// Calls [`raw::bignum_muladd10`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MULADD10_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -834,7 +891,7 @@ pub fn bignum_muladd10<const K: usize>(z: &mut [u64; K], d: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_mux`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUX_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mux<const K: usize>(p: u64, z: &mut [u64; K], x: &[u64; K], y: &[u64; K]) {
@@ -854,7 +911,10 @@ pub fn bignum_mux<const K: usize>(p: u64, z: &mut [u64; K], x: &[u64; K], y: &[u
 /// ```
 ///
 /// Calls [`raw::bignum_mux16`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `val i < 16`
 ///
 /// Proof: theorem `BIGNUM_MUX16_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mux16<const K: usize>(z: &mut [u64; K], xs: &[[u64; K]; 16], i: u64) {
@@ -877,7 +937,10 @@ pub fn bignum_mux16<const K: usize>(z: &mut [u64; K], xs: &[[u64; K]; 16], i: u6
 /// ```
 ///
 /// Calls [`raw::bignum_negmodinv`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD m`
 ///
 /// Proof: theorem `BIGNUM_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_negmodinv<const K: usize>(z: &mut [u64; K], x: &[u64; K]) {
@@ -894,7 +957,7 @@ pub fn bignum_negmodinv<const K: usize>(z: &mut [u64; K], x: &[u64; K]) {
 /// ```
 ///
 /// Calls [`raw::bignum_nonzero`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_NONZERO_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -917,7 +980,7 @@ pub fn bignum_nonzero<const K: usize>(x: &[u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_normalize`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_NORMALIZE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -935,7 +998,7 @@ pub fn bignum_normalize<const K: usize>(z: &mut [u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_odd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_ODD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -956,7 +1019,7 @@ pub fn bignum_odd<const K: usize>(x: &[u64; K]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::bignum_of_word`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_OF_WORD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_of_word<const K: usize>(z: &mut [u64; K], n: u64) {
@@ -976,7 +1039,7 @@ pub fn bignum_of_word<const K: usize>(z: &mut [u64; K], n: u64) {
 /// ```
 ///
 /// Calls [`raw::bignum_optadd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_OPTADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -997,7 +1060,7 @@ pub fn bignum_optadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: 
 /// ```
 ///
 /// Calls [`raw::bignum_optneg`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_OPTNEG_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1018,7 +1081,7 @@ pub fn bignum_optneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K]) -> 
 /// ```
 ///
 /// Calls [`raw::bignum_optsub`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_OPTSUB_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1046,7 +1109,7 @@ pub fn bignum_optsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: 
 /// ```
 ///
 /// Calls [`raw::bignum_optsubadd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_OPTSUBADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1066,7 +1129,7 @@ pub fn bignum_optsubadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, 
 /// ```
 ///
 /// Calls [`raw::bignum_pow2`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_POW2_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_pow2<const K: usize>(z: &mut [u64; K], n: u64) {
@@ -1087,7 +1150,10 @@ pub fn bignum_pow2<const K: usize>(z: &mut [u64; K], n: u64) {
 /// ```
 ///
 /// Calls [`raw::bignum_shl_small`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `p = n`
 ///
 /// Proof: theorem `BIGNUM_SHL_SMALL_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1111,7 +1177,7 @@ pub fn bignum_shl_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u
 /// ```
 ///
 /// Calls [`raw::bignum_shr_small`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SHR_SMALL_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1134,7 +1200,7 @@ pub fn bignum_shr_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u
 /// ```
 ///
 /// Calls [`raw::bignum_sqr`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N]) {
@@ -1157,7 +1223,7 @@ pub fn bignum_sqr<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N]
 /// ```
 ///
 /// Calls [`raw::bignum_sub`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SUB_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1179,7 +1245,10 @@ pub fn bignum_sub<const P: usize, const M: usize, const N: usize>(z: &mut [u64; 
 /// ```
 ///
 /// Calls [`raw::word_bytereverse`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 8`
 ///
 /// Proof: theorem `WORD_BYTEREVERSE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1195,7 +1264,7 @@ pub fn word_bytereverse(a: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::word_clz`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_CLZ_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1211,7 +1280,7 @@ pub fn word_clz(a: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::word_ctz`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_CTZ_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1227,7 +1296,7 @@ pub fn word_ctz(a: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::word_max`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_MAX_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1243,7 +1312,7 @@ pub fn word_max(a: u64, b: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::word_min`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_MIN_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1264,7 +1333,10 @@ pub fn word_min(a: u64, b: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::word_negmodinv`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD(val a)`
 ///
 /// Proof: theorem `WORD_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1280,7 +1352,7 @@ pub fn word_negmodinv(a: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::word_popcount`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_POPCOUNT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -1301,7 +1373,10 @@ pub fn word_popcount(a: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::word_recip`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `bit 63 a`
 ///
 /// Proof: theorem `WORD_RECIP_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

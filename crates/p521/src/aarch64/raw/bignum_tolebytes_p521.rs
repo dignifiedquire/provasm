@@ -26,7 +26,7 @@
 /// In particular this holds if x < p_521 < 2^521 < 2^528.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

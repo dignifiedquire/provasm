@@ -13,7 +13,7 @@ use crate::Adx;
 /// ```
 ///
 /// Calls [`raw::bignum_kmul_16_32`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_KMUL_16_32_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_kmul_16_32(z: &mut [u64; 32], x: &[u64; 16], y: &[u64; 16], t: &mut [u64; 32], _cpu: Adx) {
@@ -34,7 +34,7 @@ pub fn bignum_kmul_16_32(z: &mut [u64; 32], x: &[u64; 16], y: &[u64; 16], t: &mu
 /// ```
 ///
 /// Calls [`raw::bignum_kmul_32_64`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_KMUL_32_64_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_kmul_32_64(z: &mut [u64; 64], x: &[u64; 32], y: &[u64; 32], t: &mut [u64; 96], _cpu: Adx) {
@@ -53,7 +53,7 @@ pub fn bignum_kmul_32_64(z: &mut [u64; 64], x: &[u64; 32], y: &[u64; 32], t: &mu
 /// ```
 ///
 /// Calls [`raw::bignum_ksqr_16_32`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_KSQR_16_32_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_ksqr_16_32(z: &mut [u64; 32], x: &[u64; 16], t: &mut [u64; 24], _cpu: Adx) {
@@ -74,7 +74,7 @@ pub fn bignum_ksqr_16_32(z: &mut [u64; 32], x: &[u64; 16], t: &mut [u64; 24], _c
 /// ```
 ///
 /// Calls [`raw::bignum_ksqr_32_64`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_KSQR_32_64_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_ksqr_32_64(z: &mut [u64; 64], x: &[u64; 32], t: &mut [u64; 72], _cpu: Adx) {
@@ -90,7 +90,7 @@ pub fn bignum_ksqr_32_64(z: &mut [u64; 64], x: &[u64; 32], t: &mut [u64; 72], _c
 /// ```
 ///
 /// Calls [`raw::bignum_mul_4_8`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_4_8_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_4_8(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4], _cpu: Adx) {
@@ -106,7 +106,7 @@ pub fn bignum_mul_4_8(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4], _cpu: Adx) {
 /// ```
 ///
 /// Calls [`raw::bignum_mul_4_8_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_4_8_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_4_8_alt(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4]) {
@@ -121,7 +121,7 @@ pub fn bignum_mul_4_8_alt(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mul_6_12`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_6_12_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_6_12(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6], _cpu: Adx) {
@@ -137,7 +137,7 @@ pub fn bignum_mul_6_12(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6], _cpu: Adx)
 /// ```
 ///
 /// Calls [`raw::bignum_mul_6_12_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_6_12_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_6_12_alt(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6]) {
@@ -152,7 +152,7 @@ pub fn bignum_mul_6_12_alt(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mul_8_16`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_8_16_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_8_16(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8], _cpu: Adx) {
@@ -168,7 +168,7 @@ pub fn bignum_mul_8_16(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8], _cpu: Adx)
 /// ```
 ///
 /// Calls [`raw::bignum_mul_8_16_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_8_16_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_8_16_alt(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8]) {
@@ -183,7 +183,7 @@ pub fn bignum_mul_8_16_alt(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8]) {
 /// ```
 ///
 /// Calls [`raw::bignum_sqr_4_8`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_4_8_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_4_8(z: &mut [u64; 8], x: &[u64; 4], _cpu: Adx) {
@@ -199,7 +199,7 @@ pub fn bignum_sqr_4_8(z: &mut [u64; 8], x: &[u64; 4], _cpu: Adx) {
 /// ```
 ///
 /// Calls [`raw::bignum_sqr_4_8_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_4_8_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_4_8_alt(z: &mut [u64; 8], x: &[u64; 4]) {
@@ -214,7 +214,7 @@ pub fn bignum_sqr_4_8_alt(z: &mut [u64; 8], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_sqr_6_12`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_6_12_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_6_12(z: &mut [u64; 12], x: &[u64; 6], _cpu: Adx) {
@@ -230,7 +230,7 @@ pub fn bignum_sqr_6_12(z: &mut [u64; 12], x: &[u64; 6], _cpu: Adx) {
 /// ```
 ///
 /// Calls [`raw::bignum_sqr_6_12_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_6_12_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_6_12_alt(z: &mut [u64; 12], x: &[u64; 6]) {
@@ -245,7 +245,7 @@ pub fn bignum_sqr_6_12_alt(z: &mut [u64; 12], x: &[u64; 6]) {
 /// ```
 ///
 /// Calls [`raw::bignum_sqr_8_16`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_8_16_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_8_16(z: &mut [u64; 16], x: &[u64; 8], _cpu: Adx) {
@@ -261,7 +261,7 @@ pub fn bignum_sqr_8_16(z: &mut [u64; 16], x: &[u64; 8], _cpu: Adx) {
 /// ```
 ///
 /// Calls [`raw::bignum_sqr_8_16_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_8_16_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_8_16_alt(z: &mut [u64; 16], x: &[u64; 8]) {

@@ -52,7 +52,12 @@
 /// Output coefficients are bounded by Q in absolute value.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 1280 ==> abs(ival(x i)) <= &8380416)`
+/// - `(forall i. i < 1280 ==> abs(ival(y i)) <= &75423752)`
+/// - `i < 256`
 ///
 /// # Safety
 ///

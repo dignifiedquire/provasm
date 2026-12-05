@@ -30,7 +30,11 @@
 /// modular reduction but with |output[i]| < 3329 guaranteed.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `\s. // Assert that poly_tomont is loaded at PC aligned_bytes_loaded s (word pc) mlkem_tomont_mc`
+/// - `// poly_tomont takes one argument, the base pointer C_ARGUMENTS [ptr] s`
 ///
 /// # Safety
 ///

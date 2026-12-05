@@ -208,6 +208,20 @@ fn overview(routine: &Routine) -> String {
     text
 }
 
+/// Returns the doc lines listing the conditions on values, in the notation of the theorem.
+fn value_lines(routine: &Routine) -> String {
+    let regions = &routine.proof.regions;
+    let conditions: Vec<&String> = regions.values.iter().chain(&regions.results).collect();
+    if conditions.is_empty() {
+        return "/// The theorem states the result for every input value.\n".to_owned();
+    }
+    let mut text = "/// No condition on values is checked. The theorem states the result only if these\n/// hold, in its notation:\n///\n".to_owned();
+    for condition in conditions {
+        let _ = writeln!(text, "/// - `{condition}`");
+    }
+    text
+}
+
 /// Returns the type of the region the argument at `position` points to, if the proof states one.
 fn extent(routine: &Routine, position: usize) -> Option<String> {
     let argument = routine.prototype.arguments.get(position)?;
@@ -374,10 +388,7 @@ fn routine_file(
         );
         let _ = writeln!(text, "///");
     }
-    let _ = writeln!(
-        text,
-        "/// The result is unspecified if a condition on values above does not hold."
-    );
+    text.push_str(&value_lines(routine));
     let _ = writeln!(text, "///");
     let _ = writeln!(text, "/// # Safety");
     let _ = writeln!(text, "///");
@@ -839,10 +850,7 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
         text,
         "/// Calls [`raw::{name}`]. The argument types guarantee the lengths and alignments it requires."
     );
-    let _ = writeln!(
-        text,
-        "/// Conditions on values are not checked. The result is unspecified if one does not hold."
-    );
+    text.push_str(&value_lines(routine));
     let _ = writeln!(text, "///");
     let _ = writeln!(text, "/// Proof: theorem `{theorem}` of s2n-bignum.");
     let stated = match (&buffer, &shape) {

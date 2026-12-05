@@ -37,7 +37,7 @@
 /// 1 if coprime(x,y) and 0 otherwise.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

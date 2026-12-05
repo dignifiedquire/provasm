@@ -30,7 +30,7 @@
 /// is always true in practice because of address space limitations
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

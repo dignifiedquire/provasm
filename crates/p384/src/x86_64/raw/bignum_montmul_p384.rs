@@ -31,7 +31,10 @@
 /// the "usual" case x < p_384 and y < p_384).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a * b <= 2 EXP 384 * p_384`
 ///
 /// # Safety
 ///

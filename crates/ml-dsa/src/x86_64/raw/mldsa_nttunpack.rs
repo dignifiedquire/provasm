@@ -41,7 +41,10 @@
 /// (https://github.com/pq-crystals/dilithium/tree/master/avx2)
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `LENGTH l = 256`
 ///
 /// # Safety
 ///

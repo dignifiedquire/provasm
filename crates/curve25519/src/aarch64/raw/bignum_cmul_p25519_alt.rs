@@ -24,7 +24,10 @@
 ///
 /// It has the code of [`bignum_cmul_p25519`](super::bignum_cmul_p25519()).
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_25519`
 ///
 /// # Safety
 ///

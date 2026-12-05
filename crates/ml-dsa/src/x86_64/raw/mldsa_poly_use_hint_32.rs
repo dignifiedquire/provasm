@@ -33,7 +33,12 @@
 /// 16 when h = 1. The corrected high part (in [0,16)) is written back in place.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
+/// - `(forall i. i < 256 ==> val(y i:int32) <= 1)`
+/// - `i < 256`
 ///
 /// # Safety
 ///

@@ -33,7 +33,7 @@
 /// and the inputs x, y and c are all 4 digits (256 bits).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

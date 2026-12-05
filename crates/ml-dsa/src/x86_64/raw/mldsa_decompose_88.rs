@@ -42,7 +42,11 @@
 /// the input polynomial and the output low-part array (read/write).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
+/// - `i < 256`
 ///
 /// # Safety
 ///

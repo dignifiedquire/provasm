@@ -27,7 +27,7 @@
 /// It is assumed that all numbers x, y and z have the same size 4 digits.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

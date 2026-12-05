@@ -43,7 +43,11 @@
 /// coefficient range comfortably satisfies this.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> ival(x i) <= &0x7fbfffff)`
+/// - `i < 256`
 ///
 /// # Safety
 ///

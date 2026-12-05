@@ -35,7 +35,11 @@
 /// The bound is assumed to be non-negative.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `&0 <= ival bound`
+/// - `(forall i. i < 256 ==> abs(ival(x i)) < &2 pow 31)`
 ///
 /// # Safety
 ///

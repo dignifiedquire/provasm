@@ -55,7 +55,10 @@
 /// assumed to be as computed by mlkem_mulcache_compute.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 16`
 ///
 /// # Safety
 ///

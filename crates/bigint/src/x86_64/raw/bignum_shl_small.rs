@@ -30,7 +30,10 @@
 /// The return value is the "next word" of a p+1 bit result, if n <= p.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `p = n`
 ///
 /// # Safety
 ///

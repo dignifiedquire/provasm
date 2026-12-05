@@ -9,7 +9,10 @@ use super::raw;
 /// ```
 ///
 /// Calls [`raw::bignum_add_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `m < p_521 /\ n < p_521`
 ///
 /// Proof: theorem `BIGNUM_ADD_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_add_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
@@ -24,7 +27,10 @@ pub fn bignum_add_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_cmul_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_521`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cmul_p521(z: &mut [u64; 9], c: u64, x: &[u64; 9]) {
@@ -39,7 +45,10 @@ pub fn bignum_cmul_p521(z: &mut [u64; 9], c: u64, x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_cmul_p521_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_521`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cmul_p521_alt(z: &mut [u64; 9], c: u64, x: &[u64; 9]) {
@@ -57,7 +66,7 @@ pub fn bignum_cmul_p521_alt(z: &mut [u64; 9], c: u64, x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_deamont_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DEAMONT_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_deamont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -75,7 +84,10 @@ pub fn bignum_deamont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_demont_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_DEMONT_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_demont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -90,7 +102,10 @@ pub fn bignum_demont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_double_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_DOUBLE_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_double_p521(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -108,7 +123,7 @@ pub fn bignum_double_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_fromlebytes_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_FROMLEBYTES_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_fromlebytes_p521(z: &mut [u64; 9], x: &[u8; 66]) {
@@ -123,7 +138,10 @@ pub fn bignum_fromlebytes_p521(z: &mut [u64; 9], x: &[u8; 66]) {
 /// ```
 ///
 /// Calls [`raw::bignum_half_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_HALF_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_half_p521(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -142,7 +160,7 @@ pub fn bignum_half_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_inv_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_INV_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_inv_p521(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -159,7 +177,7 @@ pub fn bignum_inv_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_n521_9`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N521_9_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n521_9(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -176,7 +194,7 @@ pub fn bignum_mod_n521_9(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_n521_9_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N521_9_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n521_9_alt(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -191,7 +209,7 @@ pub fn bignum_mod_n521_9_alt(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_p521_9`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_P521_9_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_p521_9(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -211,7 +229,10 @@ pub fn bignum_mod_p521_9(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_montmul_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_521 /\ b < p_521`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montmul_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
@@ -231,7 +252,10 @@ pub fn bignum_montmul_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_montmul_p521_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_521 /\ b < p_521`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_P521_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montmul_p521_alt(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
@@ -251,7 +275,10 @@ pub fn bignum_montmul_p521_alt(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_montsqr_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montsqr_p521(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -271,7 +298,10 @@ pub fn bignum_montsqr_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_montsqr_p521_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_P521_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montsqr_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -286,7 +316,10 @@ pub fn bignum_montsqr_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mul_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_521 /\ b < p_521`
 ///
 /// Proof: theorem `BIGNUM_MUL_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
@@ -301,7 +334,10 @@ pub fn bignum_mul_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mul_p521_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_521 /\ b < p_521`
 ///
 /// Proof: theorem `BIGNUM_MUL_P521_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_p521_alt(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
@@ -316,7 +352,10 @@ pub fn bignum_mul_p521_alt(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_neg_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n <= p_521`
 ///
 /// Proof: theorem `BIGNUM_NEG_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_neg_p521(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -331,7 +370,10 @@ pub fn bignum_neg_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_optneg_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_OPTNEG_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_optneg_p521(z: &mut [u64; 9], p: u64, x: &[u64; 9]) {
@@ -346,7 +388,10 @@ pub fn bignum_optneg_p521(z: &mut [u64; 9], p: u64, x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_sqr_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_SQR_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_p521(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -361,7 +406,10 @@ pub fn bignum_sqr_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_sqr_p521_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_SQR_P521_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -376,7 +424,10 @@ pub fn bignum_sqr_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_sub_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `m < p_521 /\ n < p_521`
 ///
 /// Proof: theorem `BIGNUM_SUB_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sub_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
@@ -394,7 +445,7 @@ pub fn bignum_sub_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_tolebytes_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOLEBYTES_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_tolebytes_p521(z: &mut [u8; 66], x: &[u64; 9]) {
@@ -409,7 +460,7 @@ pub fn bignum_tolebytes_p521(z: &mut [u8; 66], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_tomont_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOMONT_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_tomont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -424,7 +475,10 @@ pub fn bignum_tomont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_triple_p521`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_triple_p521(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -439,7 +493,10 @@ pub fn bignum_triple_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::bignum_triple_p521_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_triple_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
@@ -461,7 +518,10 @@ pub fn bignum_triple_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
 /// ```
 ///
 /// Calls [`raw::p521_jadd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p521 P1 t1 /\ represents_p521 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `P521_JADD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p521_jadd(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 27]) {
@@ -483,7 +543,10 @@ pub fn p521_jadd(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 27]) {
 /// ```
 ///
 /// Calls [`raw::p521_jadd_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p521 P1 t1 /\ represents_p521 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `P521_JADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p521_jadd_alt(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 27]) {
@@ -503,7 +566,10 @@ pub fn p521_jadd_alt(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 27]) {
 /// ```
 ///
 /// Calls [`raw::p521_jdouble`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p521 P t1`
 ///
 /// Proof: theorem `P521_JDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p521_jdouble(p3: &mut [u64; 27], p1: &[u64; 27]) {
@@ -523,7 +589,10 @@ pub fn p521_jdouble(p3: &mut [u64; 27], p1: &[u64; 27]) {
 /// ```
 ///
 /// Calls [`raw::p521_jdouble_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p521 P t1`
 ///
 /// Proof: theorem `P521_JDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p521_jdouble_alt(p3: &mut [u64; 27], p1: &[u64; 27]) {
@@ -547,7 +616,10 @@ pub fn p521_jdouble_alt(p3: &mut [u64; 27], p1: &[u64; 27]) {
 /// ```
 ///
 /// Calls [`raw::p521_jmixadd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p521 P1 t1 /\ represents2_p521 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `P521_JMIXADD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p521_jmixadd(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 18]) {
@@ -571,7 +643,10 @@ pub fn p521_jmixadd(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 18]) {
 /// ```
 ///
 /// Calls [`raw::p521_jmixadd_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p521 P1 t1 /\ represents2_p521 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `P521_JMIXADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p521_jmixadd_alt(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 18]) {
@@ -597,7 +672,10 @@ pub fn p521_jmixadd_alt(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 18]) {
 /// ```
 ///
 /// Calls [`raw::p521_jscalarmul`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier p521_group /\ represents_p521 P xyz`
 ///
 /// Proof: theorem `P521_JSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p521_jscalarmul(res: &mut [u64; 27], scalar: &[u64; 9], point: &[u64; 27]) {
@@ -623,7 +701,10 @@ pub fn p521_jscalarmul(res: &mut [u64; 27], scalar: &[u64; 9], point: &[u64; 27]
 /// ```
 ///
 /// Calls [`raw::p521_jscalarmul_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier p521_group /\ represents_p521 P xyz`
 ///
 /// Proof: theorem `P521_JSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p521_jscalarmul_alt(res: &mut [u64; 27], scalar: &[u64; 9], point: &[u64; 27]) {

@@ -26,7 +26,10 @@
 /// This accepts an array of 256 16-bit numbers and reorders them.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `LENGTH l = 256`
 ///
 /// # Safety
 ///

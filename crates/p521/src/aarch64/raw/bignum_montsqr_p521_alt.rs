@@ -31,7 +31,10 @@
 /// considered a Montgomery operation to base 2^521.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_521`
 ///
 /// # Safety
 ///

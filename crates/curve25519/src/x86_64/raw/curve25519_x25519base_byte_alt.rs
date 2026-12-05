@@ -42,7 +42,7 @@
 ///
 /// It has the code of [`curve25519_x25519base_alt`](super::curve25519_x25519base_alt()).
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

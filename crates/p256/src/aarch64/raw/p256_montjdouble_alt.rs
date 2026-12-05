@@ -28,7 +28,10 @@
 /// A Jacobian triple (x',y',z') represents affine point (x/z^2,y/z^3).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p256 P t1`
 ///
 /// # Safety
 ///

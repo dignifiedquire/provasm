@@ -28,7 +28,7 @@
 /// x does not need to be reduced modulo p_25519, but the output always is.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

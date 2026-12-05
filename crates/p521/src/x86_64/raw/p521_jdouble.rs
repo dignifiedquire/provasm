@@ -29,7 +29,10 @@
 /// reduced mod p_521 and that the z coordinate is not zero.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p521 P t1`
 ///
 /// # Safety
 ///

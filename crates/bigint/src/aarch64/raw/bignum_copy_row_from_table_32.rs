@@ -28,7 +28,7 @@
 /// Input table[height*32]; output z[32]
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

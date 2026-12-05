@@ -38,7 +38,10 @@
 /// point as".
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `represents_p521 P1 t1 /\ represents2_p521 P2 t2 /\ ~(P1 = P2)`
 ///
 /// # Safety
 ///

@@ -28,7 +28,7 @@
 /// "almost" meaning any 4-digit input will work, with no range restriction.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

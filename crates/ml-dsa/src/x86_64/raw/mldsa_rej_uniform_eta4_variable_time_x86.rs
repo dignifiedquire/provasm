@@ -49,7 +49,7 @@
 /// taken depends on how many buffer elements pass the < 9 filter.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

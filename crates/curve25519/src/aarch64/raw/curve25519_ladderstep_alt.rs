@@ -36,7 +36,10 @@
 /// combination of doubling, differential addition and optional swapping.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P = paired curve25519_encode Q /\ SND Q = &1 /\ (Pm,Pn) = pairpaired curve25519_encode (Qm,Qn)`
 ///
 /// # Safety
 ///

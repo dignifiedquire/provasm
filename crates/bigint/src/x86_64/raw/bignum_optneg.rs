@@ -28,7 +28,7 @@
 /// Returns a carry, which is equivalent to "x is nonzero".
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

@@ -52,7 +52,10 @@
 /// (https://github.com/pq-crystals/dilithium/tree/master/avx2)
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `read(memory :> bytes(table,2048)) s = num_of_wordlist(mldsa_rej_uniform_table:byte list)`
 ///
 /// # Safety
 ///

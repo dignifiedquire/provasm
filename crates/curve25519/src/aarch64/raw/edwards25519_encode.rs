@@ -47,7 +47,10 @@
 /// it is reduced mod p_25519 as expected this does not affect values.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `x < p_25519 /\ y < p_25519`
 ///
 /// # Safety
 ///

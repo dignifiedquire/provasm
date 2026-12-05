@@ -33,7 +33,10 @@
 /// but is not necessarily reduced mod x.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ODD m`
 ///
 /// # Safety
 ///

@@ -23,7 +23,10 @@
 /// Inputs p, x[k], m[k]; output z[k]
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a <= n`
 ///
 /// # Safety
 ///

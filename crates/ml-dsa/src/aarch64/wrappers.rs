@@ -9,7 +9,11 @@ use super::{raw, tables};
 /// ```
 ///
 /// Calls [`raw::mldsa_caddq`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> abs(ival(x i)) < &8380417)`
+/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_caddq(a: &mut [i32; 256]) {
@@ -25,7 +29,10 @@ pub fn mldsa_caddq(a: &mut [i32; 256]) {
 /// ```
 ///
 /// Calls [`raw::mldsa_chknorm`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> abs(ival(x i)) < &2 pow 31)`
 ///
 /// Proof: theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -41,7 +48,10 @@ pub fn mldsa_chknorm(a: &[i32; 256], bound: u64) -> u64 {
 /// ```
 ///
 /// Calls [`raw::mldsa_decompose_32`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
 ///
 /// Proof: theorem `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_decompose_32(a1: &mut [i32; 256], a0: &mut [i32; 256]) {
@@ -56,7 +66,10 @@ pub fn mldsa_decompose_32(a1: &mut [i32; 256], a0: &mut [i32; 256]) {
 /// ```
 ///
 /// Calls [`raw::mldsa_decompose_88`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
 ///
 /// Proof: theorem `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_decompose_88(a1: &mut [i32; 256], a0: &mut [i32; 256]) {
@@ -71,7 +84,10 @@ pub fn mldsa_decompose_88(a1: &mut [i32; 256], a0: &mut [i32; 256]) {
 /// ```
 ///
 /// Calls [`raw::mldsa_intt_arm`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `zetas_78 = MAP iword zetas_layer78 /\ zetas_123456 = MAP iword zetas_layer123456 /\ (forall i. i < 256 ==> abs(ival(x i)) <= &8380416)`
 ///
 /// Proof: theorem `MLDSA_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_intt_arm(a: &mut [i32; 256]) {
@@ -88,7 +104,10 @@ pub fn mldsa_intt_arm(a: &mut [i32; 256]) {
 /// ```
 ///
 /// Calls [`raw::mldsa_ntt_arm`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `zetas_012345 = MAP iword ntt_zetas_layer012345 /\ zetas_67 = MAP iword ntt_zetas_layer67 /\ (forall i. i < 256 ==> abs(ival(x i)) <= &8380416)`
 ///
 /// Proof: theorem `MLDSA_NTT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_ntt_arm(a: &mut [i32; 256]) {
@@ -116,7 +135,12 @@ pub fn mldsa_ntt_arm(a: &mut [i32; 256]) {
 /// ```
 ///
 /// Calls [`raw::mldsa_pointwise`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> abs(ival(x i)) <= &75423752)`
+/// - `(forall i. i < 256 ==> abs(ival(y i)) <= &75423752)`
+/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_pointwise(r: &mut [i32; 256], a: &[i32; 256], b: &[i32; 256]) {
@@ -146,7 +170,12 @@ pub fn mldsa_pointwise(r: &mut [i32; 256], a: &[i32; 256], b: &[i32; 256]) {
 /// ```
 ///
 /// Calls [`raw::mldsa_pointwise_acc_l4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 1024 ==> abs(ival(x i)) <= &8380416)`
+/// - `(forall i. i < 1024 ==> abs(ival(y i)) <= &75423752)`
+/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -178,7 +207,12 @@ pub fn mldsa_pointwise_acc_l4(r: &mut [i32; 256], a: &[i32; 1024], b: &[i32; 102
 /// ```
 ///
 /// Calls [`raw::mldsa_pointwise_acc_l5`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 1280 ==> abs(ival(x i)) <= &8380416)`
+/// - `(forall i. i < 1280 ==> abs(ival(y i)) <= &75423752)`
+/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -210,7 +244,12 @@ pub fn mldsa_pointwise_acc_l5(r: &mut [i32; 256], a: &[i32; 1280], b: &[i32; 128
 /// ```
 ///
 /// Calls [`raw::mldsa_pointwise_acc_l7`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 1792 ==> abs(ival(x i)) <= &8380416)`
+/// - `(forall i. i < 1792 ==> abs(ival(y i)) <= &75423752)`
+/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -236,7 +275,10 @@ pub fn mldsa_pointwise_acc_l7(r: &mut [i32; 256], a: &[i32; 1792], b: &[i32; 179
 /// ```
 ///
 /// Calls [`raw::mldsa_poly_use_hint_32`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> val(x i:int32) < 8380417) /\ (forall i. i < 256 ==> val(y i:int32) <= 1)`
 ///
 /// Proof: theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_poly_use_hint_32(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]) {
@@ -261,7 +303,10 @@ pub fn mldsa_poly_use_hint_32(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]
 /// ```
 ///
 /// Calls [`raw::mldsa_poly_use_hint_88`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> val(x i:int32) < 8380417) /\ (forall i. i < 256 ==> val(y i:int32) <= 1)`
 ///
 /// Proof: theorem `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_poly_use_hint_88(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]) {
@@ -276,7 +321,10 @@ pub fn mldsa_poly_use_hint_88(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]
 /// ```
 ///
 /// Calls [`raw::mldsa_polyz_unpack_17_arm`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_polyz_unpack_17_arm(r: &mut [i32; 256], b: &[u8; 576]) {
@@ -292,7 +340,10 @@ pub fn mldsa_polyz_unpack_17_arm(r: &mut [i32; 256], b: &[u8; 576]) {
 /// ```
 ///
 /// Calls [`raw::mldsa_polyz_unpack_19_arm`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 256`
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_polyz_unpack_19_arm(r: &mut [i32; 256], b: &[u8; 640]) {
@@ -319,7 +370,7 @@ pub fn mldsa_polyz_unpack_19_arm(r: &mut [i32; 256], b: &[u8; 640]) {
 /// ```
 ///
 /// Calls [`raw::mldsa_rej_uniform_variable_time`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -365,7 +416,10 @@ pub fn mldsa_rej_uniform_variable_time<const N: usize>(r: &mut [i32; 256], buf: 
 /// ```
 ///
 /// Calls [`raw::mldsa_rej_uniform_eta2_variable_time`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < outlen`
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -411,7 +465,10 @@ pub fn mldsa_rej_uniform_eta2_variable_time<const N: usize>(r: &mut [i32; 256], 
 /// ```
 ///
 /// Calls [`raw::mldsa_rej_uniform_eta4_variable_time`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < outlen`
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 ///

@@ -21,7 +21,10 @@
 /// Inputs b[640], t[64] (bytes); output r[256] (signed 32-bit words)
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 256`
 ///
 /// # Safety
 ///

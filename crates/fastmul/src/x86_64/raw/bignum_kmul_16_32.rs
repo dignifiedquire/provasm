@@ -30,7 +30,7 @@
 /// it is retained in the prototype above for API consistency with ARM.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

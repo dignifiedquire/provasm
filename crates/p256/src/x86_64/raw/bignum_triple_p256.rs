@@ -28,7 +28,7 @@
 /// and the result is always fully reduced, i.e. z = (3 * x) mod p_256.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

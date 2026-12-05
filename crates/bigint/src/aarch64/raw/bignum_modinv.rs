@@ -29,7 +29,10 @@
 /// assuming that a and b are coprime *and* that b is an odd number > 1.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `coprime(a,b) /\ ODD b /\ ~(b = 1)`
 ///
 /// # Safety
 ///

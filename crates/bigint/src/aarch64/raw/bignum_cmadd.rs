@@ -35,7 +35,10 @@
 /// cases it gives the top digit of the (p + 1)-digit result.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `val n <= val p`
 ///
 /// # Safety
 ///

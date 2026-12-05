@@ -33,7 +33,7 @@
 /// only uses 65 elements of t (64 + 1 for a suspended carry).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

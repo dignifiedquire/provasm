@@ -27,7 +27,7 @@
 /// Returns carry-out as per usual subtraction, always 0 if p was zero.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

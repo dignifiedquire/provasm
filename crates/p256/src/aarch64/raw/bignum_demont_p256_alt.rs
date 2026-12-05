@@ -29,7 +29,10 @@
 ///
 /// It has the code of [`bignum_demont_p256`](super::bignum_demont_p256()).
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_256`
 ///
 /// # Safety
 ///

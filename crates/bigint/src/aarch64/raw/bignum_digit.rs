@@ -28,7 +28,7 @@
 /// Returns zero if n >= k, i.e. we read a digit off the end of the bignum.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

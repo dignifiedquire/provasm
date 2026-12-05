@@ -47,7 +47,10 @@
 /// or tab + 64 * (B * i + (j - 1)) as byte pointers.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier p256_group /\ p256_tabulates P (val blocksize) tab len tabulation`
 ///
 /// # Safety
 ///

@@ -38,7 +38,10 @@
 /// Input a[256], z_012345[144], z_67[384] (signed 32-bit words); output a[256] (signed 32-bit words)
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `zetas_012345 = MAP iword ntt_zetas_layer012345 /\ zetas_67 = MAP iword ntt_zetas_layer67 /\ (forall i. i < 256 ==> abs(ival(x i)) <= &8380416)`
 ///
 /// # Safety
 ///

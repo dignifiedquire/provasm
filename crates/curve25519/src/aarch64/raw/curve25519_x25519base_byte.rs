@@ -54,7 +54,7 @@ macro_rules! table_offset {
 /// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

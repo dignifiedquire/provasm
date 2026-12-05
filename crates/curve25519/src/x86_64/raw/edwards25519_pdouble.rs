@@ -29,7 +29,10 @@
 /// an affine (x,y) by a triple (X,Y,Z) where x = X / Z, y = Y / Z.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P1 IN group_carrier edwards25519_group /\ edwards25519_projective P1 T1`
 ///
 /// # Safety
 ///

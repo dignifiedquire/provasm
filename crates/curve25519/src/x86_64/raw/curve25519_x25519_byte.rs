@@ -52,7 +52,7 @@
 ///
 /// It has the code of [`curve25519_x25519`](super::curve25519_x25519()).
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

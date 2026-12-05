@@ -26,7 +26,7 @@
 /// where n is a word. The "mod 2^k" only matters in the degenerate k = 0 case.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

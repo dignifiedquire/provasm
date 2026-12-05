@@ -27,7 +27,10 @@ use crate::Avx2;
 /// ```
 ///
 /// Calls [`raw::mlkem_basemul_k2`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 16`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k2(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 512]>, b: &Aligned32<[i16; 512]>, bt: &Aligned32<[i16; 256]>, _cpu: Avx2) {
@@ -59,7 +62,10 @@ pub fn mlkem_basemul_k2(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 512]>
 /// ```
 ///
 /// Calls [`raw::mlkem_basemul_k3`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 16`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k3(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 768]>, b: &Aligned32<[i16; 768]>, bt: &Aligned32<[i16; 384]>, _cpu: Avx2) {
@@ -91,7 +97,10 @@ pub fn mlkem_basemul_k3(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 768]>
 /// ```
 ///
 /// Calls [`raw::mlkem_basemul_k4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 16`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k4(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 1024]>, b: &Aligned32<[i16; 1024]>, bt: &Aligned32<[i16; 512]>, _cpu: Avx2) {
@@ -110,7 +119,10 @@ pub fn mlkem_basemul_k4(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 1024]
 /// ```
 ///
 /// Calls [`raw::mlkem_frombytes`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `LENGTH l = 256`
 ///
 /// Proof: theorem `MLKEM_FROMBYTES_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_frombytes(r: &mut Aligned32<[i16; 256]>, a: &[u8; 384], _cpu: Avx2) {
@@ -132,7 +144,11 @@ pub fn mlkem_frombytes(r: &mut Aligned32<[i16; 256]>, a: &[u8; 384], _cpu: Avx2)
 /// ```
 ///
 /// Calls [`raw::mlkem_intt_x86`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
+/// - `i < 256`
 ///
 /// Proof: theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_intt_x86(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
@@ -160,7 +176,11 @@ pub fn mlkem_intt_x86(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::mlkem_mulcache_compute_x86`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
+/// - `i < 128`
 ///
 /// Proof: theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_mulcache_compute_x86(x: &mut Aligned32<[i16; 128]>, a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
@@ -182,7 +202,10 @@ pub fn mlkem_mulcache_compute_x86(x: &mut Aligned32<[i16; 128]>, a: &Aligned32<[
 /// ```
 ///
 /// Calls [`raw::mlkem_reduce`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 256`
 ///
 /// Proof: theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_reduce(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
@@ -212,7 +235,7 @@ pub fn mlkem_reduce(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::mlkem_rej_uniform_variable_time`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
@@ -241,7 +264,10 @@ pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: 
 /// ```
 ///
 /// Calls [`raw::mlkem_tobytes`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `LENGTH l = 256`
 ///
 /// Proof: theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_tobytes(r: &mut [u8; 384], a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
@@ -262,7 +288,10 @@ pub fn mlkem_tobytes(r: &mut [u8; 384], a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::mlkem_tomont`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `i < 256`
 ///
 /// Proof: theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_tomont(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
@@ -280,7 +309,10 @@ pub fn mlkem_tomont(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// ```
 ///
 /// Calls [`raw::mlkem_unpack`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `LENGTH l = 256`
 ///
 /// Proof: theorem `MLKEM_UNPACK_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_unpack(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {

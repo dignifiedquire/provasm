@@ -22,7 +22,10 @@
 /// Input a0[256] (signed 32-bit words); outputs a1[256] (high parts) and a0[256] (low parts)
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
 ///
 /// # Safety
 ///

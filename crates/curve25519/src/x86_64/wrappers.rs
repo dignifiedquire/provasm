@@ -10,7 +10,10 @@ use crate::Adx;
 /// ```
 ///
 /// Calls [`raw::bignum_add_p25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `m < p_25519 /\ n < p_25519`
 ///
 /// Proof: theorem `BIGNUM_ADD_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_add_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
@@ -25,7 +28,10 @@ pub fn bignum_add_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_cmul_p25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_25519`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cmul_p25519(z: &mut [u64; 4], c: u64, x: &[u64; 4], _cpu: Adx) {
@@ -41,7 +47,10 @@ pub fn bignum_cmul_p25519(z: &mut [u64; 4], c: u64, x: &[u64; 4], _cpu: Adx) {
 /// ```
 ///
 /// Calls [`raw::bignum_cmul_p25519_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `a < p_25519`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cmul_p25519_alt(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
@@ -56,7 +65,10 @@ pub fn bignum_cmul_p25519_alt(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_double_p25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_25519`
 ///
 /// Proof: theorem `BIGNUM_DOUBLE_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_double_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -75,7 +87,7 @@ pub fn bignum_double_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_inv_p25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_INV_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_inv_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -101,7 +113,10 @@ pub fn bignum_inv_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_invsqrt_p25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `jacobi(n,p_25519) = &1`
 ///
 /// Proof: theorem `BIGNUM_INVSQRT_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -129,7 +144,10 @@ pub fn bignum_invsqrt_p25519(z: &mut [u64; 4], x: &[u64; 4], _cpu: Adx) -> i64 {
 /// ```
 ///
 /// Calls [`raw::bignum_invsqrt_p25519_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `jacobi(n,p_25519) = &1`
 ///
 /// Proof: theorem `BIGNUM_INVSQRT_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -150,7 +168,7 @@ pub fn bignum_invsqrt_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
 /// ```
 ///
 /// Calls [`raw::bignum_madd_n25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MADD_N25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_madd_n25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], c: &[u64; 4], _cpu: Adx) {
@@ -171,7 +189,7 @@ pub fn bignum_madd_n25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], c: &[u64
 /// ```
 ///
 /// Calls [`raw::bignum_madd_n25519_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MADD_N25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_madd_n25519_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], c: &[u64; 4]) {
@@ -189,7 +207,7 @@ pub fn bignum_madd_n25519_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], c: &
 /// ```
 ///
 /// Calls [`raw::bignum_mod_m25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_M25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_m25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
@@ -209,7 +227,7 @@ pub fn bignum_mod_m25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_m25519_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_M25519_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_m25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -227,7 +245,7 @@ pub fn bignum_mod_m25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_n25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
@@ -246,7 +264,7 @@ pub fn bignum_mod_n25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_n25519_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N25519_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -261,7 +279,7 @@ pub fn bignum_mod_n25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mod_p25519_4`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_P25519_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_p25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -276,7 +294,7 @@ pub fn bignum_mod_p25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_mul_p25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], _cpu: Adx) {
@@ -292,7 +310,7 @@ pub fn bignum_mul_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], _cpu: Adx
 /// ```
 ///
 /// Calls [`raw::bignum_mul_p25519_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_p25519_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
@@ -307,7 +325,10 @@ pub fn bignum_mul_p25519_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_neg_p25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n <= p_25519`
 ///
 /// Proof: theorem `BIGNUM_NEG_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_neg_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -322,7 +343,10 @@ pub fn bignum_neg_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_optneg_p25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `n < p_25519`
 ///
 /// Proof: theorem `BIGNUM_OPTNEG_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_optneg_p25519(z: &mut [u64; 4], p: u64, x: &[u64; 4]) {
@@ -337,7 +361,7 @@ pub fn bignum_optneg_p25519(z: &mut [u64; 4], p: u64, x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_sqr_p25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_p25519(z: &mut [u64; 4], x: &[u64; 4], _cpu: Adx) {
@@ -353,7 +377,7 @@ pub fn bignum_sqr_p25519(z: &mut [u64; 4], x: &[u64; 4], _cpu: Adx) {
 /// ```
 ///
 /// Calls [`raw::bignum_sqr_p25519_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) {
@@ -379,7 +403,10 @@ pub fn bignum_sqr_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::bignum_sqrt_p25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `jacobi (n,p_25519) >= &0`
 ///
 /// Proof: theorem `BIGNUM_SQRT_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -407,7 +434,10 @@ pub fn bignum_sqrt_p25519(z: &mut [u64; 4], x: &[u64; 4], _cpu: Adx) -> i64 {
 /// ```
 ///
 /// Calls [`raw::bignum_sqrt_p25519_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `jacobi (n,p_25519) >= &0`
 ///
 /// Proof: theorem `BIGNUM_SQRT_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -423,7 +453,10 @@ pub fn bignum_sqrt_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
 /// ```
 ///
 /// Calls [`raw::bignum_sub_p25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `m < p_25519 /\ n < p_25519`
 ///
 /// Proof: theorem `BIGNUM_SUB_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sub_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
@@ -446,7 +479,10 @@ pub fn bignum_sub_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::curve25519_ladderstep`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P = paired curve25519_encode Q /\ SND Q = &1 /\ (Pm,Pn) = pairpaired curve25519_encode (Qm,Qn)`
 ///
 /// Proof: theorem `CURVE25519_LADDERSTEP_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_ladderstep(rr: &mut [u64; 16], point: &[u64; 8], pp: &[u64; 16], b: u64, _cpu: Adx) {
@@ -470,7 +506,10 @@ pub fn curve25519_ladderstep(rr: &mut [u64; 16], point: &[u64; 8], pp: &[u64; 16
 /// ```
 ///
 /// Calls [`raw::curve25519_ladderstep_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P = paired curve25519_encode Q /\ SND Q = &1 /\ (Pm,Pn) = pairpaired curve25519_encode (Qm,Qn)`
 ///
 /// Proof: theorem `CURVE25519_LADDERSTEP_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_ladderstep_alt(rr: &mut [u64; 16], point: &[u64; 8], pp: &[u64; 16], b: u64) {
@@ -492,7 +531,10 @@ pub fn curve25519_ladderstep_alt(rr: &mut [u64; 16], point: &[u64; 8], pp: &[u64
 /// ```
 ///
 /// Calls [`raw::curve25519_pxscalarmul`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `field f /\ ring_char f = p_25519 /\ P IN group_carrier(curve25519x_group f) /\ curve25519x_canonically_represents f P (X,1)`
 ///
 /// Proof: theorem `CURVE25519_PXSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_pxscalarmul(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 4], _cpu: Adx) {
@@ -515,7 +557,10 @@ pub fn curve25519_pxscalarmul(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u6
 /// ```
 ///
 /// Calls [`raw::curve25519_pxscalarmul_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `field f /\ ring_char f = p_25519 /\ P IN group_carrier(curve25519x_group f) /\ curve25519x_canonically_represents f P (X,1)`
 ///
 /// Proof: theorem `CURVE25519_PXSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_pxscalarmul_alt(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 4]) {
@@ -542,7 +587,7 @@ pub fn curve25519_pxscalarmul_alt(res: &mut [u64; 8], scalar: &[u64; 4], point: 
 /// ```
 ///
 /// Calls [`raw::curve25519_x25519`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `CURVE25519_X25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519(res: &mut [u64; 4], scalar: &[u64; 4], point: &[u64; 4], _cpu: Adx) {
@@ -570,7 +615,7 @@ pub fn curve25519_x25519(res: &mut [u64; 4], scalar: &[u64; 4], point: &[u64; 4]
 /// ```
 ///
 /// Calls [`raw::curve25519_x25519_byte`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `CURVE25519_X25519_BYTE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519_byte(res: &mut [u8; 32], scalar: &[u8; 32], point: &[u8; 32], _cpu: Adx) {
@@ -598,7 +643,7 @@ pub fn curve25519_x25519_byte(res: &mut [u8; 32], scalar: &[u8; 32], point: &[u8
 /// ```
 ///
 /// Calls [`raw::curve25519_x25519_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `CURVE25519_X25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519_alt(res: &mut [u64; 4], scalar: &[u64; 4], point: &[u64; 4]) {
@@ -625,7 +670,7 @@ pub fn curve25519_x25519_alt(res: &mut [u64; 4], scalar: &[u64; 4], point: &[u64
 /// ```
 ///
 /// Calls [`raw::curve25519_x25519_byte_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `CURVE25519_X25519_BYTE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519_byte_alt(res: &mut [u8; 32], scalar: &[u8; 32], point: &[u8; 32]) {
@@ -648,7 +693,7 @@ pub fn curve25519_x25519_byte_alt(res: &mut [u8; 32], scalar: &[u8; 32], point: 
 /// ```
 ///
 /// Calls [`raw::curve25519_x25519base`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `CURVE25519_X25519BASE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519base(res: &mut [u64; 4], scalar: &[u64; 4], _cpu: Adx) {
@@ -672,7 +717,7 @@ pub fn curve25519_x25519base(res: &mut [u64; 4], scalar: &[u64; 4], _cpu: Adx) {
 /// ```
 ///
 /// Calls [`raw::curve25519_x25519base_byte`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `CURVE25519_X25519BASE_BYTE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519base_byte(res: &mut [u8; 32], scalar: &[u8; 32], _cpu: Adx) {
@@ -696,7 +741,7 @@ pub fn curve25519_x25519base_byte(res: &mut [u8; 32], scalar: &[u8; 32], _cpu: A
 /// ```
 ///
 /// Calls [`raw::curve25519_x25519base_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `CURVE25519_X25519BASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519base_alt(res: &mut [u64; 4], scalar: &[u64; 4]) {
@@ -719,7 +764,7 @@ pub fn curve25519_x25519base_alt(res: &mut [u64; 4], scalar: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::curve25519_x25519base_byte_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `CURVE25519_X25519BASE_BYTE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519base_byte_alt(res: &mut [u8; 32], scalar: &[u8; 32]) {
@@ -750,7 +795,10 @@ pub fn curve25519_x25519base_byte_alt(res: &mut [u8; 32], scalar: &[u8; 32]) {
 /// ```
 ///
 /// Calls [`raw::edwards25519_decode`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ed25519_validencode n`
 ///
 /// Proof: theorem `EDWARDS25519_DECODE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -783,7 +831,10 @@ pub fn edwards25519_decode(z: &mut [u64; 8], c: &[u8; 32], _cpu: Adx) -> u64 {
 /// ```
 ///
 /// Calls [`raw::edwards25519_decode_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ed25519_validencode n`
 ///
 /// Proof: theorem `EDWARDS25519_DECODE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
@@ -812,7 +863,10 @@ pub fn edwards25519_decode_alt(z: &mut [u64; 8], c: &[u8; 32]) -> u64 {
 /// ```
 ///
 /// Calls [`raw::edwards25519_encode`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `x < p_25519 /\ y < p_25519`
 ///
 /// Proof: theorem `EDWARDS25519_ENCODE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_encode(z: &mut [u8; 32], p: &[u64; 8]) {
@@ -831,7 +885,10 @@ pub fn edwards25519_encode(z: &mut [u8; 32], p: &[u64; 8]) {
 /// ```
 ///
 /// Calls [`raw::edwards25519_epadd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P1 IN group_carrier edwards25519_group /\ P2 IN group_carrier edwards25519_group /\ edwards25519_exprojective P1 Q1 /\ edwards25519_exprojective P2 Q2`
 ///
 /// Proof: theorem `EDWARDS25519_EPADD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_epadd(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 16], _cpu: Adx) {
@@ -851,7 +908,10 @@ pub fn edwards25519_epadd(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 16], _c
 /// ```
 ///
 /// Calls [`raw::edwards25519_epadd_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P1 IN group_carrier edwards25519_group /\ P2 IN group_carrier edwards25519_group /\ edwards25519_exprojective P1 Q1 /\ edwards25519_exprojective P2 Q2`
 ///
 /// Proof: theorem `EDWARDS25519_EPADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_epadd_alt(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 16]) {
@@ -873,7 +933,10 @@ pub fn edwards25519_epadd_alt(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 16]
 /// ```
 ///
 /// Calls [`raw::edwards25519_epdouble`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P1 IN group_carrier edwards25519_group /\ edwards25519_projective P1 T1`
 ///
 /// Proof: theorem `EDWARDS25519_EPDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_epdouble(p3: &mut [u64; 16], p1: &[u64; 12], _cpu: Adx) {
@@ -896,7 +959,10 @@ pub fn edwards25519_epdouble(p3: &mut [u64; 16], p1: &[u64; 12], _cpu: Adx) {
 /// ```
 ///
 /// Calls [`raw::edwards25519_epdouble_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P1 IN group_carrier edwards25519_group /\ edwards25519_projective P1 T1`
 ///
 /// Proof: theorem `EDWARDS25519_EPDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_epdouble_alt(p3: &mut [u64; 16], p1: &[u64; 12]) {
@@ -915,7 +981,10 @@ pub fn edwards25519_epdouble_alt(p3: &mut [u64; 16], p1: &[u64; 12]) {
 /// ```
 ///
 /// Calls [`raw::edwards25519_pdouble`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P1 IN group_carrier edwards25519_group /\ edwards25519_projective P1 T1`
 ///
 /// Proof: theorem `EDWARDS25519_PDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_pdouble(p3: &mut [u64; 12], p1: &[u64; 12], _cpu: Adx) {
@@ -935,7 +1004,10 @@ pub fn edwards25519_pdouble(p3: &mut [u64; 12], p1: &[u64; 12], _cpu: Adx) {
 /// ```
 ///
 /// Calls [`raw::edwards25519_pdouble_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P1 IN group_carrier edwards25519_group /\ edwards25519_projective P1 T1`
 ///
 /// Proof: theorem `EDWARDS25519_PDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_pdouble_alt(p3: &mut [u64; 12], p1: &[u64; 12]) {
@@ -956,7 +1028,10 @@ pub fn edwards25519_pdouble_alt(p3: &mut [u64; 12], p1: &[u64; 12]) {
 /// ```
 ///
 /// Calls [`raw::edwards25519_pepadd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P1 IN group_carrier edwards25519_group /\ P2 IN group_carrier edwards25519_group /\ edwards25519_exprojective P1 Q1 /\ edwards25519_epprojective P2 T2`
 ///
 /// Proof: theorem `EDWARDS25519_PEPADD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_pepadd(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 12], _cpu: Adx) {
@@ -978,7 +1053,10 @@ pub fn edwards25519_pepadd(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 12], _
 /// ```
 ///
 /// Calls [`raw::edwards25519_pepadd_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P1 IN group_carrier edwards25519_group /\ P2 IN group_carrier edwards25519_group /\ edwards25519_exprojective P1 Q1 /\ edwards25519_epprojective P2 T2`
 ///
 /// Proof: theorem `EDWARDS25519_PEPADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_pepadd_alt(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 12]) {
@@ -996,7 +1074,7 @@ pub fn edwards25519_pepadd_alt(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 12
 /// ```
 ///
 /// Calls [`raw::edwards25519_scalarmulbase`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `EDWARDS25519_SCALARMULBASE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_scalarmulbase(res: &mut [u64; 8], scalar: &[u64; 4], _cpu: Adx) {
@@ -1015,7 +1093,7 @@ pub fn edwards25519_scalarmulbase(res: &mut [u64; 8], scalar: &[u64; 4], _cpu: A
 /// ```
 ///
 /// Calls [`raw::edwards25519_scalarmulbase_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `EDWARDS25519_SCALARMULBASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_scalarmulbase_alt(res: &mut [u64; 8], scalar: &[u64; 4]) {
@@ -1040,7 +1118,10 @@ pub fn edwards25519_scalarmulbase_alt(res: &mut [u64; 8], scalar: &[u64; 4]) {
 /// ```
 ///
 /// Calls [`raw::edwards25519_scalarmuldouble`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier edwards25519_group /\ paired (modular_decode (256,p_25519)) xy = P`
 ///
 /// Proof: theorem `EDWARDS25519_SCALARMULDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_scalarmuldouble(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 8], bscalar: &[u64; 4], _cpu: Adx) {
@@ -1066,7 +1147,10 @@ pub fn edwards25519_scalarmuldouble(res: &mut [u64; 8], scalar: &[u64; 4], point
 /// ```
 ///
 /// Calls [`raw::edwards25519_scalarmuldouble_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier edwards25519_group /\ paired (modular_decode (256,p_25519)) xy = P`
 ///
 /// Proof: theorem `EDWARDS25519_SCALARMULDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_scalarmuldouble_alt(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 8], bscalar: &[u64; 4]) {

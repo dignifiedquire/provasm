@@ -28,7 +28,7 @@
 ///
 /// It has the code of [`bignum_triple_sm2`](super::bignum_triple_sm2()).
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

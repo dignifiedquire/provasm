@@ -52,7 +52,10 @@
 ///    Cannot be the canonical encoding of (0,1) or (0,-1)
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `ed25519_validencode n`
 ///
 /// # Safety
 ///

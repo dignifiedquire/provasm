@@ -27,7 +27,7 @@
 /// which is n_25519 = 2^252 + 27742317777372353535851937790883648493
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

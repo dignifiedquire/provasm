@@ -31,7 +31,7 @@
 /// of bits shifted (nominally 64 * k in the case of zero input).
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

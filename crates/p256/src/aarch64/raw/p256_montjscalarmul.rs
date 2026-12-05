@@ -50,7 +50,10 @@
 /// represent the point at infinity, i.e. to have its z coordinate zero.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `P IN group_carrier p256_group /\ represents_p256 P xyz`
 ///
 /// # Safety
 ///

@@ -26,7 +26,7 @@
 /// Reduction is modulo the group order of the GM/T 0003-2012 curve SM2.
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

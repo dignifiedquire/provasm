@@ -22,7 +22,7 @@
 /// Inputs x[m], y[n]; output function return
 /// ```
 ///
-/// The result is unspecified if a condition on values above does not hold.
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///
