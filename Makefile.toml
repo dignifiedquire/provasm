@@ -98,3 +98,21 @@ done
 test "$count" -gt 0 || { echo "no vendored NIST test vectors found" >&2; exit 1; }
 echo "$count vendored NIST files match their checksums"
 '''
+
+[tasks.routines-tested]
+description = "Check that a test file calls every routine the manifests list"
+script = '''
+set -eu
+count=0
+missing=0
+for manifest in crates/*/MANIFEST.md; do
+    tests=$(dirname "$manifest")/tests
+    for name in $(sed -n 's/^| [a-z0-9_]* | `\([a-z0-9_]*\)` .*/\1/p' "$manifest" | sort -u); do
+        count=$((count + 1))
+        grep -rqw -- "$name" "$tests" || { echo "$manifest: no test names $name" >&2; missing=$((missing + 1)); }
+    done
+done
+test "$count" -gt 0 || { echo "no routines found in the manifests" >&2; exit 1; }
+test "$missing" -eq 0 || exit 1
+echo "$count routines are named in a test"
+'''

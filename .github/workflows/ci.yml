@@ -57,6 +57,8 @@ jobs:
           tool: cargo-make
       - name: Vendored test vectors must equal the pinned Wycheproof files
         run: cargo make vectors-check
+      - name: Every routine must be named in a test
+        run: cargo make routines-tested
       - name: Regenerate
         run: cargo run --locked -p provasm-gen -- generate .
       - name: Generated sources must match the generator
