@@ -1,4 +1,4 @@
-//! AES-GCM routines against RustCrypto references and the Wycheproof vectors.
+//! AES-GCM routines against independent crates and the Wycheproof vectors.
 #![cfg(target_arch = "aarch64")]
 #![allow(clippy::unwrap_used, reason = "tests")]
 #![allow(
