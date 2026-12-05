@@ -28,9 +28,9 @@ Columns:
 | aarch64 | curve25519 | `bignum_invsqrt_p25519_alt` | yes | no | no | 1512 listed | no | safe |  |
 | aarch64 | curve25519 | `bignum_madd_n25519` | yes | yes | no | 1052 listed | no | safe |  |
 | aarch64 | curve25519 | `bignum_madd_n25519_alt` | yes | yes | no | 780 listed | no | safe |  |
-| aarch64 | curve25519 | `bignum_mod_m25519` | yes | yes | no | 264 listed | no | raw |  |
+| aarch64 | curve25519 | `bignum_mod_m25519` | yes | yes | no | 264 listed | no | safe |  |
 | aarch64 | curve25519 | `bignum_mod_m25519_4` | yes | no | no | 88 listed | no | safe |  |
-| aarch64 | curve25519 | `bignum_mod_n25519` | yes | yes | no | 304 listed | no | raw |  |
+| aarch64 | curve25519 | `bignum_mod_n25519` | yes | yes | no | 304 listed | no | safe |  |
 | aarch64 | curve25519 | `bignum_mod_n25519_4` | yes | no | no | 128 listed | no | safe |  |
 | aarch64 | curve25519 | `bignum_mod_p25519_4` | yes | no | no | 76 listed | no | safe |  |
 | aarch64 | curve25519 | `bignum_mul_p25519` | yes | no | no | 724 listed | no | safe |  |
@@ -69,6 +69,97 @@ Columns:
 | aarch64 | curve25519 | `edwards25519_scalarmulbase_alt` | yes | yes | no | 9248 listed, relocated | no | safe |  |
 | aarch64 | curve25519 | `edwards25519_scalarmuldouble` | yes | yes | no | 32168 listed, relocated | no | safe |  |
 | aarch64 | curve25519 | `edwards25519_scalarmuldouble_alt` | yes | yes | no | 22184 listed, relocated | no | safe |  |
+| aarch64 | fastmul | `bignum_emontredc_8n` | yes | yes | no | 3468 listed | no | raw |  |
+| aarch64 | fastmul | `bignum_kmul_16_32` | yes | yes | no | 2932 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_kmul_32_64` | yes | yes | no | 4816 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_ksqr_16_32` | yes | yes | no | 2164 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_ksqr_32_64` | yes | yes | no | 3596 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_mul_4_8` | yes | no | no | 548 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_mul_4_8_alt` | yes | no | no | 288 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_mul_6_12` | yes | no | no | 1088 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_mul_6_12_alt` | yes | no | no | 632 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_mul_8_16` | yes | no | no | 2000 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_mul_8_16_alt` | yes | no | no | 1112 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_sqr_4_8` | yes | no | no | 380 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_sqr_4_8_alt` | yes | no | no | 200 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_sqr_6_12` | yes | no | no | 648 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_sqr_6_12_alt` | yes | no | no | 408 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_sqr_8_16` | yes | no | no | 1476 listed | no | safe |  |
+| aarch64 | fastmul | `bignum_sqr_8_16_alt` | yes | no | no | 700 listed | no | safe |  |
+| aarch64 | generic | `bignum_add` | yes | no | no | 224 listed | no | safe |  |
+| aarch64 | generic | `bignum_amontifier` | yes | no | no | 796 listed | no | safe |  |
+| aarch64 | generic | `bignum_amontmul` | yes | no | no | 304 listed | no | safe |  |
+| aarch64 | generic | `bignum_amontredc` | yes | no | no | 308 listed | no | raw |  |
+| aarch64 | generic | `bignum_amontsqr` | yes | no | no | 304 listed | no | safe |  |
+| aarch64 | generic | `bignum_bitfield` | yes | no | no | 108 listed | no | safe |  |
+| aarch64 | generic | `bignum_bitsize` | yes | no | no | 60 listed | no | safe |  |
+| aarch64 | generic | `bignum_cdiv` | yes | no | no | 524 listed | no | safe |  |
+| aarch64 | generic | `bignum_cdiv_exact` | yes | no | no | 188 listed | no | safe |  |
+| aarch64 | generic | `bignum_cld` | yes | no | no | 44 listed | no | safe |  |
+| aarch64 | generic | `bignum_clz` | yes | no | no | 64 listed | no | safe |  |
+| aarch64 | generic | `bignum_cmadd` | yes | no | no | 160 listed | no | safe |  |
+| aarch64 | generic | `bignum_cmnegadd` | yes | no | no | 192 listed | no | safe |  |
+| aarch64 | generic | `bignum_cmod` | yes | no | no | 324 listed | no | safe |  |
+| aarch64 | generic | `bignum_cmul` | yes | no | no | 136 listed | no | safe |  |
+| aarch64 | generic | `bignum_coprime` | yes | no | no | 812 listed | no | raw |  |
+| aarch64 | generic | `bignum_copy` | yes | no | no | 64 listed | no | raw |  |
+| aarch64 | generic | `bignum_copy_row_from_table` | yes | yes | no | 108 listed | no | raw |  |
+| aarch64 | generic | `bignum_copy_row_from_table_16` | yes | yes | no | 164 listed | no | raw |  |
+| aarch64 | generic | `bignum_copy_row_from_table_32` | yes | yes | no | 292 listed | no | raw |  |
+| aarch64 | generic | `bignum_copy_row_from_table_8n` | yes | yes | no | 172 listed | no | raw |  |
+| aarch64 | generic | `bignum_ctd` | yes | no | no | 36 listed | no | safe |  |
+| aarch64 | generic | `bignum_ctz` | yes | no | no | 68 listed | no | safe |  |
+| aarch64 | generic | `bignum_demont` | yes | no | no | 264 listed | no | safe |  |
+| aarch64 | generic | `bignum_digit` | yes | no | no | 44 listed | no | safe |  |
+| aarch64 | generic | `bignum_digitsize` | yes | no | no | 44 listed | no | safe |  |
+| aarch64 | generic | `bignum_divmod10` | yes | no | no | 76 listed | no | safe |  |
+| aarch64 | generic | `bignum_emontredc` | yes | no | no | 144 listed | no | raw |  |
+| aarch64 | generic | `bignum_eq` | yes | no | no | 96 listed | no | safe |  |
+| aarch64 | generic | `bignum_even` | yes | no | no | 20 listed | no | safe |  |
+| aarch64 | generic | `bignum_ge` | yes | yes | no | 136 listed | no | safe |  |
+| aarch64 | generic | `bignum_gt` | yes | no | no | 136 listed | no | safe |  |
+| aarch64 | generic | `bignum_iszero` | yes | no | no | 36 listed | no | safe |  |
+| aarch64 | generic | `bignum_le` | yes | no | no | 136 listed | no | safe |  |
+| aarch64 | generic | `bignum_lt` | yes | no | no | 136 listed | no | safe |  |
+| aarch64 | generic | `bignum_madd` | yes | no | no | 148 listed | no | safe |  |
+| aarch64 | generic | `bignum_modadd` | yes | no | no | 128 listed | no | safe |  |
+| aarch64 | generic | `bignum_moddouble` | yes | no | no | 104 listed | no | safe |  |
+| aarch64 | generic | `bignum_modexp` | yes | no | no | 1668 listed | no | safe |  |
+| aarch64 | generic | `bignum_modifier` | yes | no | no | 972 listed | no | safe |  |
+| aarch64 | generic | `bignum_modinv` | yes | no | no | 1260 listed | no | safe |  |
+| aarch64 | generic | `bignum_modoptneg` | yes | no | no | 96 listed | no | safe |  |
+| aarch64 | generic | `bignum_modsub` | yes | no | no | 88 listed | no | safe |  |
+| aarch64 | generic | `bignum_montifier` | yes | no | no | 972 listed | no | safe |  |
+| aarch64 | generic | `bignum_montmul` | yes | no | no | 336 listed | no | safe |  |
+| aarch64 | generic | `bignum_montredc` | yes | no | no | 340 listed | no | raw |  |
+| aarch64 | generic | `bignum_montsqr` | yes | no | no | 336 listed | no | safe |  |
+| aarch64 | generic | `bignum_mul` | yes | yes | no | 132 listed | no | safe |  |
+| aarch64 | generic | `bignum_muladd10` | yes | no | no | 64 listed | no | safe |  |
+| aarch64 | generic | `bignum_mux` | yes | no | no | 36 listed | no | safe |  |
+| aarch64 | generic | `bignum_mux16` | yes | no | no | 284 listed | no | safe |  |
+| aarch64 | generic | `bignum_negmodinv` | yes | no | no | 216 listed | no | safe |  |
+| aarch64 | generic | `bignum_nonzero` | yes | no | no | 36 listed | no | safe |  |
+| aarch64 | generic | `bignum_normalize` | yes | no | no | 148 listed | no | safe |  |
+| aarch64 | generic | `bignum_odd` | yes | no | no | 16 listed | no | safe |  |
+| aarch64 | generic | `bignum_of_word` | yes | no | no | 32 listed | no | safe |  |
+| aarch64 | generic | `bignum_optadd` | yes | no | no | 56 listed | no | safe |  |
+| aarch64 | generic | `bignum_optneg` | yes | no | no | 64 listed | no | safe |  |
+| aarch64 | generic | `bignum_optsub` | yes | yes | no | 56 listed | no | safe |  |
+| aarch64 | generic | `bignum_optsubadd` | yes | no | no | 76 listed | no | safe |  |
+| aarch64 | generic | `bignum_pow2` | yes | no | no | 48 listed | no | safe |  |
+| aarch64 | generic | `bignum_shl_small` | yes | no | no | 120 listed | no | safe |  |
+| aarch64 | generic | `bignum_shr_small` | yes | no | no | 100 listed | no | safe |  |
+| aarch64 | generic | `bignum_sqr` | yes | yes | no | 196 listed | no | safe |  |
+| aarch64 | generic | `bignum_sub` | yes | no | no | 216 listed | no | safe |  |
+| aarch64 | generic | `word_bytereverse` | yes | no | no | 56 listed | no | safe |  |
+| aarch64 | generic | `word_clz` | yes | no | no | 8 listed | no | safe |  |
+| aarch64 | generic | `word_ctz` | yes | no | no | 28 listed | no | safe |  |
+| aarch64 | generic | `word_divstep59` | yes | no | no | 2436 listed | no | raw |  |
+| aarch64 | generic | `word_max` | yes | no | no | 12 listed | no | safe |  |
+| aarch64 | generic | `word_min` | yes | no | no | 12 listed | no | safe |  |
+| aarch64 | generic | `word_negmodinv` | yes | no | no | 52 listed | no | safe |  |
+| aarch64 | generic | `word_popcount` | yes | no | no | 44 listed | no | safe |  |
+| aarch64 | generic | `word_recip` | yes | no | no | 168 listed | no | safe |  |
 | aarch64 | mldsa | `mldsa_caddq` | yes | yes | no | 92 listed | yes | safe |  |
 | aarch64 | mldsa | `mldsa_chknorm` | yes | yes | no | 100 listed | yes | safe |  |
 | aarch64 | mldsa | `mldsa_decompose_32` | yes | yes | no | 208 listed | yes | safe |  |
@@ -113,9 +204,9 @@ Columns:
 | x86_64 | curve25519 | `bignum_invsqrt_p25519_alt` | yes | no | no | 1990 listed | no | safe |  |
 | x86_64 | curve25519 | `bignum_madd_n25519` | yes | yes | no | 1035 listed | no | safe | Adx |
 | x86_64 | curve25519 | `bignum_madd_n25519_alt` | yes | yes | no | 1006 listed | no | safe |  |
-| x86_64 | curve25519 | `bignum_mod_m25519` | yes | yes | no | 338 listed | no | raw |  |
+| x86_64 | curve25519 | `bignum_mod_m25519` | yes | yes | no | 338 listed | no | safe |  |
 | x86_64 | curve25519 | `bignum_mod_m25519_4` | yes | no | no | 103 listed | no | safe |  |
-| x86_64 | curve25519 | `bignum_mod_n25519` | yes | yes | no | 392 listed | no | raw |  |
+| x86_64 | curve25519 | `bignum_mod_n25519` | yes | yes | no | 392 listed | no | safe |  |
 | x86_64 | curve25519 | `bignum_mod_n25519_4` | yes | no | no | 157 listed | no | safe |  |
 | x86_64 | curve25519 | `bignum_mod_p25519_4` | yes | no | no | 93 listed | no | safe |  |
 | x86_64 | curve25519 | `bignum_mul_p25519` | yes | no | no | 455 listed | no | safe | Adx |
@@ -154,6 +245,94 @@ Columns:
 | x86_64 | curve25519 | `edwards25519_scalarmulbase_alt` | yes | yes | no | 12664 listed, relocated | no | safe |  |
 | x86_64 | curve25519 | `edwards25519_scalarmuldouble` | yes | yes | no | 28133 listed, relocated | no | safe | Adx |
 | x86_64 | curve25519 | `edwards25519_scalarmuldouble_alt` | yes | yes | no | 28621 listed, relocated | no | safe |  |
+| x86_64 | fastmul | `bignum_emontredc_8n` | yes | no | no | 2870 listed | no | raw | Adx |
+| x86_64 | fastmul | `bignum_kmul_16_32` | yes | no | no | 5172 listed | no | safe | Adx |
+| x86_64 | fastmul | `bignum_kmul_32_64` | yes | no | no | 8759 listed | no | safe | Adx |
+| x86_64 | fastmul | `bignum_ksqr_16_32` | yes | no | no | 3462 listed | no | safe | Adx |
+| x86_64 | fastmul | `bignum_ksqr_32_64` | yes | no | no | 5706 listed | no | safe | Adx |
+| x86_64 | fastmul | `bignum_mul_4_8` | yes | no | no | 344 listed | no | safe | Adx |
+| x86_64 | fastmul | `bignum_mul_4_8_alt` | yes | no | no | 320 listed | no | safe |  |
+| x86_64 | fastmul | `bignum_mul_6_12` | yes | no | no | 738 listed | no | safe | Adx |
+| x86_64 | fastmul | `bignum_mul_6_12_alt` | yes | no | no | 697 listed | no | safe |  |
+| x86_64 | fastmul | `bignum_mul_8_16` | yes | no | no | 1231 listed | no | safe | Adx |
+| x86_64 | fastmul | `bignum_mul_8_16_alt` | yes | no | no | 1221 listed | no | safe |  |
+| x86_64 | fastmul | `bignum_sqr_4_8` | yes | no | no | 269 listed | no | safe | Adx |
+| x86_64 | fastmul | `bignum_sqr_4_8_alt` | yes | no | no | 278 listed | no | safe |  |
+| x86_64 | fastmul | `bignum_sqr_6_12` | yes | no | no | 548 listed | no | safe | Adx |
+| x86_64 | fastmul | `bignum_sqr_6_12_alt` | yes | no | no | 552 listed | no | safe |  |
+| x86_64 | fastmul | `bignum_sqr_8_16` | yes | no | no | 918 listed | no | safe | Adx |
+| x86_64 | fastmul | `bignum_sqr_8_16_alt` | yes | no | no | 906 listed | no | safe |  |
+| x86_64 | generic | `bignum_add` | yes | no | no | 185 listed | no | safe |  |
+| x86_64 | generic | `bignum_amontifier` | yes | no | no | 811 listed | no | safe |  |
+| x86_64 | generic | `bignum_amontmul` | yes | no | no | 354 listed | no | safe |  |
+| x86_64 | generic | `bignum_amontredc` | yes | no | no | 363 listed | no | raw |  |
+| x86_64 | generic | `bignum_amontsqr` | yes | no | no | 341 listed | no | safe |  |
+| x86_64 | generic | `bignum_bitfield` | yes | no | no | 103 listed | no | safe |  |
+| x86_64 | generic | `bignum_bitsize` | yes | no | no | 61 listed | no | safe |  |
+| x86_64 | generic | `bignum_cdiv` | yes | no | no | 595 listed | no | safe |  |
+| x86_64 | generic | `bignum_cdiv_exact` | yes | no | no | 214 listed | no | safe |  |
+| x86_64 | generic | `bignum_cld` | yes | no | no | 41 listed | no | safe |  |
+| x86_64 | generic | `bignum_clz` | yes | no | no | 64 listed | no | safe |  |
+| x86_64 | generic | `bignum_cmadd` | yes | no | no | 132 listed | no | safe |  |
+| x86_64 | generic | `bignum_cmnegadd` | yes | no | no | 147 listed | no | safe |  |
+| x86_64 | generic | `bignum_cmod` | yes | no | no | 370 listed | no | safe |  |
+| x86_64 | generic | `bignum_cmul` | yes | no | no | 110 listed | no | safe |  |
+| x86_64 | generic | `bignum_coprime` | yes | no | no | 834 listed | no | raw |  |
+| x86_64 | generic | `bignum_copy` | yes | no | no | 56 listed | no | raw |  |
+| x86_64 | generic | `bignum_copy_row_from_table` | yes | no | no | 96 listed | no | raw |  |
+| x86_64 | generic | `bignum_ctd` | yes | no | no | 42 listed | no | safe |  |
+| x86_64 | generic | `bignum_ctz` | yes | no | no | 59 listed | no | safe |  |
+| x86_64 | generic | `bignum_demont` | yes | no | no | 282 listed | no | safe |  |
+| x86_64 | generic | `bignum_digit` | yes | no | no | 35 listed | no | safe |  |
+| x86_64 | generic | `bignum_digitsize` | yes | no | no | 35 listed | no | safe |  |
+| x86_64 | generic | `bignum_divmod10` | yes | no | no | 86 listed | no | safe |  |
+| x86_64 | generic | `bignum_emontredc` | yes | no | no | 152 listed | no | raw |  |
+| x86_64 | generic | `bignum_eq` | yes | no | no | 71 listed | no | safe |  |
+| x86_64 | generic | `bignum_even` | yes | no | no | 22 listed | no | safe |  |
+| x86_64 | generic | `bignum_ge` | yes | no | no | 112 listed | no | safe |  |
+| x86_64 | generic | `bignum_gt` | yes | no | no | 112 listed | no | safe |  |
+| x86_64 | generic | `bignum_iszero` | yes | no | no | 32 listed | no | safe |  |
+| x86_64 | generic | `bignum_le` | yes | no | no | 112 listed | no | safe |  |
+| x86_64 | generic | `bignum_lt` | yes | no | no | 112 listed | no | safe |  |
+| x86_64 | generic | `bignum_madd` | yes | no | no | 147 listed | no | safe |  |
+| x86_64 | generic | `bignum_modadd` | yes | no | no | 100 listed | no | safe |  |
+| x86_64 | generic | `bignum_moddouble` | yes | no | no | 95 listed | no | safe |  |
+| x86_64 | generic | `bignum_modexp` | yes | no | no | 1813 listed | no | safe |  |
+| x86_64 | generic | `bignum_modifier` | yes | no | no | 962 listed | no | safe |  |
+| x86_64 | generic | `bignum_modinv` | yes | no | no | 1364 listed | no | safe |  |
+| x86_64 | generic | `bignum_modoptneg` | yes | no | no | 83 listed | no | safe |  |
+| x86_64 | generic | `bignum_modsub` | yes | no | no | 70 listed | no | safe |  |
+| x86_64 | generic | `bignum_montifier` | yes | no | no | 963 listed | no | safe |  |
+| x86_64 | generic | `bignum_montmul` | yes | no | no | 380 listed | no | safe |  |
+| x86_64 | generic | `bignum_montredc` | yes | no | no | 385 listed | no | raw |  |
+| x86_64 | generic | `bignum_montsqr` | yes | no | no | 367 listed | no | safe |  |
+| x86_64 | generic | `bignum_mul` | yes | no | no | 133 listed | no | safe |  |
+| x86_64 | generic | `bignum_muladd10` | yes | no | no | 54 listed | no | safe |  |
+| x86_64 | generic | `bignum_mux` | yes | no | no | 40 listed | no | safe |  |
+| x86_64 | generic | `bignum_mux16` | yes | no | no | 262 listed | no | safe |  |
+| x86_64 | generic | `bignum_negmodinv` | yes | no | no | 282 listed | no | safe |  |
+| x86_64 | generic | `bignum_nonzero` | yes | no | no | 32 listed | no | safe |  |
+| x86_64 | generic | `bignum_normalize` | yes | no | no | 131 listed | no | safe |  |
+| x86_64 | generic | `bignum_odd` | yes | no | no | 20 listed | no | safe |  |
+| x86_64 | generic | `bignum_of_word` | yes | no | no | 30 listed | no | safe |  |
+| x86_64 | generic | `bignum_optadd` | yes | no | no | 57 listed | no | safe |  |
+| x86_64 | generic | `bignum_optneg` | yes | no | no | 63 listed | no | safe |  |
+| x86_64 | generic | `bignum_optsub` | yes | no | no | 57 listed | no | safe |  |
+| x86_64 | generic | `bignum_optsubadd` | yes | no | no | 70 listed | no | safe |  |
+| x86_64 | generic | `bignum_pow2` | yes | no | no | 50 listed | no | safe |  |
+| x86_64 | generic | `bignum_shl_small` | yes | no | no | 97 listed | no | safe |  |
+| x86_64 | generic | `bignum_shr_small` | yes | no | no | 82 listed | no | safe |  |
+| x86_64 | generic | `bignum_sqr` | yes | no | no | 194 listed | no | safe |  |
+| x86_64 | generic | `bignum_sub` | yes | no | no | 170 listed | no | safe |  |
+| x86_64 | generic | `word_bytereverse` | yes | no | no | 11 listed | no | safe |  |
+| x86_64 | generic | `word_clz` | yes | no | no | 25 listed | no | safe |  |
+| x86_64 | generic | `word_ctz` | yes | no | no | 21 listed | no | safe |  |
+| x86_64 | generic | `word_divstep59` | yes | no | no | 3359 listed | no | raw |  |
+| x86_64 | generic | `word_max` | yes | no | no | 15 listed | no | safe |  |
+| x86_64 | generic | `word_min` | yes | no | no | 15 listed | no | safe |  |
+| x86_64 | generic | `word_negmodinv` | yes | no | no | 93 listed | no | safe |  |
+| x86_64 | generic | `word_popcount` | yes | no | no | 94 listed | no | safe |  |
+| x86_64 | generic | `word_recip` | yes | no | no | 206 listed | no | safe |  |
 | x86_64 | mldsa | `mldsa_caddq` | yes | yes | no | 880 listed | yes | safe | Avx2 |
 | x86_64 | mldsa | `mldsa_chknorm` | yes | yes | no | 562 listed | yes | safe | Avx2 |
 | x86_64 | mldsa | `mldsa_decompose_32` | yes | yes | no | 2148 listed | yes | safe | Avx2 |
@@ -192,4 +371,5 @@ Columns:
 
 | Source | Reason |
 |---|---|
+| `arm/fastmul/bignum_emontredc_8n_cdiff.S` | the proof lists no bytes to compare the built code with |
 | `x86/sha3/sha3_keccak_f1600.S` | no licence option compatible with MIT OR Apache-2.0 |

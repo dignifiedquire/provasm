@@ -13,7 +13,7 @@ The status is experimental. Nothing is published, and the interface will change.
   are about.
 - **Raw functions.** `raw::<routine>` has the interface of the assembly: pointers and
   lengths. It is `unsafe`, and its conditions are those of the upstream theorem.
-- **Safe functions.** Each routine also has a function taking references to arrays of the
+- **Safe functions.** Most routines also have a function taking references to arrays of the
   proved lengths and alignments. Tables the proofs name are supplied by the crate.
 - **CPU tokens.** A routine needing a CPU extension takes a token, which only run-time
   detection or an `unsafe` constructor produces.
@@ -23,6 +23,8 @@ The status is experimental. Nothing is published, and the interface will change.
 | Family | Feature | aarch64 | x86_64 |
 |---|---|---|---|
 | Curve25519 | `curve25519` | 50 routines | 50 routines |
+| Fixed-size multiplication | `fastmul` | 17 routines | 17 routines |
+| Any-length arithmetic | `generic` | 74 routines | 71 routines |
 | ML-DSA | `mldsa` | 17 routines | 19 routines |
 | ML-KEM | `mlkem` | 10 routines | 12 routines |
 | Keccak | `sha3` | 8 routines | 2 routines |
@@ -30,7 +32,10 @@ The status is experimental. Nothing is published, and the interface will change.
 `s2n-bignum/MANIFEST.md` lists every routine with its proof status. The other families of
 s2n-bignum are not generated yet.
 
-Two routines of `curve25519` take a number of any length and have only a raw function.
+A routine taking a length gets a safe function whose array lengths are const parameters,
+checked when the crate is built. Where the theorem states a size or a bound the generator
+does not infer, only the raw function exists: 1 routine of `fastmul` and 10 (aarch64) or
+7 (x86_64) of `generic`.
 
 ## What the proofs cover
 
@@ -45,8 +50,10 @@ The upstream proofs are written in HOL Light and are about bytes of machine code
 - **Not covered.** The safe functions, the tables as Rust statics, and the CPU detection
   are ordinary Rust code. Tests cover them, proofs do not.
 
-A safe function guarantees the lengths, alignments and aliasing the theorem asks for. It
-does not check conditions on values, such as a bound on coefficients. Outside those
+A safe function guarantees the lengths and alignments the theorem asks for, and that no
+output overlaps another argument. It does not check conditions on values, such as a bound
+on coefficients. Seven ML-DSA functions also have a theorem assuming that two inputs do not
+overlap, which references cannot guarantee; their documentation says so. Outside those
 conditions the result is unspecified.
 
 ## Example

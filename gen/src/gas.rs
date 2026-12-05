@@ -4,18 +4,11 @@ use std::collections::HashMap;
 
 use crate::error::{Error, Result};
 
+mod expression;
+
 const MAX_MACRO_DEPTH: usize = 32;
 
-const UNSUPPORTED: [&str; 8] = [
-    ".rept",
-    ".endr",
-    ".irp",
-    ".irpc",
-    ".set",
-    ".equ",
-    ".altmacro",
-    ".purgem",
-];
+const UNSUPPORTED: [&str; 6] = [".endr", ".irp", ".irpc", ".equ", ".altmacro", ".purgem"];
 
 /// A single routine reduced to the statements a naked function needs.
 #[derive(Debug, PartialEq)]
@@ -90,59 +83,126 @@ pub(crate) fn expand_macros(statements: &[String], context: &str) -> Result<Vec<
             },
         );
     }
-    let mut expanded = Vec::new();
-    expand(&body, &macros, 0, context, &mut expanded)?;
-    Ok(expanded)
+    let mut expansion = Expansion {
+        macros: &macros,
+        symbols: HashMap::new(),
+        context,
+        statements: Vec::new(),
+    };
+    expansion.run(&body, 0)?;
+    Ok(expansion.statements)
 }
 
-fn expand(
-    statements: &[String],
-    macros: &HashMap<String, Macro>,
-    depth: usize,
-    context: &str,
-    expanded: &mut Vec<String>,
-) -> Result<()> {
-    if depth > MAX_MACRO_DEPTH {
-        return Err(Error::unsupported(context, "macros nest too deeply"));
+/// An `.if` block being read.
+struct Condition {
+    is_outer_active: bool,
+    has_taken: bool,
+    is_active: bool,
+}
+
+/// The state of the assembler while it reads statements in order.
+struct Expansion<'a> {
+    macros: &'a HashMap<String, Macro>,
+    /// The values given by `.set`.
+    symbols: HashMap<String, i64>,
+    context: &'a str,
+    statements: Vec<String>,
+}
+
+impl Expansion<'_> {
+    fn unsupported(&self, message: String) -> Error {
+        Error::unsupported(self.context, message)
     }
-    let mut conditions: Vec<bool> = Vec::new();
-    for statement in statements {
-        let (word, operands) = statement.split_once(' ').unwrap_or((statement, ""));
-        match word {
-            ".if" => {
-                let Ok(value) = operands.trim().parse::<i64>() else {
-                    return Err(Error::unsupported(
-                        context,
-                        format!("condition {statement}"),
-                    ));
-                };
-                conditions.push(value != 0);
-            }
-            ".else" | ".endif" => {
-                let Some(condition) = conditions.pop() else {
-                    return Err(Error::unsupported(context, format!("{word} without .if")));
-                };
-                if word == ".else" {
-                    conditions.push(!condition);
-                }
-            }
-            _ if conditions.contains(&false) => {}
-            _ if UNSUPPORTED.contains(&word) => {
-                return Err(Error::unsupported(context, format!("directive {word}")));
-            }
-            _ => match macros.get(word) {
-                Some(definition) => {
-                    let body = substitute(word, definition, operands, context)?;
-                    expand(&body, macros, depth + 1, context, expanded)?;
-                }
-                None => expanded.push(statement.clone()),
-            },
+
+    fn value(&self, expression: &str) -> Result<i64> {
+        expression::value(expression, &self.symbols)
+            .ok_or_else(|| self.unsupported(format!("expression {expression}")))
+    }
+
+    fn run(&mut self, statements: &[String], depth: usize) -> Result<()> {
+        if depth > MAX_MACRO_DEPTH {
+            return Err(self.unsupported("macros nest too deeply".to_owned()));
         }
-    }
-    if conditions.is_empty() {
-        Ok(())
-    } else {
-        Err(Error::unsupported(context, "an .if is not closed"))
+        let mut conditions: Vec<Condition> = Vec::new();
+        let mut rest = statements.iter();
+        while let Some(statement) = rest.next() {
+            let (word, operands) = statement.split_once(' ').unwrap_or((statement, ""));
+            let is_active = conditions
+                .last()
+                .is_none_or(|condition| condition.is_active);
+            match word {
+                ".if" => {
+                    let is_true = is_active && self.value(operands)? != 0;
+                    conditions.push(Condition {
+                        is_outer_active: is_active,
+                        has_taken: is_true,
+                        is_active: is_true,
+                    });
+                }
+                ".elseif" | ".else" => {
+                    let Some(mut condition) = conditions.pop() else {
+                        return Err(self.unsupported(format!("{word} without .if")));
+                    };
+                    let is_open = condition.is_outer_active && !condition.has_taken;
+                    condition.is_active =
+                        is_open && (word == ".else" || self.value(operands)? != 0);
+                    condition.has_taken |= condition.is_active;
+                    conditions.push(condition);
+                }
+                ".endif" => {
+                    if conditions.pop().is_none() {
+                        return Err(self.unsupported(".endif without .if".to_owned()));
+                    }
+                }
+                ".rep" | ".rept" => {
+                    let mut nesting = 1usize;
+                    let mut block = Vec::new();
+                    for inner in rest.by_ref() {
+                        let word = inner.split(' ').next().unwrap_or_default();
+                        nesting += usize::from(matches!(word, ".rep" | ".rept"));
+                        nesting -= usize::from(word == ".endr");
+                        if nesting == 0 {
+                            break;
+                        }
+                        block.push(inner.clone());
+                    }
+                    if nesting != 0 {
+                        return Err(self.unsupported("a .rep is not closed".to_owned()));
+                    }
+                    if is_active {
+                        for _ in 0..self.value(operands)? {
+                            self.run(&block, depth + 1)?;
+                        }
+                    }
+                }
+                _ if !is_active => {}
+                ".set" => {
+                    let Some((name, expression)) = operands.split_once(',') else {
+                        return Err(self.unsupported(format!("directive {statement}")));
+                    };
+                    let value = self.value(expression)?;
+                    self.symbols.insert(name.trim().to_owned(), value);
+                }
+                _ if UNSUPPORTED.contains(&word) => {
+                    return Err(self.unsupported(format!("directive {word}")));
+                }
+                _ => match self.macros.get(word) {
+                    Some(definition) => {
+                        let body = substitute(word, definition, operands, self.context)?;
+                        self.run(&body, depth + 1)?;
+                    }
+                    None => {
+                        let statement = expression::resolve(statement, &self.symbols);
+                        self.statements.push(statement);
+                    }
+                },
+            }
+        }
+        if conditions.is_empty() {
+            Ok(())
+        } else {
+            Err(self.unsupported("an .if is not closed".to_owned()))
+        }
     }
 }
 
@@ -451,9 +511,53 @@ mod tests {
         assert!(expand_macros(&statements(&lines(source)), "test").is_err());
     }
 
+    fn expand(text: &str) -> Result<Vec<String>> {
+        expand_macros(&statements(&lines(text)), "test")
+    }
+
     #[test]
-    fn repeat_blocks_are_refused() {
-        assert!(expand_macros(&statements(&lines(".rept 4\nnop\n.endr\n")), "test").is_err());
+    fn repeat_block_is_expanded_with_the_counter_it_sets() {
+        let source = ".set I, 1\n.rep 2+1\nmov rax, [rdi+8*I]\n.set I, (I+1)\n.endr\n";
+        let expected = [
+            "mov rax, [rdi+8*1]",
+            "mov rax, [rdi+8*2]",
+            "mov rax, [rdi+8*3]",
+        ];
+        assert_eq!(expand(source).unwrap(), expected);
+    }
+
+    #[test]
+    fn repeat_count_may_come_from_a_macro_argument() {
+        let source = ".macro m n\n.rep \\n\nnop\n.endr\n.endm\nm 2\nm 0\n";
+        assert_eq!(expand(source).unwrap(), ["nop", "nop"]);
+    }
+
+    #[test]
+    fn only_the_first_true_branch_of_a_chain_is_kept() {
+        let chain = |i: u8| {
+            let source = format!(
+                ".set i, {i}\n.if (i == 0)\na\n.elseif (i < 2)\nb\n.elseif (i < 3)\nc\n.else\nd\n.endif\n"
+            );
+            expand(&source).unwrap()
+        };
+        assert_eq!(
+            [chain(0), chain(1), chain(2), chain(3)],
+            [["a"], ["b"], ["c"], ["d"]]
+        );
+    }
+
+    #[test]
+    fn directives_in_a_branch_not_taken_have_no_effect() {
+        let source = ".set i, 1\n.if 0\n.set i, 2\n.rep 3\nnop\n.endr\n.if unknown\n.endif\n.endif\nmov x0, i\n";
+        assert_eq!(expand(source).unwrap(), ["mov x0, 1"]);
+    }
+
+    #[test]
+    fn unclosed_repeat_and_unknown_symbol_are_refused() {
+        assert!(expand(".rep 4\nnop\n").is_err());
+        assert!(expand(".rep N\nnop\n.endr\n").is_err());
+        assert!(expand(".if N\n.endif\n").is_err());
+        assert!(expand(".endr\n").is_err());
     }
 
     #[test]

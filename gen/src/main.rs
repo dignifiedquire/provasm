@@ -9,6 +9,7 @@ mod error;
 mod gas;
 mod header;
 mod proof;
+mod regions;
 mod source;
 mod tables;
 

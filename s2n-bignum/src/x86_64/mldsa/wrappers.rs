@@ -71,6 +71,8 @@ pub fn mldsa_nttunpack(a: &mut Aligned<[i32; 256]>, _cpu: Avx2) {
 /// Runs [`raw::mldsa_pointwise_x86`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLDSA_POINTWISE_SUBROUTINE_CORRECT` states if its conditions on values hold.
+///
+/// The theorem assumes that `a` and `b` do not overlap.
 pub fn mldsa_pointwise_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32; 256]>, b: &Aligned<[i32; 256]>, _cpu: Avx2) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
@@ -80,6 +82,8 @@ pub fn mldsa_pointwise_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32; 256]>,
 /// Runs [`raw::mldsa_pointwise_acc_l4_x86`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` states if its conditions on values hold.
+///
+/// The theorem assumes that `a` and `b` do not overlap.
 pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32; 1024]>, b: &Aligned<[i32; 1024]>, _cpu: Avx2) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
@@ -89,6 +93,8 @@ pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32;
 /// Runs [`raw::mldsa_pointwise_acc_l5_x86`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` states if its conditions on values hold.
+///
+/// The theorem assumes that `a` and `b` do not overlap.
 pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32; 1280]>, b: &Aligned<[i32; 1280]>, _cpu: Avx2) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
@@ -98,6 +104,8 @@ pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32;
 /// Runs [`raw::mldsa_pointwise_acc_l7_x86`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` states if its conditions on values hold.
+///
+/// The theorem assumes that `a` and `b` do not overlap.
 pub fn mldsa_pointwise_acc_l7_x86(c: &mut Aligned<[i32; 256]>, a: &Aligned<[i32; 1792]>, b: &Aligned<[i32; 1792]>, _cpu: Avx2) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.

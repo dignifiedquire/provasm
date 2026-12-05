@@ -5,6 +5,12 @@
 #[cfg(feature = "curve25519")]
 pub mod curve25519;
 
+#[cfg(feature = "fastmul")]
+pub mod fastmul;
+
+#[cfg(feature = "generic")]
+pub mod generic;
+
 #[cfg(feature = "mldsa")]
 pub mod mldsa;
 

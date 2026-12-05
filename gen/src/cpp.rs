@@ -8,6 +8,17 @@ use std::{
 use crate::error::{Error, Result, read};
 
 const MAX_INCLUDE_DEPTH: usize = 16;
+/// The preprocessor directives this module does not carry out.
+const DIRECTIVES: [&str; 8] = [
+    "assert",
+    "ident",
+    "import",
+    "include_next",
+    "line",
+    "pragma",
+    "unassert",
+    "warning",
+];
 
 #[derive(Clone, Debug, PartialEq)]
 enum Token {
@@ -180,7 +191,11 @@ impl Preprocessor {
                 self.file(&path, depth + 1, lines)?;
             }
             "error" => return Err(position.error(format!("#error {argument}"))),
-            _ => return Err(position.error(format!("unsupported directive #{keyword}"))),
+            _ if DIRECTIVES.contains(&keyword) => {
+                return Err(position.error(format!("unsupported directive #{keyword}")));
+            }
+            // The compiler passes any other `#` line on, and the assembler reads a comment.
+            _ => {}
         }
         Ok(())
     }
@@ -616,6 +631,13 @@ mod tests {
     fn token_pasting_is_refused() {
         let source = "#define SYM(n) _##n\nSYM(f):\n";
         assert!(preprocess(source, &[]).is_err());
+    }
+
+    #[test]
+    fn hash_line_of_no_directive_is_dropped_as_an_assembler_comment() {
+        let lines = preprocess("nop\n# Some aliasing here\nret\n", &[]).unwrap();
+        assert_eq!(lines, ["nop", "ret"]);
+        assert!(preprocess("#pragma once\nnop\n", &[]).is_err());
     }
 
     #[test]

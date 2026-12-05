@@ -7,19 +7,20 @@ use crate::{
     error::{Error, Result, read},
     gas,
     header::{self, Prototype, Type},
-    proof::{self, Proof},
+    proof::{self, Code, Proof},
 };
 
-pub(crate) const FAMILIES: [&str; 4] = ["curve25519", "mldsa", "mlkem", "sha3"];
+pub(crate) const FAMILIES: [&str; 6] =
+    ["curve25519", "fastmul", "generic", "mldsa", "mlkem", "sha3"];
 
 /// The instructions every `x86_64` CPU has.
-const BASELINE: [&str; 61] = [
-    "adc", "add", "and", "bt", "btc", "btr", "bts", "call", "cmova", "cmovb", "cmovc", "cmove",
-    "cmovnc", "cmovns", "cmovnz", "cmovs", "cmovz", "cmp", "dec", "endbr64", "imul", "inc", "ja",
-    "jae", "jb", "jc", "jmp", "jnc", "jne", "jnz", "jz", "lea", "mov", "movabs", "movd", "movdqa",
-    "movdqu", "movq", "movzx", "mul", "neg", "not", "or", "pand", "pcmpgtw", "pmovmskb", "pop",
-    "psrlw", "push", "repz", "ret", "sar", "sbb", "setne", "shl", "shld", "shr", "shrd", "sub",
-    "test", "xor",
+const BASELINE: [&str; 70] = [
+    "adc", "add", "and", "bsf", "bsr", "bswap", "bt", "btc", "btr", "bts", "call", "cmova",
+    "cmovae", "cmovb", "cmovc", "cmove", "cmovnc", "cmovne", "cmovns", "cmovnz", "cmovs", "cmovz",
+    "cmp", "dec", "endbr64", "imul", "inc", "ja", "jae", "jb", "jbe", "jc", "je", "jmp", "jnbe",
+    "jnc", "jne", "jnz", "jz", "lea", "mov", "movabs", "movd", "movdqa", "movdqu", "movq", "movzx",
+    "mul", "neg", "not", "or", "pand", "pcmpgtw", "pmovmskb", "pop", "psrlw", "push", "rcr",
+    "repz", "ret", "sar", "sbb", "setne", "shl", "shld", "shr", "shrd", "sub", "test", "xor",
 ];
 /// The BMI2, POPCNT, SSSE3 and SSE4.1 instructions the `Avx2` token covers.
 const COVERED: [&str; 6] = ["pblendw", "pext", "pinsrd", "pinsrq", "popcnt", "pshufb"];
@@ -179,7 +180,7 @@ fn widen(mut prototype: Prototype, source: &str) -> Result<Prototype> {
         // narrower argument undefined.
         match &mut argument.ty {
             Type::Scalar(scalar @ ("u8" | "u16" | "u32")) => *scalar = "u64",
-            Type::Scalar("u64") | Type::Pointer { .. } => {}
+            Type::Scalar("u64" | "i64") | Type::Pointer { .. } => {}
             Type::Scalar(scalar) => {
                 let message = format!("argument `{}` has the type {scalar}", argument.name);
                 return Err(Error::unsupported(source, message));
@@ -192,9 +193,10 @@ fn widen(mut prototype: Prototype, source: &str) -> Result<Prototype> {
 /// Returns the alignment in bytes that the proof asks of each argument, by position.
 fn alignments(proof: &Proof, count: usize, source: &str) -> Result<Vec<Option<u32>>> {
     let names = match proof.arguments.as_slice() {
-        [names] if names.len() == count => names,
+        // A trailing argument the theorem leaves out is one the code does not use.
+        [names] if names.len() <= count => names,
         _ => {
-            let message = "the proof does not state one argument list of the header's length";
+            let message = "the proof does not state one argument list within the header's length";
             return Err(Error::unsupported(source, message));
         }
     };
@@ -202,7 +204,9 @@ fn alignments(proof: &Proof, count: usize, source: &str) -> Result<Vec<Option<u3
         let stated = proof.alignments.iter().filter(|(stated, _)| stated == name);
         stated.map(|(_, bytes)| *bytes).max()
     };
-    Ok(names.iter().map(alignment).collect())
+    let mut alignments: Vec<Option<u32>> = names.iter().map(alignment).collect();
+    alignments.resize(count, None);
+    Ok(alignments)
 }
 
 #[derive(Debug)]
@@ -347,6 +351,12 @@ pub(crate) fn routines(root: &Path) -> Result<(Vec<Routine>, Vec<Exclusion>)> {
                     }
                 };
                 let proof = proof::load(root, arch, family, &stem)?;
+                if matches!(proof.code, Code::FromObject | Code::Missing) {
+                    let reason = "the proof lists no bytes to compare the built code with";
+                    let source = source.clone();
+                    skipped.push(Exclusion { source, reason });
+                    continue;
+                }
                 let routine = Routine {
                     arch,
                     family,

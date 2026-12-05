@@ -8,6 +8,7 @@ use crate::{
     error::{Error, Result},
     header::{Prototype, Type},
     proof::{Code, Proof},
+    regions::Relation,
     source::{Arch, Exclusion, FAMILIES, License, Routine},
     tables::Table,
 };
@@ -332,13 +333,143 @@ fn conditions(buffer: Buffer) -> Vec<String> {
     conditions
 }
 
+/// The array lengths standing for the length arguments of a routine.
+#[derive(Debug, Default, PartialEq)]
+struct Shape {
+    /// The const parameters of the safe function.
+    generics: Vec<String>,
+    /// The position of each length argument, with the const parameter giving its value.
+    lengths: Vec<(usize, String)>,
+    /// The position of each pointer argument, with the length of its array.
+    arrays: Vec<(usize, String)>,
+    /// The conditions on the const parameters.
+    conditions: Vec<String>,
+}
+
+/// Returns the shape the proof states for the pointers the header gives no length.
+fn shape(proof: &Proof, prototype: &Prototype) -> Option<Shape> {
+    let [names] = proof.arguments.as_slice() else {
+        return None;
+    };
+    let regions = &proof.regions;
+    let position = |name: &str| names.iter().position(|stated| stated == name);
+    let constant = |at: usize| Some(prototype.arguments.get(at)?.name.to_uppercase());
+    let mut shape = Shape::default();
+    let mut own = Vec::new();
+    for (at, argument) in prototype.arguments.iter().enumerate() {
+        let Type::Pointer {
+            element, len: None, ..
+        } = &argument.ty
+        else {
+            continue;
+        };
+        let name = names.get(at)?;
+        let mut sizes = regions.sizes.iter().filter(|(stated, _)| stated == name);
+        let (_, size) = sizes.next()?;
+        if sizes.any(|(_, other)| other != size) || regions.unread.contains(name) {
+            return None;
+        }
+        let width = match *element {
+            "u8" => 1,
+            "u16" | "i16" => 2,
+            "u32" | "i32" => 4,
+            "u64" => 8,
+            _ => return None,
+        };
+        let count = size
+            .bytes
+            .checked_div(width)
+            .filter(|_| size.bytes.is_multiple_of(width))?;
+        let mut factors = Vec::new();
+        for length in &size.lengths {
+            let length = position(length)?;
+            if prototype.arguments.get(length)?.ty != Type::Scalar("u64") {
+                return None;
+            }
+            let parameter = constant(length)?;
+            if !shape.lengths.contains(&(length, parameter.clone())) {
+                shape.lengths.push((length, parameter.clone()));
+            }
+            factors.push(parameter);
+        }
+        match (count, factors.as_slice()) {
+            (1, [parameter]) => shape.arrays.push((at, parameter.clone())),
+            (count, []) => shape.arrays.push((at, count.to_string())),
+            (count, _) => {
+                if count != 1 {
+                    factors.insert(0, count.to_string());
+                }
+                let parameter = constant(at)?;
+                shape
+                    .conditions
+                    .push(format!("{parameter} == {}", factors.join(" * ")));
+                shape.arrays.push((at, parameter.clone()));
+                own.push(parameter);
+            }
+        }
+    }
+    if shape.arrays.is_empty() || regions.has_other_condition {
+        return None;
+    }
+    for bound in &regions.bounds {
+        let length = position(&bound.length)?;
+        let (_, parameter) = shape.lengths.iter().find(|(at, _)| *at == length)?;
+        let value = bound.value;
+        shape.conditions.push(match bound.relation {
+            Relation::Less => format!("{parameter} < {value}"),
+            Relation::AtMost => format!("{parameter} <= {value}"),
+            Relation::AtLeast => format!("{parameter} >= {value}"),
+            Relation::MultipleOf => format!("{parameter}.is_multiple_of({value})"),
+        });
+    }
+    shape.lengths.sort();
+    shape.generics = shape
+        .lengths
+        .iter()
+        .map(|(_, parameter)| parameter.clone())
+        .collect();
+    shape.generics.extend(own);
+    Some(shape)
+}
+
+/// Returns the pairs of read-only arguments the proof keeps apart, by the names of the header.
+///
+/// References cannot carry this hypothesis, and the arguments at `supplied` need none.
+fn apart(proof: &Proof, prototype: &Prototype, supplied: &[usize]) -> Vec<(String, String)> {
+    let [names] = proof.arguments.as_slice() else {
+        return Vec::new();
+    };
+    let shared = |name: &String| {
+        let at = names.iter().position(|stated| stated == name)?;
+        let argument = prototype.arguments.get(at)?;
+        let is_shared = matches!(
+            argument.ty,
+            Type::Pointer {
+                is_mutable: false,
+                ..
+            }
+        );
+        (is_shared && !supplied.contains(&at)).then(|| argument.name.clone())
+    };
+    let pairs = proof.regions.disjoint.iter();
+    pairs
+        .filter_map(|(a, b)| shared(a).zip(shared(b)))
+        .collect()
+}
+
 /// Returns the safe function for `routine`, or `None` if its types cannot carry the contract.
 fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
     let name = routine.name();
     let mut params = Vec::new();
     let mut arguments = Vec::new();
     let buffer = buffer(&routine.proof, &routine.prototype);
+    let shape = shape(&routine.proof, &routine.prototype).filter(|_| buffer.is_none());
+    let found = |list: &[(usize, String)], position: usize| {
+        let mut entries = list.iter().filter(|(at, _)| *at == position);
+        entries.next().map(|(_, value)| value.clone())
+    };
     let mut length = String::new();
+    let mut supplied = Vec::new();
     for (position, (argument, alignment)) in
         (routine.prototype.arguments.iter().zip(&routine.alignments)).enumerate()
     {
@@ -350,7 +481,10 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
                 .any(|(user, bound)| *user == name && bound == param)
         });
         match (&argument.ty, table) {
-            (_, Some(table)) => arguments.push(format!("tables::{}.0.as_ptr()", table.name)),
+            (_, Some(table)) => {
+                supplied.push(position);
+                arguments.push(format!("tables::{}.0.as_ptr()", table.name));
+            }
             (_, None) if buffer.is_some_and(|b| b.length == position) => {
                 length = format!(
                     "    #[allow(clippy::as_conversions, reason = \"usize is at most 64 bits wide\")]\n    let {param} = const {{\n        assert!({});\n        N as u64\n    }};\n",
@@ -362,11 +496,40 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
                 params.push(format!("{param}: &[u8; N]"));
                 arguments.push(format!("{param}.as_ptr()"));
             }
+            (Type::Scalar(_), None)
+                if shape
+                    .as_ref()
+                    .is_some_and(|s| found(&s.lengths, position).is_some()) =>
+            {
+                let parameter = found(&shape.as_ref()?.lengths, position)?;
+                length.push_str("    #[allow(clippy::as_conversions, reason = \"usize is at most 64 bits wide\")]\n");
+                let _ = writeln!(length, "    let {param} = {parameter} as u64;");
+                arguments.push(param.clone());
+            }
             (Type::Scalar(scalar), None) => {
                 params.push(format!("{param}: {scalar}"));
                 arguments.push(param.clone());
             }
-            (Type::Pointer { len: None, .. }, None) => return None,
+            (
+                Type::Pointer {
+                    element,
+                    is_mutable,
+                    len: None,
+                },
+                None,
+            ) => {
+                let len = found(&shape.as_ref()?.arrays, position)?;
+                if alignment.is_some() {
+                    return None;
+                }
+                if *is_mutable {
+                    params.push(format!("{param}: &mut [{element}; {len}]"));
+                    arguments.push(format!("{param}.as_mut_ptr()"));
+                } else {
+                    params.push(format!("{param}: &[{element}; {len}]"));
+                    arguments.push(format!("{param}.as_ptr()"));
+                }
+            }
             (
                 Type::Pointer {
                     element,
@@ -413,27 +576,48 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
         text,
         "/// The result is the one `{theorem}` states if its conditions on values hold."
     );
-    if let Some(buffer) = buffer {
+    let stated = match (&buffer, &shape) {
+        (Some(buffer), _) => conditions(*buffer),
+        (None, Some(shape)) => shape.conditions.clone(),
+        (None, None) => Vec::new(),
+    };
+    for (a, b) in apart(&routine.proof, &routine.prototype, &supplied) {
         let _ = writeln!(text, "///");
         let _ = writeln!(
             text,
-            "/// A build fails unless `{}`.",
-            conditions(buffer).join(" && ")
+            "/// The theorem assumes that `{a}` and `{b}` do not overlap."
         );
+    }
+    if !stated.is_empty() {
+        let _ = writeln!(text, "///");
+        let _ = writeln!(text, "/// A build fails unless `{}`.", stated.join(" && "));
     }
     if !result.is_empty() {
         let _ = writeln!(text, "#[must_use]");
     }
-    let generics = if buffer.is_some() {
-        "<const N: usize>"
-    } else {
-        ""
+    let generics = match &shape {
+        _ if buffer.is_some() => "<const N: usize>".to_owned(),
+        Some(shape) => {
+            let generics = shape
+                .generics
+                .iter()
+                .map(|name| format!("const {name}: usize"));
+            format!("<{}>", generics.collect::<Vec<_>>().join(", "))
+        }
+        None => String::new(),
     };
     let _ = writeln!(
         text,
         "pub fn {name}{generics}({}){result} {{",
         params.join(", ")
     );
+    if let Some(shape) = shape.as_ref().filter(|shape| !shape.conditions.is_empty()) {
+        let _ = writeln!(
+            text,
+            "    const {{ assert!({}) }};",
+            shape.conditions.join(" && ")
+        );
+    }
     text.push_str(&length);
     let _ = writeln!(
         text,
@@ -688,6 +872,105 @@ mod tests {
         assert_eq!(call, "super::f(res, c)");
     }
 
+    fn setup_bignum(hypotheses: &str, arguments: &[(&str, Option<bool>)]) -> (Proof, Prototype) {
+        let names: Vec<String> = arguments
+            .iter()
+            .map(|(name, _)| (*name).to_owned())
+            .collect();
+        let statement = format!("!a. {hypotheses} ==> ensures arm (\\s. C_ARGUMENTS [] s)");
+        let mut regions = crate::regions::Regions::default();
+        regions.read(&statement, &names);
+        let proof = Proof {
+            code: Code::Missing,
+            is_correct: true,
+            is_safe: false,
+            theorems: Vec::new(),
+            regions,
+            arguments: vec![names],
+            alignments: Vec::new(),
+            lengths: Vec::new(),
+        };
+        let argument = |(name, is_mutable): &(&str, Option<bool>)| Argument {
+            name: (*name).to_owned(),
+            ty: match is_mutable {
+                Some(is_mutable) => Type::Pointer {
+                    element: "u64",
+                    is_mutable: *is_mutable,
+                    len: None,
+                },
+                None => Type::Scalar("u64"),
+            },
+        };
+        let prototype = Prototype {
+            result: None,
+            arguments: arguments.iter().map(argument).collect(),
+        };
+        (proof, prototype)
+    }
+
+    const MODINV: [(&str, Option<bool>); 4] = [
+        ("k", None),
+        ("z", Some(true)),
+        ("x", Some(false)),
+        ("t", Some(true)),
+    ];
+
+    #[test]
+    fn shape_names_a_const_parameter_for_each_length_and_each_scaled_array() {
+        let hypotheses = "nonoverlapping (t,8 * 3 * val k) (z,8 * val k) /\\ nonoverlapping (x,8 * val k) (z,8 * val k) /\\ val k < 2 EXP 57";
+        let (proof, prototype) = setup_bignum(hypotheses, &MODINV);
+        let owned = |list: &[(usize, &str)]| -> Vec<(usize, String)> {
+            list.iter()
+                .map(|(at, name)| (*at, (*name).to_owned()))
+                .collect()
+        };
+        let expected = Shape {
+            generics: vec!["K".to_owned(), "T".to_owned()],
+            lengths: owned(&[(0, "K")]),
+            arrays: owned(&[(1, "K"), (2, "K"), (3, "T")]),
+            conditions: vec!["T == 3 * K".to_owned(), "K < 144115188075855872".to_owned()],
+        };
+        assert_eq!(shape(&proof, &prototype), Some(expected));
+    }
+
+    #[test]
+    fn shape_is_refused_when_the_types_cannot_carry_a_hypothesis() {
+        let sizes = "nonoverlapping (t,8 * 3 * val k) (z,8 * val k) /\\ nonoverlapping (x,8 * val k) (z,8 * val k)";
+        let refused = [
+            format!("{sizes} /\\ val k < val z"),
+            format!("{sizes} /\\ nonoverlapping (x,8 * val k) (x,16 * val k)"),
+            format!("{sizes} /\\ nonoverlapping (t,8 * MAX (val k) 2) (z,8 * val k)"),
+            "nonoverlapping (t,8 * val k) (z,8 * val k)".to_owned(),
+        ];
+        for hypotheses in refused {
+            let (proof, prototype) = setup_bignum(&hypotheses, &MODINV);
+            assert_eq!(shape(&proof, &prototype), None, "{hypotheses}");
+        }
+        let (proof, prototype) = setup_bignum(sizes, &MODINV);
+        assert!(shape(&proof, &prototype).is_some());
+    }
+
+    #[test]
+    fn read_only_arguments_kept_apart_are_reported_unless_the_crate_supplies_one() {
+        let arguments = [("r", Some(true)), ("a", Some(false)), ("b", Some(false))];
+        let hypotheses =
+            "nonoverlapping (r, 1024) (a, 1024) /\\ nonoverlapping (a, 1024) (b, 1024)";
+        let (proof, prototype) = setup_bignum(hypotheses, &arguments);
+        let pair = ("a".to_owned(), "b".to_owned());
+        assert_eq!(apart(&proof, &prototype, &[]), [pair]);
+        assert_eq!(apart(&proof, &prototype, &[2]), []);
+    }
+
+    #[test]
+    fn shape_is_refused_for_a_bound_on_an_argument_passed_at_run_time() {
+        let arguments = [("k", None), ("z", Some(true)), ("p", None)];
+        let sizes = "nonoverlapping (word pc,0x40) (z,8 * val k)";
+        let (proof, prototype) = setup_bignum(sizes, &arguments);
+        assert!(shape(&proof, &prototype).is_some());
+        let (proof, prototype) = setup_bignum(&format!("{sizes} /\\ val p < 2 EXP 61"), &arguments);
+        assert_eq!(shape(&proof, &prototype), None);
+    }
+
     fn setup_sampler(length: Length, length_type: Type) -> (Proof, Prototype) {
         let names = ["res", "buf", "buflen"].map(str::to_owned).to_vec();
         let bytes = Type::Pointer {
@@ -702,6 +985,7 @@ mod tests {
             is_correct: true,
             is_safe: true,
             theorems: Vec::new(),
+            regions: crate::regions::Regions::default(),
             arguments: vec![names.clone()],
             alignments: Vec::new(),
             lengths: vec![length],

@@ -580,6 +580,28 @@ fn mod_routines_reduce_four_words_modulo_their_modulus() {
     }
 }
 
+fn check_mod_any_length<const K: usize>() {
+    let mut random = Random(35);
+    let mut inputs = vec![[0; K], [u64::MAX; K]];
+    inputs.extend((0..30).map(|_| core::array::from_fn(|_| random.next())));
+    for x in inputs {
+        let mut z = [u64::MAX; 4];
+        routines::bignum_mod_n25519(&mut z, &x);
+        assert_eq!(number(&z), number(&x) % n());
+        routines::bignum_mod_m25519(&mut z, &x);
+        assert_eq!(number(&z), number(&x) % (n() * 8u8));
+    }
+}
+
+#[test]
+fn mod_routines_reduce_a_number_of_any_length() {
+    check_mod_any_length::<0>();
+    check_mod_any_length::<1>();
+    check_mod_any_length::<4>();
+    check_mod_any_length::<5>();
+    check_mod_any_length::<9>();
+}
+
 #[test]
 fn madd_n25519_multiplies_and_adds_modulo_the_group_order() {
     let variants: [fn(&mut Words, &Words, &Words, &Words); 2] = [

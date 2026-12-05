@@ -4,6 +4,7 @@ use std::path::Path;
 
 use crate::{
     error::{Result, read},
+    regions::Regions,
     source::Arch,
 };
 
@@ -38,6 +39,8 @@ pub(crate) struct Proof {
     pub(crate) alignments: Vec<(String, u32)>,
     /// The byte counts the subroutine theorems state conditions on.
     pub(crate) lengths: Vec<Length>,
+    /// The regions and length conditions of the subroutine theorems, if they have one argument list.
+    pub(crate) regions: Regions,
 }
 
 /// What the subroutine theorems state about a byte count.
@@ -125,7 +128,14 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
             }
         }
     }
+    let mut regions = Regions::default();
+    if let [names] = arguments.as_slice() {
+        for statement in statements(&text) {
+            regions.read(statement, names);
+        }
+    }
     Proof {
+        regions,
         code,
         is_correct: text.contains("_SUBROUTINE_CORRECT ="),
         is_safe: text.contains("_SUBROUTINE_SAFE ="),

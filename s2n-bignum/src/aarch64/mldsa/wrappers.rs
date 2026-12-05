@@ -69,6 +69,8 @@ pub fn mldsa_pointwise(r: &mut [i32; 256], a: &[i32; 256], b: &[i32; 256]) {
 /// Runs [`raw::mldsa_pointwise_acc_l4`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` states if its conditions on values hold.
+///
+/// The theorem assumes that `a` and `b` do not overlap.
 pub fn mldsa_pointwise_acc_l4(r: &mut [i32; 256], a: &[i32; 1024], b: &[i32; 1024]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
@@ -78,6 +80,8 @@ pub fn mldsa_pointwise_acc_l4(r: &mut [i32; 256], a: &[i32; 1024], b: &[i32; 102
 /// Runs [`raw::mldsa_pointwise_acc_l5`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` states if its conditions on values hold.
+///
+/// The theorem assumes that `a` and `b` do not overlap.
 pub fn mldsa_pointwise_acc_l5(r: &mut [i32; 256], a: &[i32; 1280], b: &[i32; 1280]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
@@ -87,6 +91,8 @@ pub fn mldsa_pointwise_acc_l5(r: &mut [i32; 256], a: &[i32; 1280], b: &[i32; 128
 /// Runs [`raw::mldsa_pointwise_acc_l7`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` states if its conditions on values hold.
+///
+/// The theorem assumes that `a` and `b` do not overlap.
 pub fn mldsa_pointwise_acc_l7(r: &mut [i32; 256], a: &[i32; 1792], b: &[i32; 1792]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.

@@ -85,6 +85,17 @@ pub fn bignum_madd_n25519_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], c: &
     unsafe { raw::bignum_madd_n25519_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), c.as_ptr()) }
 }
 
+/// Runs [`raw::bignum_mod_m25519`] on arguments of the lengths and alignments it needs.
+///
+/// The result is the one `BIGNUM_MOD_M25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+pub fn bignum_mod_m25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
+    #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
+    let k = K as u64;
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
+    unsafe { raw::bignum_mod_m25519(z.as_mut_ptr(), k, x.as_ptr()) }
+}
+
 /// Runs [`raw::bignum_mod_m25519_4`] on arguments of the lengths and alignments it needs.
 ///
 /// The result is the one `BIGNUM_MOD_M25519_4_SUBROUTINE_CORRECT` states if its conditions on values hold.
@@ -92,6 +103,17 @@ pub fn bignum_mod_m25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
     // the tables are the ones it names, and the token shows the CPU extension.
     unsafe { raw::bignum_mod_m25519_4(z.as_mut_ptr(), x.as_ptr()) }
+}
+
+/// Runs [`raw::bignum_mod_n25519`] on arguments of the lengths and alignments it needs.
+///
+/// The result is the one `BIGNUM_MOD_N25519_SUBROUTINE_CORRECT` states if its conditions on values hold.
+pub fn bignum_mod_n25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
+    #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
+    let k = K as u64;
+    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
+    // the tables are the ones it names, and the token shows the CPU extension.
+    unsafe { raw::bignum_mod_n25519(z.as_mut_ptr(), k, x.as_ptr()) }
 }
 
 /// Runs [`raw::bignum_mod_n25519_4`] on arguments of the lengths and alignments it needs.

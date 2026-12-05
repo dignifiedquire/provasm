@@ -57,11 +57,6 @@ fn objects(dir: &Path, found: &mut Vec<PathBuf>) {
 
 fn build(workspace: &Path, target: &str) -> Result<PathBuf> {
     let target_dir = workspace.join("target").join("check").join(target);
-    let mut stale = Vec::new();
-    objects(&target_dir, &mut stale);
-    for path in stale {
-        fs::remove_file(&path).map_err(|source| Error::Io { path, source })?;
-    }
     let status = Command::new("cargo")
         .current_dir(workspace)
         .args([
@@ -86,13 +81,16 @@ fn build(workspace: &Path, target: &str) -> Result<PathBuf> {
     }
     let mut built = Vec::new();
     objects(&target_dir, &mut built);
-    match built.as_slice() {
-        [object] => Ok(object.clone()),
-        _ => Err(failure(format!(
-            "expected one object for {target}, found {}",
-            built.len()
-        ))),
-    }
+    // An unchanged library is not built again, and an earlier one leaves its object behind.
+    let modified = |path: &PathBuf| {
+        fs::metadata(path)
+            .and_then(|metadata| metadata.modified())
+            .ok()
+    };
+    built
+        .into_iter()
+        .max_by_key(modified)
+        .ok_or_else(|| failure(format!("the build for {target} left no object")))
 }
 
 /// The code of a function in an object file.
