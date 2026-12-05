@@ -3,7 +3,7 @@
 //! Formally verified assembly for NIST P-384 field, scalar and point arithmetic.
 #![no_std]
 
-#[cfg(target_arch = "aarch64")]
+#[cfg(all(target_arch = "aarch64", target_endian = "little"))]
 pub mod aarch64;
 #[cfg(target_arch = "x86_64")]
 pub mod x86_64;

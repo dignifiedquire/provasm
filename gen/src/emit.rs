@@ -717,11 +717,6 @@ fn unproved(routine: &Routine, supplied: &[usize]) -> Vec<String> {
 
 /// Returns the safe function for `routine`, or `None` if its types cannot carry the contract.
 fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
-    // The AES routines trust the round count and the layout inside the key schedule. A
-    // reference to bytes cannot carry that, so these routines stay raw.
-    if routine.family.starts_with("aes") {
-        return None;
-    }
     let name = routine.name();
     let mut params = Vec::new();
     let mut arguments = Vec::new();
@@ -967,10 +962,12 @@ fn lib_file(subject: &str, arches: &[Arch], sources: &str) -> String {
         format!("{NOTE}\n\n//! Formally verified assembly for {subject}.\n#![no_std]\n\n");
     for arch in arches {
         let module = arch.module();
-        let _ = writeln!(
-            text,
-            "#[cfg(target_arch = \"{module}\")]\npub mod {module};"
-        );
+        // The routines read and write words in little-endian order.
+        let condition = match arch {
+            Arch::Aarch64 => "all(target_arch = \"aarch64\", target_endian = \"little\")",
+            Arch::X86_64 => "target_arch = \"x86_64\"",
+        };
+        let _ = writeln!(text, "#[cfg({condition})]\npub mod {module};");
     }
     let is_used =
         |(name, _): &(&str, Option<Arch>)| sources.contains(&format!("use crate::{name};"));
@@ -1090,8 +1087,9 @@ const README_REST: &str = "
 - **Safe functions.** `<arch>::<routine>` takes references to arrays of the proved lengths
   and alignments. It does not check conditions on values; outside them the result is
   unspecified.
-- **CPU tokens.** A routine needing a CPU extension takes a token. Only run-time detection
-  or an `unsafe` constructor produces one.
+- **CPU tokens.** The safe function of a routine needing a CPU extension takes a token.
+  Only run-time detection or an `unsafe` constructor produces one. A raw function takes
+  none, and its caller must know that the CPU has the extension.
 
 ## What the proofs cover
 

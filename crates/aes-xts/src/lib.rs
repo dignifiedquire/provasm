@@ -3,5 +3,5 @@
 //! Formally verified assembly for AES-XTS encryption and decryption.
 #![no_std]
 
-#[cfg(target_arch = "aarch64")]
+#[cfg(all(target_arch = "aarch64", target_endian = "little"))]
 pub mod aarch64;
