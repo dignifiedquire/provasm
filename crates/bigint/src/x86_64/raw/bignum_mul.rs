@@ -28,7 +28,7 @@
 /// Truncates the result in general unless k >= m + n
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -38,7 +38,7 @@
 /// - `x` and `z` must not overlap.
 /// - `y` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_MUL_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_MUL_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_mul(k: u64, z: *mut u64, m: u64, x: *const u64, n: u64, y: *const u64) {
     core::arch::naked_asm!(

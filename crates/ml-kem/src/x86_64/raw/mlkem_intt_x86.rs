@@ -33,7 +33,7 @@
 /// repo or our "tests/test.c".
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -42,7 +42,7 @@
 /// - `a` and `qdata` must not overlap.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
-/// The theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mlkem_intt_x86(a: *mut i16, qdata: *const i16) {
     core::arch::naked_asm!(

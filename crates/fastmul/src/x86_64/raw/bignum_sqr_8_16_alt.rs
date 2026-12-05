@@ -22,7 +22,7 @@
 /// Input x[8]; output z[16]
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -30,7 +30,7 @@
 /// - `x` must be valid for reads of `[u64; 8]`.
 /// - `x` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_SQR_8_16_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_SQR_8_16_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_sqr_8_16_alt(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(

@@ -41,7 +41,7 @@
 /// with zeros, then z_0 + q * m = 2^{128k} * c + z'.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -49,7 +49,7 @@
 /// - `m` must be valid for reads of `[u64; k]`.
 /// - `m` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_EMONTREDC_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_EMONTREDC_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_emontredc(k: u64, z: *mut u64, m: *const u64, w: u64) -> u64 {

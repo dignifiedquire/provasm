@@ -22,14 +22,14 @@
 /// Inputs p, x[9]; output z[9]
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `z` must be valid for reads and writes of `[u64; 9]`.
 /// - `x` must be valid for reads of `[u64; 9]`.
 ///
-/// The theorem `BIGNUM_OPTNEG_P521_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_OPTNEG_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_optneg_p521(z: *mut u64, p: u64, x: *const u64) {
     core::arch::naked_asm!(

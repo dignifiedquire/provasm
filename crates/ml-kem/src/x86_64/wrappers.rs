@@ -26,13 +26,13 @@ use crate::Avx2;
 /// assumed to be as computed by mlkem_mulcache_compute.
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_basemul_k2`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_basemul_k2`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k2(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 512]>, b: &Aligned32<[i16; 512]>, bt: &Aligned32<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_basemul_k2(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) }
 }
 
@@ -58,13 +58,13 @@ pub fn mlkem_basemul_k2(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 512]>
 /// assumed to be as computed by mlkem_mulcache_compute.
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_basemul_k3`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_basemul_k3`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k3(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 768]>, b: &Aligned32<[i16; 768]>, bt: &Aligned32<[i16; 384]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_basemul_k3(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) }
 }
 
@@ -90,13 +90,13 @@ pub fn mlkem_basemul_k3(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 768]>
 /// assumed to be as computed by mlkem_mulcache_compute.
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_basemul_k4`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_basemul_k4`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_basemul_k4(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 1024]>, b: &Aligned32<[i16; 1024]>, bt: &Aligned32<[i16; 512]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_basemul_k4(r.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), bt.0.as_ptr()) }
 }
 
@@ -109,13 +109,13 @@ pub fn mlkem_basemul_k4(r: &mut Aligned32<[i16; 256]>, a: &Aligned32<[i16; 1024]
 /// in the range 0 <= a[i] < 2^12 (typically they will be < 3329, the ML-KEM prime).
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_frombytes`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_frombytes`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_FROMBYTES_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_FROMBYTES_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_frombytes(r: &mut Aligned32<[i16; 256]>, a: &[u8; 384], _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_frombytes(r.0.as_mut_ptr(), a.as_ptr()) }
 }
 
@@ -131,13 +131,14 @@ pub fn mlkem_frombytes(r: &mut Aligned32<[i16; 256]>, a: &[u8; 384], _cpu: Avx2)
 /// repo or our "tests/test.c".
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_intt_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_intt_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_intt_x86(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::QDATA_FULL` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_intt_x86(a.0.as_mut_ptr(), tables::QDATA_FULL.0.as_ptr()) }
 }
 
@@ -158,13 +159,14 @@ pub fn mlkem_intt_x86(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// can be found in the mlkem-native repo or our "tests/test.c".
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_mulcache_compute_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_mulcache_compute_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_mulcache_compute_x86(x: &mut Aligned32<[i16; 128]>, a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::QDATA_FULL` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_mulcache_compute_x86(x.0.as_mut_ptr(), a.0.as_ptr(), tables::QDATA_FULL.0.as_ptr()) }
 }
 
@@ -179,13 +181,14 @@ pub fn mlkem_mulcache_compute_x86(x: &mut Aligned32<[i16; 128]>, a: &Aligned32<[
 /// repo or our "tests/test.c".
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_ntt_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_ntt_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_NTT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_NTT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_ntt_x86(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::QDATA_FULL` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_ntt_x86(a.0.as_mut_ptr(), tables::QDATA_FULL.0.as_ptr()) }
 }
 
@@ -200,13 +203,13 @@ pub fn mlkem_ntt_x86(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// coefficients for ML-KEM, but that is not relevant to its operation.
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_reduce`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_reduce`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_reduce(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_reduce(a.0.as_mut_ptr()) }
 }
 
@@ -230,12 +233,12 @@ pub fn mlkem_reduce(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// needed to provide the 256 entries for the output.
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_rej_uniform_variable_time`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_rej_uniform_variable_time`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
-/// A build fails unless `N.is_multiple_of(12)`.
+/// Fails to compile unless `N.is_multiple_of(12)`.
 #[must_use]
 pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: &[u8; N], _cpu: Avx2) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -243,8 +246,9 @@ pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: 
         assert!(N.is_multiple_of(12));
         N as u64
     };
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::MLKEM_REJ_UNIFORM_TABLE` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_rej_uniform_variable_time(r.as_mut_ptr(), buf.as_ptr(), buflen, tables::MLKEM_REJ_UNIFORM_TABLE.as_ptr()) }
 }
 
@@ -258,13 +262,13 @@ pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: 
 /// It packs them into the output array as 12-bit unsigned numbers.
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_tobytes`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_tobytes`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_tobytes(r: &mut [u8; 384], a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_tobytes(r.as_mut_ptr(), a.0.as_ptr()) }
 }
 
@@ -279,13 +283,13 @@ pub fn mlkem_tobytes(r: &mut [u8; 384], a: &Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// modular reduction but with |output[i]| < 3329 guaranteed.
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_tomont`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_tomont`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_tomont(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_tomont(a.0.as_mut_ptr()) }
 }
 
@@ -297,12 +301,12 @@ pub fn mlkem_tomont(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
 /// This accepts an array of 256 16-bit numbers and reorders them.
 /// ```
 ///
-/// The argument types carry what [`raw::mlkem_unpack`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mlkem_unpack`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLKEM_UNPACK_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLKEM_UNPACK_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mlkem_unpack(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mlkem_unpack(a.0.as_mut_ptr()) }
 }

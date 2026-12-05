@@ -43,7 +43,7 @@
 ///   3. b = (a1 + delta * h) & 15
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -53,7 +53,7 @@
 /// - `a` and `b` must not overlap.
 /// - `b` and `h` must not overlap.
 ///
-/// The theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_poly_use_hint_32(b: *mut i32, a: *const i32, h: *const i32) {
     core::arch::naked_asm!(

@@ -29,7 +29,7 @@
 /// an affine (x,y) by a triple (X,Y,Z) where x = X / Z, y = Y / Z.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -37,7 +37,7 @@
 /// - `p1` must be valid for reads of `[u64; 12]`.
 /// - The CPU must have ADX and BMI2.
 ///
-/// The theorem `EDWARDS25519_PDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `EDWARDS25519_PDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn edwards25519_pdouble(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(

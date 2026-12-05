@@ -55,7 +55,7 @@
 /// assumed to be as computed by mlkem_mulcache_compute.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -68,7 +68,7 @@
 /// - `r` and `bt` must not overlap.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
-/// The theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mlkem_basemul_k3(r: *mut i16, a: *const i16, b: *const i16, bt: *const i16) {
     core::arch::naked_asm!(

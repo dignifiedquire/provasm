@@ -37,7 +37,7 @@
 /// 1 if coprime(x,y) and 0 otherwise.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -49,7 +49,7 @@
 /// - `m` must be less than 144115188075855872.
 /// - `n` must be less than 144115188075855872.
 ///
-/// The theorem `BIGNUM_COPRIME_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_COPRIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_coprime(m: u64, x: *const u64, n: u64, y: *const u64, t: *mut u64) -> u64 {

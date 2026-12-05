@@ -32,7 +32,7 @@
 /// answer.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -46,7 +46,7 @@
 /// - `p` must be less than 2305843009213693952.
 /// - `n` must be less than 2305843009213693952.
 ///
-/// The theorem `BIGNUM_MONTREDC_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_MONTREDC_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_montredc(k: u64, z: *mut u64, n: u64, x: *const u64, m: *const u64, p: u64) {
     core::arch::naked_asm!(

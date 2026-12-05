@@ -21,7 +21,7 @@
 /// Inputs x[k], y[k], m[k]; output z[k]
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -33,7 +33,7 @@
 /// - `x` and `z` must not overlap.
 /// - `y` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_MODADD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_MODADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_modadd(k: u64, z: *mut u64, x: *const u64, y: *const u64, m: *const u64) {
     core::arch::naked_asm!(

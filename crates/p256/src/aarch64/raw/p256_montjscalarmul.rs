@@ -50,7 +50,7 @@
 /// represent the point at infinity, i.e. to have its z coordinate zero.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -58,7 +58,7 @@
 /// - `scalar` must be valid for reads of `[u64; 4]`.
 /// - `point` must be valid for reads of `[u64; 12]`.
 ///
-/// The theorem `P256_MONTJSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `P256_MONTJSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn p256_montjscalarmul(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(

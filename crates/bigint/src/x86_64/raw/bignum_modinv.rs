@@ -30,7 +30,7 @@
 /// assuming that a and b are coprime *and* that b is an odd number > 1.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -45,7 +45,7 @@
 /// - `b` and `z` must not overlap.
 /// - `k` must be less than 144115188075855872.
 ///
-/// The theorem `BIGNUM_MODINV_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_MODINV_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_modinv(k: u64, z: *mut u64, a: *const u64, b: *const u64, t: *mut u64) {
     core::arch::naked_asm!(

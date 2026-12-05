@@ -21,13 +21,13 @@
 /// Input a[256] (signed 32-bit words); output a[256] (signed 32-bit words)
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `a` must be valid for reads and writes of `[i32; 256]`.
 ///
-/// The theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_caddq(a: *mut i32) {
     core::arch::naked_asm!(

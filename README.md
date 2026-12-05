@@ -22,6 +22,7 @@ The status is experimental. Nothing is published, and the interface will change.
 | [`provasm-ml-dsa`](crates/ml-dsa) | ML-DSA polynomial arithmetic | `mldsa` | 1.88 |
 | [`provasm-ml-kem`](crates/ml-kem) | ML-KEM polynomial arithmetic | `mlkem` | 1.88 |
 | [`provasm-core`](crates/core) | Types shared by the crates above | none | 1.88 |
+| [`provasm-test-support`](crates/test-support) | Reference arithmetic for the tests | none | 1.88 |
 
 The other families of s2n-bignum are not generated yet.
 
@@ -31,11 +32,12 @@ The other families of s2n-bignum are not generated yet.
   assembly. A checker confirms that the compiler emits the same bytes the upstream proofs
   are about.
 - **Raw functions.** `raw::<routine>` has the interface of the assembly: pointers and
-  lengths. It is `unsafe`, and its conditions are those of the upstream theorem.
+  lengths. It is `unsafe`, and its documentation lists the conditions of the upstream
+  theorem.
 - **Safe functions.** Most routines also have a function taking references to arrays of the
-  proved lengths and alignments. Tables the proofs name are supplied by the crate.
-- **CPU tokens.** A routine needing a CPU extension takes a token, which only run-time
-  detection or an `unsafe` constructor produces.
+  proved lengths and alignments. The crate supplies the constant tables the routines read.
+- **CPU tokens.** A routine needing a CPU extension takes a token. Only run-time detection
+  or an `unsafe` constructor produces one.
 
 ## Coverage
 
@@ -77,9 +79,9 @@ The upstream proofs are written in HOL Light and are about bytes of machine code
 
 A safe function guarantees the lengths and alignments the theorem asks for, and that no
 output overlaps another argument. It does not check conditions on values, such as a bound
-on coefficients. Seven ML-DSA functions also have a theorem assuming that two inputs do not
-overlap, which references cannot guarantee; their documentation says so. Outside those
-conditions the result is unspecified.
+on coefficients. For seven ML-DSA functions the proof does not cover two inputs that
+overlap. References cannot rule this out, and the documentation of each function carries
+the warning. Outside those conditions the result is unspecified.
 
 ## Example
 
@@ -119,15 +121,15 @@ The tasks need [cargo-make](https://crates.io/crates/cargo-make) and
 | Lint | `cargo make clippy` |
 | Test | `cargo make test` |
 
-The checker builds every generated crate for two aarch64 and two x86_64 targets, which must be
-installed with `rustup target add`.
+The checker builds every generated crate for two aarch64 and two x86_64 targets. Install
+them with `rustup target add`. The checker also needs clang.
 
 ## Licence
 
 The code written for this repository is licensed under either of
 [Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
 
-The assembly comes from s2n-bignum, which offers each file under several licences. Every
+The assembly comes from s2n-bignum. It offers each file under several licences. Every
 generated file keeps the upstream header with its copyright notice and licence
 identifier. Upstream files offered under Apache-2.0 only are left out, and the manifest
 lists them.

@@ -13,13 +13,13 @@ use crate::Avx2;
 /// If x < 0, adds Q = 8380417; otherwise leaves x unchanged.
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_caddq`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_caddq`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_caddq(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_caddq(a.0.as_mut_ptr()) }
 }
 
@@ -35,14 +35,14 @@ pub fn mldsa_caddq(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
 /// The bound is assumed to be non-negative.
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_chknorm`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_chknorm`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn mldsa_chknorm(a: &[i32; 256], bound: u64, _cpu: Avx2) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_chknorm(a.as_ptr(), bound) }
 }
 
@@ -57,13 +57,13 @@ pub fn mldsa_chknorm(a: &[i32; 256], bound: u64, _cpu: Avx2) -> u64 {
 /// ALPHA = 2*GAMMA2 = (Q-1)/16.
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_decompose_32`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_decompose_32`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_decompose_32(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_decompose_32(a1.0.as_mut_ptr(), a0.0.as_mut_ptr()) }
 }
 
@@ -82,13 +82,13 @@ pub fn mldsa_decompose_32(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i3
 /// the input polynomial and the output low-part array (read/write).
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_decompose_88`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_decompose_88`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_decompose_88(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_decompose_88(a1.0.as_mut_ptr(), a0.0.as_mut_ptr()) }
 }
 
@@ -115,13 +115,14 @@ pub fn mldsa_decompose_88(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i3
 /// resistance. The transform operates in the ring R_Q = Z_Q[x]/(x^256 + 1).
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_intt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_intt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_INTT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_intt(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::MLDSA_COMPLETE_QDATA` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_intt(a.0.as_mut_ptr(), tables::MLDSA_COMPLETE_QDATA.0.as_ptr()) }
 }
 
@@ -146,13 +147,14 @@ pub fn mldsa_intt(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
 /// resistance. The transform operates in the ring R_Q = Z_Q[x]/(x^256 + 1).
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_ntt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_ntt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_NTT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_NTT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_ntt(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::MLDSA_COMPLETE_QDATA` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_ntt(a.0.as_mut_ptr(), tables::MLDSA_COMPLETE_QDATA.0.as_ptr()) }
 }
 
@@ -172,13 +174,13 @@ pub fn mldsa_ntt(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
 /// (https://github.com/pq-crystals/dilithium/tree/master/avx2)
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_nttunpack`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_nttunpack`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_NTTUNPACK_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_NTTUNPACK_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_nttunpack(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_nttunpack(a.0.as_mut_ptr()) }
 }
 
@@ -203,15 +205,16 @@ pub fn mldsa_nttunpack(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
 ///   - 8xQ: Eight copies of Q for the reduction step
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_pointwise_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_pointwise_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
-/// The theorem assumes that `a` and `b` do not overlap.
+/// The proof does not cover `a` and `b` overlapping.
 pub fn mldsa_pointwise_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 256]>, b: &Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::MLDSA_POINTWISE_CONSTS` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_pointwise_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_CONSTS.0.as_ptr()) }
 }
 
@@ -243,15 +246,16 @@ pub fn mldsa_pointwise_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 25
 ///   - 8xQ: Eight copies of Q for the reduction step
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_pointwise_acc_l4_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_pointwise_acc_l4_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
-/// The theorem assumes that `a` and `b` do not overlap.
+/// The proof does not cover `a` and `b` overlapping.
 pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 1024]>, b: &Aligned32<[i32; 1024]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::MLDSA_POINTWISE_ACC_CONSTS` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_pointwise_acc_l4_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) }
 }
 
@@ -285,15 +289,16 @@ pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 ///   - 8xQ: Eight copies of Q for the reduction step
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_pointwise_acc_l5_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_pointwise_acc_l5_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
-/// The theorem assumes that `a` and `b` do not overlap.
+/// The proof does not cover `a` and `b` overlapping.
 pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 1280]>, b: &Aligned32<[i32; 1280]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::MLDSA_POINTWISE_ACC_CONSTS` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_pointwise_acc_l5_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) }
 }
 
@@ -327,15 +332,16 @@ pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 ///   - 8xQ: Eight copies of Q for the reduction step
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_pointwise_acc_l7_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_pointwise_acc_l7_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
-/// The theorem assumes that `a` and `b` do not overlap.
+/// The proof does not cover `a` and `b` overlapping.
 pub fn mldsa_pointwise_acc_l7_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 1792]>, b: &Aligned32<[i32; 1792]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::MLDSA_POINTWISE_ACC_CONSTS` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_pointwise_acc_l7_x86(c.0.as_mut_ptr(), a.0.as_ptr(), b.0.as_ptr(), tables::MLDSA_POINTWISE_ACC_CONSTS.0.as_ptr()) }
 }
 
@@ -348,13 +354,13 @@ pub fn mldsa_pointwise_acc_l7_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 /// 16 when h = 1. The corrected high part (in [0,16)) is written back in place.
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_poly_use_hint_32`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_poly_use_hint_32`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_POLY_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_poly_use_hint_32(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_poly_use_hint_32(a.0.as_mut_ptr(), h.0.as_ptr()) }
 }
 
@@ -367,13 +373,13 @@ pub fn mldsa_poly_use_hint_32(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32;
 /// 44 when h = 1. The corrected high part (in [0,44)) is written back in place.
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_poly_use_hint_88`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_poly_use_hint_88`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_poly_use_hint_88(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_poly_use_hint_88(a.0.as_mut_ptr(), h.0.as_ptr()) }
 }
 
@@ -386,13 +392,13 @@ pub fn mldsa_poly_use_hint_88(a: &mut Aligned32<[i32; 256]>, h: &Aligned32<[i32;
 /// mapping packed [0, 2^18-1] to signed [-(2^17-1), 2^17] via GAMMA1 - x.
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_polyz_unpack_17_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_polyz_unpack_17_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_polyz_unpack_17_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 576], _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_polyz_unpack_17_x86(r.0.as_mut_ptr(), b.as_ptr()) }
 }
 
@@ -406,13 +412,13 @@ pub fn mldsa_polyz_unpack_17_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 576], _
 /// is mapped to the signed value GAMMA1 - x in [-(2^19-1), 2^19].
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_polyz_unpack_19_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_polyz_unpack_19_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 640], _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_polyz_unpack_19_x86(r.0.as_mut_ptr(), b.as_ptr()) }
 }
 
@@ -434,13 +440,13 @@ pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 640], _
 /// coefficient range comfortably satisfies this.
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_reduce`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_reduce`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn mldsa_reduce(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_reduce(a.0.as_mut_ptr()) }
 }
 
@@ -465,14 +471,15 @@ pub fn mldsa_reduce(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
 /// (https://github.com/pq-crystals/dilithium/tree/master/avx2)
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_rej_uniform_variable_time_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_rej_uniform_variable_time_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn mldsa_rej_uniform_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 840], _cpu: Avx2) -> u32 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::MLDSA_REJ_UNIFORM_TABLE` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_rej_uniform_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE.as_ptr()) }
 }
 
@@ -493,14 +500,16 @@ pub fn mldsa_rej_uniform_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 840], 
 /// taken depends on how many buffer elements pass the < 15 filter.
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_rej_uniform_eta2_variable_time_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_rej_uniform_eta2_variable_time_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn mldsa_rej_uniform_eta2_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 136], _cpu: Avx2) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::MLDSA_REJ_UNIFORM_TABLE` holds the constants.
+    // `tables::MLDSA_REJ_UNIFORM_TABLE_U8` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_rej_uniform_eta2_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE_U8.as_ptr()) }
 }
 
@@ -520,13 +529,15 @@ pub fn mldsa_rej_uniform_eta2_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 1
 /// taken depends on how many buffer elements pass the < 9 filter.
 /// ```
 ///
-/// The argument types carry what [`raw::mldsa_rej_uniform_eta4_variable_time_x86`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::mldsa_rej_uniform_eta4_variable_time_x86`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA4_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn mldsa_rej_uniform_eta4_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 272], _cpu: Avx2) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::MLDSA_REJ_UNIFORM_TABLE` holds the constants.
+    // `tables::MLDSA_REJ_UNIFORM_TABLE_U8` holds the constants.
+    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_rej_uniform_eta4_variable_time_x86(r.as_mut_ptr(), buf.as_ptr(), tables::MLDSA_REJ_UNIFORM_TABLE_U8.as_ptr()) }
 }

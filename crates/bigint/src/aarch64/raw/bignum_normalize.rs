@@ -30,13 +30,13 @@
 /// of bits shifted (nominally 64 * k in the case of zero input).
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `z` must be valid for reads and writes of `[u64; k]`.
 ///
-/// The theorem `BIGNUM_NORMALIZE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_NORMALIZE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_normalize(k: u64, z: *mut u64) -> u64 {

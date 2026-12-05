@@ -110,4 +110,4 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
           toolchain: ${{ env.MSRV }}
-      - run: cargo check --locked --workspace --exclude provasm-gen --exclude provasm-test-support
+      - run: cargo check --locked --workspace --exclude provasm-gen

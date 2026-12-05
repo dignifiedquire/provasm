@@ -35,7 +35,7 @@
 /// cases it gives the top digit of the (p + 1)-digit result.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -43,7 +43,7 @@
 /// - `y` must be valid for reads of `[u64; n]`.
 /// - `y` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_CMADD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_CMADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cmadd(k: u64, z: *mut u64, c: u64, n: u64, y: *const u64) -> u64 {

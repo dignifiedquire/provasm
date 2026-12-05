@@ -35,7 +35,7 @@
 /// a more basic projective triple (X,Y,Z) suffices.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -43,7 +43,7 @@
 /// - `p1` must be valid for reads of `[u64; 12]`.
 /// - The CPU must have ADX and BMI2.
 ///
-/// The theorem `EDWARDS25519_EPDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `EDWARDS25519_EPDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn edwards25519_epdouble(p3: *mut u64, p1: *const u64) {
     core::arch::naked_asm!(

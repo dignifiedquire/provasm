@@ -24,16 +24,16 @@
 ///
 /// It has the code of [`bignum_cmul_p384`](super::bignum_cmul_p384()).
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `z` must be valid for reads and writes of `[u64; 6]`.
 /// - `x` must be valid for reads of `[u64; 6]`.
 ///
-/// The theorem `BIGNUM_CMUL_P384_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_CMUL_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 #[inline]
 pub unsafe fn bignum_cmul_p384_alt(z: *mut u64, c: u64, x: *const u64) {
-    // SAFETY: the caller meets the theorem, which is about the code entered here.
+    // SAFETY: the caller upholds the same contract, and the target is the same code.
     unsafe { super::bignum_cmul_p384(z, c, x) }
 }

@@ -30,12 +30,12 @@
 /// special case a = 2^63 is the same thing as x' = floor(2^128 / a).
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 ///
-/// The theorem `WORD_RECIP_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `WORD_RECIP_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn word_recip(a: u64) -> u64 {

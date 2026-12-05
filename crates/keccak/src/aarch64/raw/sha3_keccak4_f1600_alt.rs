@@ -57,7 +57,7 @@
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -65,7 +65,7 @@
 /// - `rc` must be valid for reads of `[u64; 24]`, and hold the values of [`ROUND_CONSTANTS`](super::super::tables::ROUND_CONSTANTS).
 /// - `a` and `rc` must not overlap.
 ///
-/// The theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn sha3_keccak4_f1600_alt(a: *mut u64, rc: *const u64) {
     core::arch::naked_asm!(

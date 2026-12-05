@@ -22,7 +22,7 @@
 /// Inputs x[k], m[k]; output z[k]
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -32,7 +32,7 @@
 /// - `m` and `z` must not overlap.
 /// - `x` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_MODDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_MODDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_moddouble(k: u64, z: *mut u64, x: *const u64, m: *const u64) {
     core::arch::naked_asm!(

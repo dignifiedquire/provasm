@@ -9,13 +9,12 @@ use crate::Adx;
 /// Inputs x[6], y[6]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_add_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_add_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_ADD_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_ADD_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_add_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_add_p384(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -31,13 +30,12 @@ pub fn bignum_add_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
 /// word order, this is simply byte reversal and is implemented as such.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_bigendian_6`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_bigendian_6`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_BIGENDIAN_6_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_BIGENDIAN_6_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_bigendian_6(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_bigendian_6(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -53,13 +51,12 @@ pub fn bignum_bigendian_6(z: &mut [u64; 6], x: &[u64; 6]) {
 /// word order, this is simply byte reversal and is implemented as such.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_frombebytes_6`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_frombebytes_6`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_FROMBEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_FROMBEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_frombebytes_6(z: &mut [u64; 6], x: &[u8; 48]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_frombebytes_6(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -75,13 +72,12 @@ pub fn bignum_frombebytes_6(z: &mut [u64; 6], x: &[u8; 48]) {
 /// word order, this is simply byte reversal and is implemented as such.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_tobebytes_6`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_tobebytes_6`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_TOBEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_TOBEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_tobebytes_6(z: &mut [u8; 48], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tobebytes_6(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -91,13 +87,13 @@ pub fn bignum_tobebytes_6(z: &mut [u8; 48], x: &[u64; 6]) {
 /// Inputs c, x[6]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_cmul_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_cmul_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CMUL_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CMUL_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cmul_p384(z: &mut [u64; 6], c: u64, x: &[u64; 6], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_cmul_p384(z.as_mut_ptr(), c, x.as_ptr()) }
 }
 
@@ -107,13 +103,12 @@ pub fn bignum_cmul_p384(z: &mut [u64; 6], c: u64, x: &[u64; 6], _cpu: Adx) {
 /// Inputs c, x[6]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_cmul_p384_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_cmul_p384_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CMUL_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CMUL_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cmul_p384_alt(z: &mut [u64; 6], c: u64, x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmul_p384_alt(z.as_mut_ptr(), c, x.as_ptr()) }
 }
 
@@ -126,13 +121,13 @@ pub fn bignum_cmul_p384_alt(z: &mut [u64; 6], c: u64, x: &[u64; 6]) {
 /// "almost" meaning any 6-digit input will work, with no range restriction.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_deamont_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_deamont_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_DEAMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_DEAMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_deamont_p384(z: &mut [u64; 6], x: &[u64; 6], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_deamont_p384(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -145,13 +140,12 @@ pub fn bignum_deamont_p384(z: &mut [u64; 6], x: &[u64; 6], _cpu: Adx) {
 /// "almost" meaning any 6-digit input will work, with no range restriction.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_deamont_p384_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_deamont_p384_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_DEAMONT_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_DEAMONT_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_deamont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_deamont_p384_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -164,13 +158,13 @@ pub fn bignum_deamont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
 /// use the variant "bignum_deamont_p384" instead.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_demont_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_demont_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_DEMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_DEMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_demont_p384(z: &mut [u64; 6], x: &[u64; 6], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_demont_p384(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -183,13 +177,12 @@ pub fn bignum_demont_p384(z: &mut [u64; 6], x: &[u64; 6], _cpu: Adx) {
 /// use the variant "bignum_deamont_p384" instead.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_demont_p384_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_demont_p384_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_DEMONT_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_DEMONT_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_demont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_demont_p384_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -199,13 +192,12 @@ pub fn bignum_demont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
 /// Input x[6]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_double_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_double_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_DOUBLE_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_DOUBLE_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_double_p384(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_double_p384(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -215,13 +207,12 @@ pub fn bignum_double_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// Input x[6]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_half_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_half_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_HALF_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_HALF_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_half_p384(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_half_p384(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -237,13 +228,12 @@ pub fn bignum_half_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// modular inverse and z = 0 is returned.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_inv_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_inv_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_INV_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_INV_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_inv_p384(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_inv_p384(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -258,13 +248,12 @@ pub fn bignum_inv_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// Since x86 is little-endian, this is just copying.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_littleendian_6`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_littleendian_6`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_LITTLEENDIAN_6_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_LITTLEENDIAN_6_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_littleendian_6(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_littleendian_6(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -279,13 +268,12 @@ pub fn bignum_littleendian_6(z: &mut [u64; 6], x: &[u64; 6]) {
 /// Since x86 is little-endian, this is just copying.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_fromlebytes_6`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_fromlebytes_6`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_FROMLEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_FROMLEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_fromlebytes_6(z: &mut [u64; 6], x: &[u8; 48]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_fromlebytes_6(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -300,13 +288,12 @@ pub fn bignum_fromlebytes_6(z: &mut [u64; 6], x: &[u8; 48]) {
 /// Since x86 is little-endian, this is just copying.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_tolebytes_6`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_tolebytes_6`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_TOLEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_TOLEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_tolebytes_6(z: &mut [u8; 48], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tolebytes_6(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -318,15 +305,15 @@ pub fn bignum_tolebytes_6(z: &mut [u8; 48], x: &[u64; 6]) {
 /// Reduction is modulo the group order of the NIST curve P-384.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mod_n384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mod_n384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MOD_N384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MOD_N384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n384<const K: usize>(z: &mut [u64; 6], x: &[u64; K], _cpu: Adx) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_mod_n384(z.as_mut_ptr(), k, x.as_ptr()) }
 }
 
@@ -338,13 +325,12 @@ pub fn bignum_mod_n384<const K: usize>(z: &mut [u64; 6], x: &[u64; K], _cpu: Adx
 /// Reduction is modulo the group order of the NIST curve P-384.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mod_n384_6`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mod_n384_6`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MOD_N384_6_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MOD_N384_6_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n384_6(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_n384_6(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -356,15 +342,14 @@ pub fn bignum_mod_n384_6(z: &mut [u64; 6], x: &[u64; 6]) {
 /// Reduction is modulo the group order of the NIST curve P-384.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mod_n384_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mod_n384_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MOD_N384_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MOD_N384_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n384_alt<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_n384_alt(z.as_mut_ptr(), k, x.as_ptr()) }
 }
 
@@ -374,15 +359,15 @@ pub fn bignum_mod_n384_alt<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
 /// Input x[k]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mod_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mod_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MOD_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MOD_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_p384<const K: usize>(z: &mut [u64; 6], x: &[u64; K], _cpu: Adx) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_mod_p384(z.as_mut_ptr(), k, x.as_ptr()) }
 }
 
@@ -392,13 +377,12 @@ pub fn bignum_mod_p384<const K: usize>(z: &mut [u64; 6], x: &[u64; K], _cpu: Adx
 /// Input x[6]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mod_p384_6`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mod_p384_6`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MOD_P384_6_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MOD_P384_6_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_p384_6(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_p384_6(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -408,15 +392,14 @@ pub fn bignum_mod_p384_6(z: &mut [u64; 6], x: &[u64; 6]) {
 /// Input x[k]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mod_p384_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mod_p384_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MOD_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MOD_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_p384_alt<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_p384_alt(z.as_mut_ptr(), k, x.as_ptr()) }
 }
 
@@ -437,13 +420,12 @@ pub fn bignum_mod_p384_alt<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
 /// the congruence x * z == 2^768 (mod p_384), and z = 0 is returned.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_montinv_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_montinv_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MONTINV_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MONTINV_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montinv_p384(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montinv_p384(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -457,13 +439,13 @@ pub fn bignum_montinv_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// the "usual" case x < p_384 and y < p_384).
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_montmul_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_montmul_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MONTMUL_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MONTMUL_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montmul_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_montmul_p384(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -477,13 +459,12 @@ pub fn bignum_montmul_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6], _cpu: A
 /// the "usual" case x < p_384 and y < p_384).
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_montmul_p384_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_montmul_p384_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MONTMUL_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MONTMUL_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montmul_p384_alt(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montmul_p384_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -496,13 +477,13 @@ pub fn bignum_montmul_p384_alt(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
 /// guaranteed in particular if x < p_384 initially (the "intended" case).
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_montsqr_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_montsqr_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MONTSQR_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MONTSQR_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montsqr_p384(z: &mut [u64; 6], x: &[u64; 6], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_montsqr_p384(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -515,13 +496,12 @@ pub fn bignum_montsqr_p384(z: &mut [u64; 6], x: &[u64; 6], _cpu: Adx) {
 /// guaranteed in particular if x < p_384 initially (the "intended" case).
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_montsqr_p384_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_montsqr_p384_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MONTSQR_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MONTSQR_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montsqr_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montsqr_p384_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -533,13 +513,12 @@ pub fn bignum_montsqr_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
 /// It is assumed that all numbers x, y and z have the same size 6 digits.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mux_6`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mux_6`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUX_6_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUX_6_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mux_6(p: u64, z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mux_6(p, z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -549,13 +528,12 @@ pub fn bignum_mux_6(p: u64, z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
 /// Input x[6]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_neg_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_neg_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_NEG_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_NEG_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_neg_p384(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_neg_p384(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -565,14 +543,13 @@ pub fn bignum_neg_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// Input x[6]; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_nonzero_6`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_nonzero_6`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_NONZERO_6_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_NONZERO_6_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_nonzero_6(x: &[u64; 6]) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_nonzero_6(x.as_ptr()) }
 }
 
@@ -582,13 +559,12 @@ pub fn bignum_nonzero_6(x: &[u64; 6]) -> u64 {
 /// Inputs p, x[6]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_optneg_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_optneg_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_OPTNEG_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_OPTNEG_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_optneg_p384(z: &mut [u64; 6], p: u64, x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_optneg_p384(z.as_mut_ptr(), p, x.as_ptr()) }
 }
 
@@ -598,13 +574,12 @@ pub fn bignum_optneg_p384(z: &mut [u64; 6], p: u64, x: &[u64; 6]) {
 /// Inputs x[6], y[6]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sub_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sub_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SUB_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SUB_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sub_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sub_p384(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -614,13 +589,13 @@ pub fn bignum_sub_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
 /// Input x[6]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_tomont_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_tomont_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_TOMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_TOMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_tomont_p384(z: &mut [u64; 6], x: &[u64; 6], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_tomont_p384(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -630,13 +605,12 @@ pub fn bignum_tomont_p384(z: &mut [u64; 6], x: &[u64; 6], _cpu: Adx) {
 /// Input x[6]; output z[6]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_tomont_p384_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_tomont_p384_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_TOMONT_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_TOMONT_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_tomont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tomont_p384_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -649,13 +623,13 @@ pub fn bignum_tomont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
 /// and the result is always fully reduced, i.e. z = (3 * x) mod p_384.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_triple_p384`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_triple_p384`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_TRIPLE_P384_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_TRIPLE_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_triple_p384(z: &mut [u64; 6], x: &[u64; 6], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_triple_p384(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -668,13 +642,12 @@ pub fn bignum_triple_p384(z: &mut [u64; 6], x: &[u64; 6], _cpu: Adx) {
 /// and the result is always fully reduced, i.e. z = (3 * x) mod p_384.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_triple_p384_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_triple_p384_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_TRIPLE_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_TRIPLE_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_triple_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_triple_p384_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -688,13 +661,13 @@ pub fn bignum_triple_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
 /// A Jacobian triple (x',y',z') represents affine point (x/z^2,y/z^3).
 /// ```
 ///
-/// The argument types carry what [`raw::p384_montjadd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::p384_montjadd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `P384_MONTJADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `P384_MONTJADD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p384_montjadd(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 18], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::p384_montjadd(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
@@ -708,13 +681,12 @@ pub fn p384_montjadd(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 18], _cpu: A
 /// A Jacobian triple (x',y',z') represents affine point (x/z^2,y/z^3).
 /// ```
 ///
-/// The argument types carry what [`raw::p384_montjadd_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::p384_montjadd_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `P384_MONTJADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `P384_MONTJADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p384_montjadd_alt(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 18]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
@@ -728,13 +700,13 @@ pub fn p384_montjadd_alt(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 18]) {
 /// A Jacobian triple (x',y',z') represents affine point (x/z^2,y/z^3).
 /// ```
 ///
-/// The argument types carry what [`raw::p384_montjdouble`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::p384_montjdouble`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `P384_MONTJDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `P384_MONTJDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p384_montjdouble(p3: &mut [u64; 18], p1: &[u64; 18], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::p384_montjdouble(p3.as_mut_ptr(), p1.as_ptr()) }
 }
 
@@ -748,13 +720,12 @@ pub fn p384_montjdouble(p3: &mut [u64; 18], p1: &[u64; 18], _cpu: Adx) {
 /// A Jacobian triple (x',y',z') represents affine point (x/z^2,y/z^3).
 /// ```
 ///
-/// The argument types carry what [`raw::p384_montjdouble_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::p384_montjdouble_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `P384_MONTJDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `P384_MONTJDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p384_montjdouble_alt(p3: &mut [u64; 18], p1: &[u64; 18]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjdouble_alt(p3.as_mut_ptr(), p1.as_ptr()) }
 }
 
@@ -770,13 +741,13 @@ pub fn p384_montjdouble_alt(p3: &mut [u64; 18], p1: &[u64; 18]) {
 /// implicit z coordinate assumed to be the identity.
 /// ```
 ///
-/// The argument types carry what [`raw::p384_montjmixadd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::p384_montjmixadd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `P384_MONTJMIXADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `P384_MONTJMIXADD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p384_montjmixadd(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 12], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::p384_montjmixadd(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
@@ -792,13 +763,12 @@ pub fn p384_montjmixadd(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 12], _cpu
 /// implicit z coordinate assumed to be the identity.
 /// ```
 ///
-/// The argument types carry what [`raw::p384_montjmixadd_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::p384_montjmixadd_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `P384_MONTJMIXADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `P384_MONTJMIXADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p384_montjmixadd_alt(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 12]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjmixadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
@@ -821,13 +791,13 @@ pub fn p384_montjmixadd_alt(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 12]) 
 /// represent the point at infinity, i.e. to have its z coordinate zero.
 /// ```
 ///
-/// The argument types carry what [`raw::p384_montjscalarmul`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::p384_montjscalarmul`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `P384_MONTJSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `P384_MONTJSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p384_montjscalarmul(res: &mut [u64; 18], scalar: &[u64; 6], point: &[u64; 18], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::p384_montjscalarmul(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
@@ -850,12 +820,11 @@ pub fn p384_montjscalarmul(res: &mut [u64; 18], scalar: &[u64; 6], point: &[u64;
 /// represent the point at infinity, i.e. to have its z coordinate zero.
 /// ```
 ///
-/// The argument types carry what [`raw::p384_montjscalarmul_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::p384_montjscalarmul_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `P384_MONTJSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `P384_MONTJSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn p384_montjscalarmul_alt(res: &mut [u64; 18], scalar: &[u64; 6], point: &[u64; 18]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjscalarmul_alt(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }

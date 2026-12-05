@@ -63,7 +63,7 @@
 ///   return value (uint64_t)       — number of coefficients written (<= 256)
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -73,7 +73,7 @@
 /// - `buflen` must be a multiple of 8.
 /// - `buflen` must be at least 8.
 ///
-/// The theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_rej_uniform_eta2_variable_time(r: *mut i32, buf: *const u8, buflen: u64, table: *const u8) -> u64 {

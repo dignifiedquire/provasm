@@ -2,9 +2,9 @@
 
 //! Tables the routines read.
 
-/// Holds `ntt_zetas_layer012345` of `arm/proofs/mldsa_ntt.ml`.
+/// Holds the list `ntt_zetas_layer012345` from `arm/proofs/mldsa_ntt.ml`.
 ///
-/// `mldsa_ntt_arm` takes it as `z_012345`.
+/// Passed to `mldsa_ntt_arm` as `z_012345`.
 pub static NTT_ZETAS_LAYER012345: [i32; 144] = [
     -3572223, -915382907, 3765607, 964937599, 3761513, 963888510, -3201494, -820383522,
     -2883726, -738955404, -3145678, -806080660, -3201430, -820367122, 0, 0,
@@ -26,9 +26,9 @@ pub static NTT_ZETAS_LAYER012345: [i32; 144] = [
     1853806, 475038184, 3345963, 857403734, 1858416, 476219497, 0, 0,
 ];
 
-/// Holds `ntt_zetas_layer67` of `arm/proofs/mldsa_ntt.ml`.
+/// Holds the list `ntt_zetas_layer67` from `arm/proofs/mldsa_ntt.ml`.
 ///
-/// `mldsa_ntt_arm` takes it as `z_67`.
+/// Passed to `mldsa_ntt_arm` as `z_67`.
 pub static NTT_ZETAS_LAYER67: [i32; 384] = [
     3073009, 1277625, -2635473, 3852015, 787459213, 327391679, -675340520, 987079667,
     1753, -2659525, 2660408, -59148, 449207, -681503850, 681730119, -15156688,
@@ -80,9 +80,9 @@ pub static NTT_ZETAS_LAYER67: [i32; 384] = [
     3531229, -3773731, -781875, -731434, 904878186, -967019376, -200355636, -187430119,
 ];
 
-/// Holds `zetas_layer78` of `arm/proofs/mldsa_intt.ml`.
+/// Holds the list `zetas_layer78` from `arm/proofs/mldsa_intt.ml`.
 ///
-/// `mldsa_intt_arm` takes it as `z_78`.
+/// Passed to `mldsa_intt_arm` as `z_78`.
 pub static ZETAS_LAYER78: [i32; 384] = [
     -1744507, 2236726, 1922253, 3818627, -447030292, 573161516, 492577742, 978523985,
     731434, 781875, 3773731, -3531229, 187430119, 200355636, 967019376, -904878186,
@@ -134,9 +134,9 @@ pub static ZETAS_LAYER78: [i32; 384] = [
     59148, -2660408, 2659525, -1753, 15156688, -681730119, 681503850, -449207,
 ];
 
-/// Holds `zetas_layer123456` of `arm/proofs/mldsa_intt.ml`.
+/// Holds the list `zetas_layer123456` from `arm/proofs/mldsa_intt.ml`.
 ///
-/// `mldsa_intt_arm` takes it as `z_123456`.
+/// Passed to `mldsa_intt_arm` as `z_123456`.
 pub static ZETAS_LAYER123456: [i32; 160] = [
     -2283733, -585207070, 0, 0, -1858416, -476219497, -3345963, -857403734,
     -2815639, -721508096, 0, 0, -1853806, -475038184, -2917338, -747568486,
@@ -160,9 +160,9 @@ pub static ZETAS_LAYER123456: [i32; 160] = [
     -2682288, -687336873, -3542485, -907762539, 601683, 154181397, 0, 0,
 ];
 
-/// Holds `mldsa_polyz_unpack_17_indices` of `common/mlkem_mldsa.ml`.
+/// Holds the list `mldsa_polyz_unpack_17_indices` from `common/mlkem_mldsa.ml`.
 ///
-/// `mldsa_polyz_unpack_17_arm` takes it as `t`.
+/// Passed to `mldsa_polyz_unpack_17_arm` as `t`.
 pub static MLDSA_POLYZ_UNPACK_17_INDICES: [u8; 64] = [
     0, 1, 2, 255, 2, 3, 4, 255,
     4, 5, 6, 255, 6, 7, 8, 255,
@@ -174,9 +174,9 @@ pub static MLDSA_POLYZ_UNPACK_17_INDICES: [u8; 64] = [
     15, 28, 29, 255, 29, 30, 31, 255,
 ];
 
-/// Holds `mldsa_polyz_unpack_19_indices` of `common/mlkem_mldsa.ml`.
+/// Holds the list `mldsa_polyz_unpack_19_indices` from `common/mlkem_mldsa.ml`.
 ///
-/// `mldsa_polyz_unpack_19_arm` takes it as `t`.
+/// Passed to `mldsa_polyz_unpack_19_arm` as `t`.
 pub static MLDSA_POLYZ_UNPACK_19_INDICES: [u8; 64] = [
     0, 1, 2, 255, 2, 3, 4, 255,
     5, 6, 7, 255, 7, 8, 9, 255,
@@ -188,9 +188,9 @@ pub static MLDSA_POLYZ_UNPACK_19_INDICES: [u8; 64] = [
     27, 28, 29, 255, 29, 30, 31, 255,
 ];
 
-/// Holds `mldsa_rej_uniform_table` of `arm/proofs/mldsa_rej_uniform_VARIABLE_TIME.ml`.
+/// Holds the list `mldsa_rej_uniform_table` from `arm/proofs/mldsa_rej_uniform_VARIABLE_TIME.ml`.
 ///
-/// `mldsa_rej_uniform_variable_time` takes it as `table`.
+/// Passed to `mldsa_rej_uniform_variable_time` as `table`.
 pub static MLDSA_REJ_UNIFORM_TABLE: [u8; 256] = [
     255, 255, 255, 255, 255, 255, 255, 255,
     255, 255, 255, 255, 255, 255, 255, 255,
@@ -226,10 +226,10 @@ pub static MLDSA_REJ_UNIFORM_TABLE: [u8; 256] = [
     8, 9, 10, 11, 12, 13, 14, 15,
 ];
 
-/// Holds `mldsa_rej_uniform_eta_table` of `arm/proofs/mldsa_rej_uniform_eta_table.ml`.
+/// Holds the list `mldsa_rej_uniform_eta_table` from `arm/proofs/mldsa_rej_uniform_eta_table.ml`.
 ///
-/// `mldsa_rej_uniform_eta2_variable_time` takes it as `table`.
-/// `mldsa_rej_uniform_eta4_variable_time` takes it as `table`.
+/// Passed to `mldsa_rej_uniform_eta2_variable_time` as `table`.
+/// Passed to `mldsa_rej_uniform_eta4_variable_time` as `table`.
 pub static MLDSA_REJ_UNIFORM_ETA_TABLE: [u8; 4096] = [
     255, 255, 255, 255, 255, 255, 255, 255,
     255, 255, 255, 255, 255, 255, 255, 255,

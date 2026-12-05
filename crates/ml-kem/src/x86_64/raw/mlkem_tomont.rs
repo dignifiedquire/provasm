@@ -31,14 +31,14 @@
 /// modular reduction but with |output[i]| < 3329 guaranteed.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `a` must be valid for reads and writes of `[i16; 256]` and aligned to 32 bytes.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
-/// The theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mlkem_tomont(a: *mut i16) {
     core::arch::naked_asm!(

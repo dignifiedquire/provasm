@@ -34,7 +34,7 @@
 /// repo (mlkem/native/aarch64/src/aarch64_zetas.c) or our "tests/test.c".
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -44,7 +44,7 @@
 /// - `a` and `z_01234` must not overlap.
 /// - `a` and `z_56` must not overlap.
 ///
-/// The theorem `MLKEM_NTT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLKEM_NTT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_ntt(a: *mut i16, z_01234: *const i16, z_56: *const i16) {
     core::arch::naked_asm!(

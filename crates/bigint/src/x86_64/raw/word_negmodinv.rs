@@ -31,12 +31,12 @@
 /// a * z will give -1.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 ///
-/// The theorem `WORD_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `WORD_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn word_negmodinv(a: u64) -> u64 {

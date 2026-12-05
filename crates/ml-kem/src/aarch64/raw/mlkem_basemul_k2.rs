@@ -54,7 +54,7 @@
 /// assumed to be as computed by mlkem_mulcache_compute.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -66,7 +66,7 @@
 /// - `r` and `b` must not overlap.
 /// - `r` and `bt` must not overlap.
 ///
-/// The theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_basemul_k2(r: *mut i16, a: *const i16, b: *const i16, bt: *const i16) {
     core::arch::naked_asm!(

@@ -10,8 +10,8 @@ is seldom a direct dependency.
 | `Avx2` | Shows that an `x86_64` CPU has AVX2 and the older extensions the routines use with it. |
 | `Sha3` | Shows that an `aarch64` CPU has the SHA-3 instructions. |
 
-A token comes from `detect`, which looks at the CPU, or from the `unsafe` constructor
-`new_unchecked`.
+`detect` returns a token after looking at the CPU. The `unsafe` constructor `new_unchecked`
+returns one without looking.
 
 ## Minimum supported Rust version
 

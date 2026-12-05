@@ -29,7 +29,7 @@
 /// This can handle almost-Montgomery inputs, i.e. any k-digit bignum.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -39,7 +39,7 @@
 /// - `m` and `z` must not overlap.
 /// - `x` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_DEMONT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_DEMONT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_demont(k: u64, z: *mut u64, x: *const u64, m: *const u64) {
     core::arch::naked_asm!(

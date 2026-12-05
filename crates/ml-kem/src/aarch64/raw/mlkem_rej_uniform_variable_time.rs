@@ -52,7 +52,7 @@
 /// needed to provide the 256 entries for the output.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -61,7 +61,7 @@
 /// - `table` must be valid for reads of `[u8; 4096]`, and hold the values of [`MLKEM_REJ_UNIFORM_TABLE`](super::super::tables::MLKEM_REJ_UNIFORM_TABLE).
 /// - `buflen` must be a multiple of 24.
 ///
-/// The theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_rej_uniform_variable_time(r: *mut i16, buf: *const u8, buflen: u64, table: *const u8) -> u64 {

@@ -67,7 +67,7 @@ macro_rules! table_offset {
 /// considered as implicitly reduced modulo the group order.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -76,7 +76,7 @@ macro_rules! table_offset {
 /// - `point` must be valid for reads of `[u64; 8]`.
 /// - `bscalar` must be valid for reads of `[u64; 4]`.
 ///
-/// The theorem `EDWARDS25519_SCALARMULDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `EDWARDS25519_SCALARMULDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn edwards25519_scalarmuldouble_alt(res: *mut u64, scalar: *const u64, point: *const u64, bscalar: *const u64) {
     core::arch::naked_asm!(

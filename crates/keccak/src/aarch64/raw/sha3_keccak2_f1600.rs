@@ -54,7 +54,7 @@
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -63,7 +63,7 @@
 /// - `a` and `rc` must not overlap.
 /// - The CPU must have the SHA-3 extension.
 ///
-/// The theorem `SHA3_KECCAK2_F1600_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `SHA3_KECCAK2_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn sha3_keccak2_f1600(a: *mut u64, rc: *const u64) {
     core::arch::naked_asm!(

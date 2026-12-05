@@ -53,7 +53,7 @@
 /// needed to provide the 256 entries for the output.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -63,7 +63,7 @@
 /// - `buflen` must be a multiple of 12.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
-/// The theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLKEM_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mlkem_rej_uniform_variable_time(r: *mut i16, buf: *const u8, buflen: u64, table: *const u8) -> u64 {

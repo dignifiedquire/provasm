@@ -25,13 +25,13 @@
 /// Although typically the input d < 10, this is not actually required.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `z` must be valid for reads and writes of `[u64; k]`.
 ///
-/// The theorem `BIGNUM_MULADD10_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_MULADD10_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_muladd10(k: u64, z: *mut u64, d: u64) -> u64 {

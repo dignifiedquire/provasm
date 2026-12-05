@@ -31,7 +31,7 @@
 /// unopt/bignum_emontredc_8n_base.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -40,7 +40,7 @@
 /// - `m` and `z` must not overlap.
 /// - `k` must be a multiple of 8.
 ///
-/// The theorem `BIGNUM_EMONTREDC_8N_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_EMONTREDC_8N_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64, w: u64) -> u64 {

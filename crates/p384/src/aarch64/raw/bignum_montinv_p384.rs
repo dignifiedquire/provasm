@@ -43,14 +43,14 @@
 /// the congruence x * z == 2^768 (mod p_384), and z = 0 is returned.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `z` must be valid for reads and writes of `[u64; 6]`.
 /// - `x` must be valid for reads of `[u64; 6]`.
 ///
-/// The theorem `BIGNUM_MONTINV_P384_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_MONTINV_P384_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montinv_p384(z: *mut u64, x: *const u64) {
     core::arch::naked_asm!(

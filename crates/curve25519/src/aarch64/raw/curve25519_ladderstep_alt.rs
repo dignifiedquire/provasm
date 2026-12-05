@@ -36,7 +36,7 @@
 /// combination of doubling, differential addition and optional swapping.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -46,7 +46,7 @@
 /// - `point` and `rr` must not overlap.
 /// - `pp` and `rr` must not overlap.
 ///
-/// The theorem `CURVE25519_LADDERSTEP_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `CURVE25519_LADDERSTEP_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_ladderstep_alt(rr: *mut u64, point: *const u64, pp: *const u64, b: u64) {
     core::arch::naked_asm!(

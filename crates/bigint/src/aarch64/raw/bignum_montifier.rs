@@ -31,7 +31,7 @@
 /// representation (2^{64k} * x) mod m just by Montgomery multiplication by z.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -42,7 +42,7 @@
 /// - `m` and `z` must not overlap.
 /// - `t` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_MONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_MONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_montifier(k: u64, z: *mut u64, m: *const u64, t: *mut u64) {
     core::arch::naked_asm!(

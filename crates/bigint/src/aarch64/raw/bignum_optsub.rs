@@ -27,7 +27,7 @@
 /// Returns carry-out as per usual subtraction, always 0 if p was zero.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -37,7 +37,7 @@
 /// - `x` and `z` must not overlap.
 /// - `y` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_OPTSUB_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_OPTSUB_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_optsub(k: u64, z: *mut u64, x: *const u64, p: u64, y: *const u64) -> u64 {

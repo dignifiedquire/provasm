@@ -22,13 +22,13 @@
 /// Input a[256] (signed 32-bit words), bound (unsigned 32-bit); output function return
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `a` must be valid for reads of `[i32; 256]`.
 ///
-/// The theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_chknorm(a: *const i32, bound: u64) -> u64 {

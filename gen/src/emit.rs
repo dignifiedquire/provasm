@@ -355,7 +355,7 @@ fn routine_file(
     }
     let _ = writeln!(
         text,
-        "/// Outside the conditions on values stated above, the result is unspecified."
+        "/// The result is unspecified if a condition on values above does not hold."
     );
     let _ = writeln!(text, "///");
     let _ = writeln!(text, "/// # Safety");
@@ -364,10 +364,7 @@ fn routine_file(
         let _ = writeln!(text, "/// - {line}");
     }
     let _ = writeln!(text, "///");
-    let _ = writeln!(
-        text,
-        "/// The theorem `{theorem}` of s2n-bignum states these conditions in full."
-    );
+    let _ = writeln!(text, "/// Proof: theorem `{theorem}` of s2n-bignum.");
     if routine.prototype.result.is_some() {
         let _ = writeln!(text, "#[must_use]");
     }
@@ -376,7 +373,7 @@ fn routine_file(
         let _ = writeln!(text, "pub unsafe fn {} {{", signature(routine));
         let _ = writeln!(
             text,
-            "    // SAFETY: the caller meets the theorem, which is about the code entered here."
+            "    // SAFETY: the caller upholds the same contract, and the target is the same code."
         );
         let call = forward(&routine.prototype, &target.name(), &target.prototype);
         let _ = writeln!(text, "    unsafe {{ {call} }}");
@@ -415,16 +412,16 @@ fn tables_file(tables: &[&Table]) -> String {
         let _ = writeln!(text);
         let _ = writeln!(
             text,
-            "/// Holds `{}` of `{}`.",
+            "/// Holds the list `{}` from `{}`.",
             name.to_lowercase(),
             table.source
         );
         let _ = writeln!(text, "///");
         for (routine, argument) in &table.users {
-            let _ = writeln!(text, "/// `{routine}` takes it as `{argument}`.");
+            let _ = writeln!(text, "/// Passed to `{routine}` as `{argument}`.");
         }
         for routine in &table.readers {
-            let _ = writeln!(text, "/// `{routine}` refers to it.");
+            let _ = writeln!(text, "/// Read by `{routine}`.");
         }
         let (open, close) = match table.alignment {
             Some(_) => (
@@ -780,17 +777,14 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
     let _ = writeln!(text, "///");
     let _ = writeln!(
         text,
-        "/// The argument types carry what [`raw::{name}`] needs for memory safety. Conditions on"
+        "/// Calls [`raw::{name}`]. The argument types guarantee the lengths and alignments it requires."
     );
     let _ = writeln!(
         text,
-        "/// values stated above are not checked, and outside them the result is unspecified."
+        "/// Conditions on values are not checked. The result is unspecified if one does not hold."
     );
     let _ = writeln!(text, "///");
-    let _ = writeln!(
-        text,
-        "/// The theorem `{theorem}` of s2n-bignum states the result."
-    );
+    let _ = writeln!(text, "/// Proof: theorem `{theorem}` of s2n-bignum.");
     let stated = match (&buffer, &shape) {
         (Some(buffer), _) => conditions(*buffer),
         (None, Some(shape)) => shape.conditions.clone(),
@@ -800,12 +794,16 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
         let _ = writeln!(text, "///");
         let _ = writeln!(
             text,
-            "/// The theorem assumes that `{a}` and `{b}` do not overlap."
+            "/// The proof does not cover `{a}` and `{b}` overlapping."
         );
     }
     if !stated.is_empty() {
         let _ = writeln!(text, "///");
-        let _ = writeln!(text, "/// A build fails unless `{}`.", stated.join(" && "));
+        let _ = writeln!(
+            text,
+            "/// Fails to compile unless `{}`.",
+            stated.join(" && ")
+        );
     }
     if !result.is_empty() {
         let _ = writeln!(text, "#[must_use]");
@@ -836,12 +834,22 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
     text.push_str(&length);
     let _ = writeln!(
         text,
-        "    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,"
+        "    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument."
     );
-    let _ = writeln!(
-        text,
-        "    // the tables are the ones it names, and the token shows the CPU extension."
-    );
+    let supplied = tables.iter().filter(|table| {
+        let path = format!("tables::{}", table.name);
+        arguments.iter().any(|argument| argument.starts_with(&path))
+    });
+    for table in supplied {
+        let _ = writeln!(text, "    // `tables::{}` holds the constants.", table.name);
+    }
+    if let Some(feature) = routine.feature {
+        let _ = writeln!(
+            text,
+            "    // `_cpu` shows that the CPU has {}.",
+            feature.extensions()
+        );
+    }
     let _ = writeln!(
         text,
         "    unsafe {{ raw::{name}({}) }}",
@@ -925,7 +933,7 @@ fn manifest(
     let columns = [
         "Columns:\n",
         "- *Functional proof*: the proof file has a `SUBROUTINE_CORRECT` theorem.",
-        "- *Timing and bounds proof*: it has a `SUBROUTINE_SAFE` theorem, which states that",
+        "- *Timing and bounds proof*: the proof file has a `SUBROUTINE_SAFE` theorem. It shows that",
         "  branches and addresses depend on public values only and that accesses stay in bounds.",
         "  This is not Rust's notion of safety.",
         "- *Bytes*: where the proved machine code comes from. A routine with the bytes of",
@@ -1007,8 +1015,8 @@ const README_REST: &str = "
 - **Safe functions.** `<arch>::<routine>` takes references to arrays of the proved lengths
   and alignments. It does not check conditions on values; outside them the result is
   unspecified.
-- **CPU tokens.** A routine needing a CPU extension takes a token, which only run-time
-  detection or an `unsafe` constructor produces.
+- **CPU tokens.** A routine needing a CPU extension takes a token. Only run-time detection
+  or an `unsafe` constructor produces one.
 
 ## What the proofs cover
 

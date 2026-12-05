@@ -42,14 +42,14 @@
 ///  -1: x is coprime to p_25519 but there is no (inverse or direct) square root
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `z` must be valid for reads and writes of `[u64; 4]`.
 /// - `x` must be valid for reads of `[u64; 4]`.
 ///
-/// The theorem `BIGNUM_INVSQRT_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_INVSQRT_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_invsqrt_p25519_alt(z: *mut u64, x: *const u64) -> i64 {

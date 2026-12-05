@@ -47,14 +47,14 @@
 /// it is reduced mod p_25519 as expected this does not affect values.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `z` must be valid for reads and writes of `[u8; 32]`.
 /// - `p` must be valid for reads of `[u64; 8]`.
 ///
-/// The theorem `EDWARDS25519_ENCODE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `EDWARDS25519_ENCODE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn edwards25519_encode(z: *mut u8, p: *const u64) {
     core::arch::naked_asm!(

@@ -29,7 +29,7 @@
 /// The return value is the "next word" of a p+1 bit result, if n <= p.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -37,7 +37,7 @@
 /// - `x` must be valid for reads of `[u64; n]`.
 /// - `x` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_SHL_SMALL_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_SHL_SMALL_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_shl_small(k: u64, z: *mut u64, n: u64, x: *const u64, c: u64) -> u64 {

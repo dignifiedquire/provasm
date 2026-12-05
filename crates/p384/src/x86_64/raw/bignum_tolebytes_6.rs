@@ -40,7 +40,7 @@
 ///
 /// It has the code of [`bignum_littleendian_6`](super::bignum_littleendian_6()).
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -48,9 +48,9 @@
 /// - `x` must be valid for reads of `[u64; 6]`.
 /// - `x` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_TOLEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_TOLEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum.
 #[inline]
 pub unsafe fn bignum_tolebytes_6(z: *mut u8, x: *const u64) {
-    // SAFETY: the caller meets the theorem, which is about the code entered here.
+    // SAFETY: the caller upholds the same contract, and the target is the same code.
     unsafe { super::bignum_littleendian_6(z.cast(), x) }
 }

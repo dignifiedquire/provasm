@@ -28,7 +28,7 @@
 /// But in general assumes that the input k is a multiple of 8.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -38,7 +38,7 @@
 /// - `k` must be a multiple of 8.
 /// - The CPU must have ADX and BMI2.
 ///
-/// The theorem `BIGNUM_EMONTREDC_8N_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_EMONTREDC_8N_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_emontredc_8n(k: u64, z: *mut u64, m: *const u64, w: u64) -> u64 {

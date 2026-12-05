@@ -47,7 +47,7 @@
 /// elements of the buffer are needed to provide the 256 entries for the output.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -56,7 +56,7 @@
 /// - `table` must be valid for reads of `[u8; 256]`, and hold the values of [`MLDSA_REJ_UNIFORM_TABLE`](super::super::tables::MLDSA_REJ_UNIFORM_TABLE).
 /// - `buflen` must be a multiple of 24.
 ///
-/// The theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLDSA_REJ_UNIFORM_VARIABLE_TIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_rej_uniform_variable_time(r: *mut i32, buf: *const u8, buflen: u64, table: *const u8) -> u64 {

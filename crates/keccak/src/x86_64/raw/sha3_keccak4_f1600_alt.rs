@@ -40,7 +40,7 @@
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -50,7 +50,7 @@
 /// - `rho56` must be valid for reads of `[u64; 4]`, and hold the values of [`RHO56_CONSTANT`](super::super::tables::RHO56_CONSTANT).
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
-/// The theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn sha3_keccak4_f1600_alt(a: *mut u64, rc: *const u64, rho8: *const u64, rho56: *const u64) {
     core::arch::naked_asm!(

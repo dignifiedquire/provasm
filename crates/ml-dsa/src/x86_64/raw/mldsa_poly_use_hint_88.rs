@@ -33,7 +33,7 @@
 /// 44 when h = 1. The corrected high part (in [0,44)) is written back in place.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -42,7 +42,7 @@
 /// - `a` and `h` must not overlap.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
-/// The theorem `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLDSA_POLY_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_poly_use_hint_88(a: *mut i32, h: *const i32) {
     core::arch::naked_asm!(

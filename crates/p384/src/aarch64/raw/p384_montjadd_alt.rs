@@ -29,7 +29,7 @@
 /// A Jacobian triple (x',y',z') represents affine point (x/z^2,y/z^3).
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -37,7 +37,7 @@
 /// - `p1` must be valid for reads of `[u64; 18]`.
 /// - `p2` must be valid for reads of `[u64; 18]`.
 ///
-/// The theorem `P384_MONTJADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `P384_MONTJADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn p384_montjadd_alt(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(

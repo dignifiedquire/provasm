@@ -44,7 +44,7 @@
 ///   R = 2^32 (Montgomery parameter)
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -54,7 +54,7 @@
 /// - `a` and `r` must not overlap.
 /// - `b` and `r` must not overlap.
 ///
-/// The theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_pointwise(r: *mut i32, a: *const i32, b: *const i32) {
     core::arch::naked_asm!(

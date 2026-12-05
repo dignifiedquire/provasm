@@ -30,7 +30,7 @@
 /// Input table[height*width]; output z[width]
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -38,7 +38,7 @@
 /// - `table` must be valid for reads of `[u64; height * width]`.
 /// - `table` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_COPY_ROW_FROM_TABLE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_COPY_ROW_FROM_TABLE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_copy_row_from_table(z: *mut u64, table: *const u64, height: u64, width: u64, idx: u64) {
     core::arch::naked_asm!(

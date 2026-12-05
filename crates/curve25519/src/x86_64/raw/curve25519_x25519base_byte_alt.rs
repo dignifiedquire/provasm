@@ -42,16 +42,16 @@
 ///
 /// It has the code of [`curve25519_x25519base_alt`](super::curve25519_x25519base_alt()).
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `res` must be valid for reads and writes of `[u8; 32]`.
 /// - `scalar` must be valid for reads of `[u8; 32]`.
 ///
-/// The theorem `CURVE25519_X25519BASE_BYTE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `CURVE25519_X25519BASE_BYTE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[inline]
 pub unsafe fn curve25519_x25519base_byte_alt(res: *mut u8, scalar: *const u8) {
-    // SAFETY: the caller meets the theorem, which is about the code entered here.
+    // SAFETY: the caller upholds the same contract, and the target is the same code.
     unsafe { super::curve25519_x25519base_alt(res.cast(), scalar.cast()) }
 }

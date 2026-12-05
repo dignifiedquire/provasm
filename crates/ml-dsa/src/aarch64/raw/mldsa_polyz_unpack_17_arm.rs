@@ -21,7 +21,7 @@
 /// Inputs b[576], t[64] (bytes); output r[256] (signed 32-bit words)
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -31,7 +31,7 @@
 /// - `b` and `r` must not overlap.
 /// - `r` and `t` must not overlap.
 ///
-/// The theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_polyz_unpack_17_arm(r: *mut i32, b: *const u8, t: *const u8) {
     core::arch::naked_asm!(

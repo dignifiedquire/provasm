@@ -52,14 +52,14 @@
 ///    Cannot be the canonical encoding of (0,1) or (0,-1)
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `z` must be valid for reads and writes of `[u64; 8]`.
 /// - `c` must be valid for reads of `[u8; 32]`.
 ///
-/// The theorem `EDWARDS25519_DECODE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `EDWARDS25519_DECODE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn edwards25519_decode_alt(z: *mut u64, c: *const u8) -> u64 {

@@ -38,7 +38,7 @@
 /// the zero-check specified in Section 6.1.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -46,7 +46,7 @@
 /// - `scalar` must be valid for reads of `[u64; 4]`.
 /// - `point` must be valid for reads of `[u64; 4]`.
 ///
-/// The theorem `CURVE25519_X25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `CURVE25519_X25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_x25519_alt(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(

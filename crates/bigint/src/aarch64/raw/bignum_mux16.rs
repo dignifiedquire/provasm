@@ -27,7 +27,7 @@
 /// The pointer xs is to a contiguous array of size 16, elements size-k bignums
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -35,7 +35,7 @@
 /// - `xs` must be valid for reads of `[u64; 16 * k]`.
 /// - `xs` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_MUX16_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_MUX16_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mux16(k: u64, z: *mut u64, xs: *const u64, i: u64) {
     core::arch::naked_asm!(

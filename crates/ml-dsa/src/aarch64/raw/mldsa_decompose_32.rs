@@ -22,7 +22,7 @@
 /// Input a0[256] (signed 32-bit words); outputs a1[256] (high parts) and a0[256] (low parts)
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -30,7 +30,7 @@
 /// - `a0` must be valid for reads and writes of `[i32; 256]`.
 /// - `a0` and `a1` must not overlap.
 ///
-/// The theorem `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mldsa_decompose_32(a1: *mut i32, a0: *mut i32) {
     core::arch::naked_asm!(

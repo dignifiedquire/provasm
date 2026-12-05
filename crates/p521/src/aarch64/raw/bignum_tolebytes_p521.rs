@@ -26,7 +26,7 @@
 /// In particular this holds if x < p_521 < 2^521 < 2^528.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -34,7 +34,7 @@
 /// - `x` must be valid for reads of `[u64; 9]`.
 /// - `x` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_TOLEBYTES_P521_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_TOLEBYTES_P521_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_tolebytes_p521(z: *mut u8, x: *const u64) {
     core::arch::naked_asm!(

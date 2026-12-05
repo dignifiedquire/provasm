@@ -36,7 +36,7 @@
 /// this function (nor is any Y coordinate of the input point used).
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -46,7 +46,7 @@
 /// - `point` and `res` must not overlap.
 /// - `res` and `scalar` must not overlap.
 ///
-/// The theorem `CURVE25519_PXSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `CURVE25519_PXSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn curve25519_pxscalarmul_alt(res: *mut u64, scalar: *const u64, point: *const u64) {
     core::arch::naked_asm!(

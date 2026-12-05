@@ -47,7 +47,7 @@
 /// or tab + 64 * (B * i + (j - 1)) as byte pointers.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -57,7 +57,7 @@
 /// - `blocksize` must be at least 2.
 /// - `blocksize` must be at most 31.
 ///
-/// The theorem `P256_SCALARMULBASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `P256_SCALARMULBASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn p256_scalarmulbase_alt(res: *mut u64, scalar: *const u64, blocksize: u64, table: *const u64) {
     core::arch::naked_asm!(

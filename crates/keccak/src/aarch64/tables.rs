@@ -2,16 +2,16 @@
 
 //! Tables the routines read.
 
-/// Holds `round_constants` of `arm/proofs/utils/keccak_spec.ml`.
+/// Holds the list `round_constants` from `arm/proofs/utils/keccak_spec.ml`.
 ///
-/// `sha3_keccak_f1600` takes it as `rc`.
-/// `sha3_keccak_f1600_alt` takes it as `rc`.
-/// `sha3_keccak_f1600_alt2` takes it as `rc`.
-/// `sha3_keccak2_f1600` takes it as `rc`.
-/// `sha3_keccak2_f1600_alt` takes it as `rc`.
-/// `sha3_keccak4_f1600` takes it as `rc`.
-/// `sha3_keccak4_f1600_alt` takes it as `rc`.
-/// `sha3_keccak4_f1600_alt2` takes it as `rc`.
+/// Passed to `sha3_keccak_f1600` as `rc`.
+/// Passed to `sha3_keccak_f1600_alt` as `rc`.
+/// Passed to `sha3_keccak_f1600_alt2` as `rc`.
+/// Passed to `sha3_keccak2_f1600` as `rc`.
+/// Passed to `sha3_keccak2_f1600_alt` as `rc`.
+/// Passed to `sha3_keccak4_f1600` as `rc`.
+/// Passed to `sha3_keccak4_f1600_alt` as `rc`.
+/// Passed to `sha3_keccak4_f1600_alt2` as `rc`.
 pub static ROUND_CONSTANTS: [u64; 24] = [
     1, 32898, 9223372036854808714, 9223372039002292224, 32907, 2147483649, 9223372039002292353, 9223372036854808585,
     138, 136, 2147516425, 2147483658, 2147516555, 9223372036854775947, 9223372036854808713, 9223372036854808579,

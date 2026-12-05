@@ -55,7 +55,7 @@
 /// resistance. The transform operates in the ring R_Q = Z_Q[x]/(x^256 + 1).
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -64,7 +64,7 @@
 /// - `a` and `zetas` must not overlap.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
-/// The theorem `MLDSA_INTT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLDSA_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_intt(a: *mut i32, zetas: *const i32) {
     core::arch::naked_asm!(

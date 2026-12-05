@@ -4,11 +4,11 @@
 
 use crate::Aligned32;
 
-/// Holds `qdata_full` of `x86/proofs/mlkem_ntt.ml`.
+/// Holds the list `qdata_full` from `x86/proofs/mlkem_ntt.ml`.
 ///
-/// `mlkem_ntt_x86` takes it as `qdata`.
-/// `mlkem_intt_x86` takes it as `qdata`.
-/// `mlkem_mulcache_compute_x86` takes it as `qdata`.
+/// Passed to `mlkem_ntt_x86` as `qdata`.
+/// Passed to `mlkem_intt_x86` as `qdata`.
+/// Passed to `mlkem_mulcache_compute_x86` as `qdata`.
 pub static QDATA_FULL: Aligned32<[i16; 624]> = Aligned32([
     3854, 3340, 2826, 2312, 1798, 1284, 770, 256,
     3854, 3340, 2826, 2312, 1798, 1284, 770, 256,
@@ -90,9 +90,9 @@ pub static QDATA_FULL: Aligned32<[i16; 624]> = Aligned32([
     -21498, -20198, 23210, -17442, -23860, -20257, 7756, 23132,
 ]);
 
-/// Holds `mlkem_rej_uniform_table` of `x86/proofs/mlkem_rej_uniform_VARIABLE_TIME.ml`.
+/// Holds the list `mlkem_rej_uniform_table` from `x86/proofs/mlkem_rej_uniform_VARIABLE_TIME.ml`.
 ///
-/// `mlkem_rej_uniform_variable_time` takes it as `table`.
+/// Passed to `mlkem_rej_uniform_variable_time` as `table`.
 pub static MLKEM_REJ_UNIFORM_TABLE: [u8; 4096] = [
     255, 255, 255, 255, 255, 255, 255, 255,
     255, 255, 255, 255, 255, 255, 255, 255,

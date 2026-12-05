@@ -44,7 +44,7 @@
 /// our "tests/test.c", as "mulcache_zetas" and "mulcache_zetas_twisted"
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -56,7 +56,7 @@
 /// - `x` and `z` must not overlap.
 /// - `x` and `t` must not overlap.
 ///
-/// The theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_mulcache_compute(x: *mut i16, a: *const i16, z: *const i16, t: *const i16) {
     core::arch::naked_asm!(

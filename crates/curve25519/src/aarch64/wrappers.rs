@@ -8,13 +8,12 @@ use super::{raw};
 /// Inputs x[4], y[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_add_p25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_add_p25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_ADD_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_ADD_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_add_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_add_p25519(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -24,13 +23,12 @@ pub fn bignum_add_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// Inputs c, x[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_cmul_p25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_cmul_p25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CMUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CMUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cmul_p25519(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmul_p25519(z.as_mut_ptr(), c, x.as_ptr()) }
 }
 
@@ -40,13 +38,12 @@ pub fn bignum_cmul_p25519(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
 /// Inputs c, x[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_cmul_p25519_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_cmul_p25519_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CMUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CMUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cmul_p25519_alt(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmul_p25519_alt(z.as_mut_ptr(), c, x.as_ptr()) }
 }
 
@@ -56,13 +53,12 @@ pub fn bignum_cmul_p25519_alt(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
 /// Input x[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_double_p25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_double_p25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_DOUBLE_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_DOUBLE_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_double_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_double_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -76,13 +72,12 @@ pub fn bignum_double_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
 /// x does not need to be reduced modulo p_25519, but the output always is.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_inv_p25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_inv_p25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_INV_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_INV_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_inv_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_inv_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -103,14 +98,13 @@ pub fn bignum_inv_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
 ///  -1: x is coprime to p_25519 but there is no (inverse or direct) square root
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_invsqrt_p25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_invsqrt_p25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_INVSQRT_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_INVSQRT_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_invsqrt_p25519(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_invsqrt_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -131,14 +125,13 @@ pub fn bignum_invsqrt_p25519(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
 ///  -1: x is coprime to p_25519 but there is no (inverse or direct) square root
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_invsqrt_p25519_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_invsqrt_p25519_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_INVSQRT_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_INVSQRT_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_invsqrt_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_invsqrt_p25519_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -153,13 +146,12 @@ pub fn bignum_invsqrt_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
 /// and the inputs x, y and c are all 4 digits (256 bits).
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_madd_n25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_madd_n25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MADD_N25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MADD_N25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_madd_n25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], c: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_madd_n25519(z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), c.as_ptr()) }
 }
 
@@ -174,13 +166,12 @@ pub fn bignum_madd_n25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], c: &[u64
 /// and the inputs x, y and c are all 4 digits (256 bits).
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_madd_n25519_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_madd_n25519_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MADD_N25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MADD_N25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_madd_n25519_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], c: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_madd_n25519_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), c.as_ptr()) }
 }
 
@@ -193,15 +184,14 @@ pub fn bignum_madd_n25519_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], c: &
 /// This is the full group order, 8 * the standard basepoint order.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mod_m25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mod_m25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MOD_M25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MOD_M25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_m25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_m25519(z.as_mut_ptr(), k, x.as_ptr()) }
 }
 
@@ -214,13 +204,12 @@ pub fn bignum_mod_m25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// This is the full group order, 8 * the standard basepoint order.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mod_m25519_4`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mod_m25519_4`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MOD_M25519_4_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MOD_M25519_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_m25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_m25519_4(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -233,15 +222,14 @@ pub fn bignum_mod_m25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// which is n_25519 = 2^252 + 27742317777372353535851937790883648493
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mod_n25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mod_n25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MOD_N25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MOD_N25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_n25519(z.as_mut_ptr(), k, x.as_ptr()) }
 }
 
@@ -253,13 +241,12 @@ pub fn bignum_mod_n25519<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// Reduction is modulo the order of the curve25519/edwards25519 basepoint.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mod_n25519_4`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mod_n25519_4`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MOD_N25519_4_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MOD_N25519_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_n25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_n25519_4(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -269,13 +256,12 @@ pub fn bignum_mod_n25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// Input x[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mod_p25519_4`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mod_p25519_4`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MOD_P25519_4_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MOD_P25519_4_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mod_p25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_p25519_4(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -285,13 +271,12 @@ pub fn bignum_mod_p25519_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// Inputs x[4], y[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mul_p25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mul_p25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUL_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul_p25519(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -301,13 +286,12 @@ pub fn bignum_mul_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// Inputs x[4], y[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mul_p25519_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mul_p25519_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUL_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUL_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_p25519_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul_p25519_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -317,13 +301,12 @@ pub fn bignum_mul_p25519_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// Input x[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_neg_p25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_neg_p25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_NEG_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_NEG_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_neg_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_neg_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -333,13 +316,12 @@ pub fn bignum_neg_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
 /// Inputs p, x[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_optneg_p25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_optneg_p25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_OPTNEG_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_OPTNEG_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_optneg_p25519(z: &mut [u64; 4], p: u64, x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_optneg_p25519(z.as_mut_ptr(), p, x.as_ptr()) }
 }
 
@@ -349,13 +331,12 @@ pub fn bignum_optneg_p25519(z: &mut [u64; 4], p: u64, x: &[u64; 4]) {
 /// Input x[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sqr_p25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sqr_p25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SQR_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SQR_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -365,13 +346,12 @@ pub fn bignum_sqr_p25519(z: &mut [u64; 4], x: &[u64; 4]) {
 /// Input x[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sqr_p25519_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sqr_p25519_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SQR_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SQR_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr_p25519_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -392,14 +372,13 @@ pub fn bignum_sqr_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 ///  -1: x is coprime to p_25519 but not a quadratic residue
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sqrt_p25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sqrt_p25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SQRT_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SQRT_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_sqrt_p25519(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqrt_p25519(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -420,14 +399,13 @@ pub fn bignum_sqrt_p25519(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
 ///  -1: x is coprime to p_25519 but not a quadratic residue
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sqrt_p25519_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sqrt_p25519_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SQRT_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SQRT_P25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_sqrt_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqrt_p25519_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -437,13 +415,12 @@ pub fn bignum_sqrt_p25519_alt(z: &mut [u64; 4], x: &[u64; 4]) -> i64 {
 /// Inputs x[4], y[4]; output z[4]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sub_p25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sub_p25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SUB_P25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SUB_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sub_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sub_p25519(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -461,13 +438,12 @@ pub fn bignum_sub_p25519(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// combination of doubling, differential addition and optional swapping.
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_ladderstep`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_ladderstep`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_LADDERSTEP_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_LADDERSTEP_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_ladderstep(rr: &mut [u64; 16], point: &[u64; 8], pp: &[u64; 16], b: u64) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_ladderstep(rr.as_mut_ptr(), point.as_ptr(), pp.as_ptr(), b) }
 }
 
@@ -485,13 +461,12 @@ pub fn curve25519_ladderstep(rr: &mut [u64; 16], point: &[u64; 8], pp: &[u64; 16
 /// combination of doubling, differential addition and optional swapping.
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_ladderstep_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_ladderstep_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_LADDERSTEP_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_LADDERSTEP_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_ladderstep_alt(rr: &mut [u64; 16], point: &[u64; 8], pp: &[u64; 16], b: u64) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_ladderstep_alt(rr.as_mut_ptr(), point.as_ptr(), pp.as_ptr(), b) }
 }
 
@@ -508,13 +483,12 @@ pub fn curve25519_ladderstep_alt(rr: &mut [u64; 16], point: &[u64; 8], pp: &[u64
 /// this function (nor is any Y coordinate of the input point used).
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_pxscalarmul`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_pxscalarmul`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_PXSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_PXSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_pxscalarmul(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_pxscalarmul(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
@@ -531,13 +505,12 @@ pub fn curve25519_pxscalarmul(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u6
 /// this function (nor is any Y coordinate of the input point used).
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_pxscalarmul_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_pxscalarmul_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_PXSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_PXSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_pxscalarmul_alt(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_pxscalarmul_alt(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
@@ -555,13 +528,12 @@ pub fn curve25519_pxscalarmul_alt(res: &mut [u64; 8], scalar: &[u64; 4], point: 
 /// the zero-check specified in Section 6.1.
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_x25519`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_x25519`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_X25519_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_X25519_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519(res: &mut [u64; 4], scalar: &[u64; 4], point: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_x25519(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
@@ -579,13 +551,12 @@ pub fn curve25519_x25519(res: &mut [u64; 4], scalar: &[u64; 4], point: &[u64; 4]
 /// the zero-check specified in Section 6.1.
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_x25519_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_x25519_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_X25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_X25519_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519_alt(res: &mut [u64; 4], scalar: &[u64; 4], point: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_x25519_alt(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
@@ -603,13 +574,12 @@ pub fn curve25519_x25519_alt(res: &mut [u64; 4], scalar: &[u64; 4], point: &[u64
 /// the zero-check specified in Section 6.1.
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_x25519_byte`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_x25519_byte`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_X25519_BYTE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_X25519_BYTE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519_byte(res: &mut [u8; 32], scalar: &[u8; 32], point: &[u8; 32]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_x25519_byte(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
@@ -627,13 +597,12 @@ pub fn curve25519_x25519_byte(res: &mut [u8; 32], scalar: &[u8; 32], point: &[u8
 /// the zero-check specified in Section 6.1.
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_x25519_byte_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_x25519_byte_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_X25519_BYTE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_X25519_BYTE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519_byte_alt(res: &mut [u8; 32], scalar: &[u8; 32], point: &[u8; 32]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_x25519_byte_alt(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
 }
 
@@ -647,13 +616,12 @@ pub fn curve25519_x25519_byte_alt(res: &mut [u8; 32], scalar: &[u8; 32], point: 
 /// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_x25519base`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_x25519base`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_X25519BASE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_X25519BASE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519base(res: &mut [u64; 4], scalar: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_x25519base(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
@@ -667,13 +635,12 @@ pub fn curve25519_x25519base(res: &mut [u64; 4], scalar: &[u64; 4]) {
 /// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_x25519base_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_x25519base_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_X25519BASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_X25519BASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519base_alt(res: &mut [u64; 4], scalar: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_x25519base_alt(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
@@ -687,13 +654,12 @@ pub fn curve25519_x25519base_alt(res: &mut [u64; 4], scalar: &[u64; 4]) {
 /// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_x25519base_byte`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_x25519base_byte`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_X25519BASE_BYTE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_X25519BASE_BYTE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519base_byte(res: &mut [u8; 32], scalar: &[u8; 32]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_x25519base_byte(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
@@ -707,13 +673,12 @@ pub fn curve25519_x25519base_byte(res: &mut [u8; 32], scalar: &[u8; 32]) {
 /// as specified in the relevant RFC (https://www.rfc-editor.org/rfc/rfc7748).
 /// ```
 ///
-/// The argument types carry what [`raw::curve25519_x25519base_byte_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::curve25519_x25519base_byte_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `CURVE25519_X25519BASE_BYTE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `CURVE25519_X25519BASE_BYTE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn curve25519_x25519base_byte_alt(res: &mut [u8; 32], scalar: &[u8; 32]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::curve25519_x25519base_byte_alt(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
@@ -739,14 +704,13 @@ pub fn curve25519_x25519base_byte_alt(res: &mut [u8; 32], scalar: &[u8; 32]) {
 ///    Cannot be the canonical encoding of (0,1) or (0,-1)
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_decode`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_decode`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_DECODE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_DECODE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn edwards25519_decode(z: &mut [u64; 8], c: &[u8; 32]) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_decode(z.as_mut_ptr(), c.as_ptr()) }
 }
 
@@ -772,14 +736,13 @@ pub fn edwards25519_decode(z: &mut [u64; 8], c: &[u8; 32]) -> u64 {
 ///    Cannot be the canonical encoding of (0,1) or (0,-1)
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_decode_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_decode_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_DECODE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_DECODE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn edwards25519_decode_alt(z: &mut [u64; 8], c: &[u8; 32]) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_decode_alt(z.as_mut_ptr(), c.as_ptr()) }
 }
 
@@ -802,13 +765,12 @@ pub fn edwards25519_decode_alt(z: &mut [u64; 8], c: &[u8; 32]) -> u64 {
 /// it is reduced mod p_25519 as expected this does not affect values.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_encode`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_encode`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_ENCODE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_ENCODE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_encode(z: &mut [u8; 32], p: &[u64; 8]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_encode(z.as_mut_ptr(), p.as_ptr()) }
 }
 
@@ -822,13 +784,12 @@ pub fn edwards25519_encode(z: &mut [u8; 32], p: &[u64; 8]) {
 /// where x = X / Z, y = Y / Z and x * y = T / Z.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_epadd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_epadd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_EPADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_EPADD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_epadd(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 16]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_epadd(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
@@ -842,13 +803,12 @@ pub fn edwards25519_epadd(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 16]) {
 /// where x = X / Z, y = Y / Z and x * y = T / Z.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_epadd_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_epadd_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_EPADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_EPADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_epadd_alt(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 16]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_epadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
@@ -865,13 +825,12 @@ pub fn edwards25519_epadd_alt(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 16]
 /// a more basic projective triple (X,Y,Z) suffices.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_epdouble`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_epdouble`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_EPDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_EPDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_epdouble(p3: &mut [u64; 16], p1: &[u64; 12]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_epdouble(p3.as_mut_ptr(), p1.as_ptr()) }
 }
 
@@ -888,13 +847,12 @@ pub fn edwards25519_epdouble(p3: &mut [u64; 16], p1: &[u64; 12]) {
 /// a more basic projective triple (X,Y,Z) suffices.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_epdouble_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_epdouble_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_EPDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_EPDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_epdouble_alt(p3: &mut [u64; 16], p1: &[u64; 12]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_epdouble_alt(p3.as_mut_ptr(), p1.as_ptr()) }
 }
 
@@ -908,13 +866,12 @@ pub fn edwards25519_epdouble_alt(p3: &mut [u64; 16], p1: &[u64; 12]) {
 /// an affine (x,y) by a triple (X,Y,Z) where x = X / Z, y = Y / Z.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_pdouble`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_pdouble`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_PDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_PDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_pdouble(p3: &mut [u64; 12], p1: &[u64; 12]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_pdouble(p3.as_mut_ptr(), p1.as_ptr()) }
 }
 
@@ -928,13 +885,12 @@ pub fn edwards25519_pdouble(p3: &mut [u64; 12], p1: &[u64; 12]) {
 /// an affine (x,y) by a triple (X,Y,Z) where x = X / Z, y = Y / Z.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_pdouble_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_pdouble_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_PDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_PDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_pdouble_alt(p3: &mut [u64; 12], p1: &[u64; 12]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_pdouble_alt(p3.as_mut_ptr(), p1.as_ptr()) }
 }
 
@@ -950,13 +906,12 @@ pub fn edwards25519_pdouble_alt(p3: &mut [u64; 12], p1: &[u64; 12]) {
 /// usual Edwards curve parameter for edwards25519.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_pepadd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_pepadd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_PEPADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_PEPADD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_pepadd(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 12]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_pepadd(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
@@ -972,13 +927,12 @@ pub fn edwards25519_pepadd(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 12]) {
 /// usual Edwards curve parameter for edwards25519.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_pepadd_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_pepadd_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_PEPADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_PEPADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_pepadd_alt(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 12]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_pepadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
 }
 
@@ -991,13 +945,12 @@ pub fn edwards25519_pepadd_alt(p3: &mut [u64; 16], p1: &[u64; 16], p2: &[u64; 12
 /// the standard basepoint for the edwards25519 (Ed25519) curve.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_scalarmulbase`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_scalarmulbase`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_SCALARMULBASE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_SCALARMULBASE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_scalarmulbase(res: &mut [u64; 8], scalar: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_scalarmulbase(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
@@ -1010,13 +963,12 @@ pub fn edwards25519_scalarmulbase(res: &mut [u64; 8], scalar: &[u64; 4]) {
 /// the standard basepoint for the edwards25519 (Ed25519) curve.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_scalarmulbase_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_scalarmulbase_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_SCALARMULBASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_SCALARMULBASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_scalarmulbase_alt(res: &mut [u64; 8], scalar: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_scalarmulbase_alt(res.as_mut_ptr(), scalar.as_ptr()) }
 }
 
@@ -1036,13 +988,12 @@ pub fn edwards25519_scalarmulbase_alt(res: &mut [u64; 8], scalar: &[u64; 4]) {
 /// considered as implicitly reduced modulo the group order.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_scalarmuldouble`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_scalarmuldouble`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_SCALARMULDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_SCALARMULDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_scalarmuldouble(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 8], bscalar: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_scalarmuldouble(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr(), bscalar.as_ptr()) }
 }
 
@@ -1062,12 +1013,11 @@ pub fn edwards25519_scalarmuldouble(res: &mut [u64; 8], scalar: &[u64; 4], point
 /// considered as implicitly reduced modulo the group order.
 /// ```
 ///
-/// The argument types carry what [`raw::edwards25519_scalarmuldouble_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::edwards25519_scalarmuldouble_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `EDWARDS25519_SCALARMULDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `EDWARDS25519_SCALARMULDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn edwards25519_scalarmuldouble_alt(res: &mut [u64; 8], scalar: &[u64; 4], point: &[u64; 8], bscalar: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::edwards25519_scalarmuldouble_alt(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr(), bscalar.as_ptr()) }
 }

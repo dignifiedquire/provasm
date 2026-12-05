@@ -22,7 +22,7 @@
 /// Inputs x[8], y[8]; output z[16]
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -33,7 +33,7 @@
 /// - `y` and `z` must not overlap.
 /// - The CPU must have ADX and BMI2.
 ///
-/// The theorem `BIGNUM_MUL_8_16_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_MUL_8_16_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_mul_8_16(z: *mut u64, x: *const u64, y: *const u64) {
     core::arch::naked_asm!(

@@ -33,13 +33,13 @@
 /// for the length.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `x` must be valid for reads of `[u64; k]`.
 ///
-/// The theorem `BIGNUM_BITFIELD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_BITFIELD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_bitfield(k: u64, x: *const u64, n: u64, l: u64) -> u64 {

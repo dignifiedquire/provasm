@@ -28,7 +28,7 @@
 /// Temporary buffer m_precalc[12*(k/4-1)]
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -39,7 +39,7 @@
 /// - `k` must be less than 4294967296.
 /// - `k` must be at least 16.
 ///
-/// The theorem `BIGNUM_EMONTREDC_8N_CDIFF_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_EMONTREDC_8N_CDIFF_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_emontredc_8n_cdiff(k: u64, z: *mut u64, m: *const u64, w: u64, m_precalc: *mut u64) -> u64 {

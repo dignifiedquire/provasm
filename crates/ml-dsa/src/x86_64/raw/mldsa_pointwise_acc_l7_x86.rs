@@ -74,7 +74,7 @@
 ///   - 8xQ: Eight copies of Q for the reduction step
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -90,7 +90,7 @@
 /// - `c` and `qdata` must not overlap.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
-/// The theorem `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn mldsa_pointwise_acc_l7_x86(c: *mut i32, a: *const i32, b: *const i32, qdata: *const i32) {
     core::arch::naked_asm!(

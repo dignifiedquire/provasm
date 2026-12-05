@@ -31,7 +31,7 @@
 /// function instead.) In general the result is truncated to k digits.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -39,7 +39,7 @@
 /// - `x` must be valid for reads of `[u64; n]`.
 /// - `x` and `z` must not overlap.
 ///
-/// The theorem `BIGNUM_CDIV_EXACT_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_CDIV_EXACT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_cdiv_exact(k: u64, z: *mut u64, n: u64, x: *const u64, m: u64) {
     core::arch::naked_asm!(

@@ -22,8 +22,8 @@ The status is experimental, and the interface will change.
 - **Safe functions.** `<arch>::<routine>` takes references to arrays of the proved lengths
   and alignments. It does not check conditions on values; outside them the result is
   unspecified.
-- **CPU tokens.** A routine needing a CPU extension takes a token, which only run-time
-  detection or an `unsafe` constructor produces.
+- **CPU tokens.** A routine needing a CPU extension takes a token. Only run-time detection
+  or an `unsafe` constructor produces one.
 
 ## What the proofs cover
 

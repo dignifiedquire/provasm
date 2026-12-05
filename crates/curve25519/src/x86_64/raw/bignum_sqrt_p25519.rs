@@ -43,7 +43,7 @@
 ///  -1: x is coprime to p_25519 but not a quadratic residue
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -51,7 +51,7 @@
 /// - `x` must be valid for reads of `[u64; 4]`.
 /// - The CPU must have ADX and BMI2.
 ///
-/// The theorem `BIGNUM_SQRT_P25519_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_SQRT_P25519_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "sysv64" fn bignum_sqrt_p25519(z: *mut u64, x: *const u64) -> i64 {

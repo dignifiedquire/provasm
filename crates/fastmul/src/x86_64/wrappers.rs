@@ -12,13 +12,13 @@ use crate::Adx;
 /// it is retained in the prototype above for API consistency with ARM.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_kmul_16_32`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_kmul_16_32`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_KMUL_16_32_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_KMUL_16_32_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_kmul_16_32(z: &mut [u64; 32], x: &[u64; 16], y: &[u64; 16], t: &mut [u64; 32], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_kmul_16_32(z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), t.as_mut_ptr()) }
 }
 
@@ -33,13 +33,13 @@ pub fn bignum_kmul_16_32(z: &mut [u64; 32], x: &[u64; 16], y: &[u64; 16], t: &mu
 /// actually only uses 65 elements of t (64 + 1 for a stashed sign).
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_kmul_32_64`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_kmul_32_64`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_KMUL_32_64_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_KMUL_32_64_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_kmul_32_64(z: &mut [u64; 64], x: &[u64; 32], y: &[u64; 32], t: &mut [u64; 96], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_kmul_32_64(z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), t.as_mut_ptr()) }
 }
 
@@ -52,13 +52,13 @@ pub fn bignum_kmul_32_64(z: &mut [u64; 64], x: &[u64; 32], y: &[u64; 32], t: &mu
 /// it is retained in the prototype above for API consistency with ARM.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_ksqr_16_32`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_ksqr_16_32`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_KSQR_16_32_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_KSQR_16_32_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_ksqr_16_32(z: &mut [u64; 32], x: &[u64; 16], t: &mut [u64; 24], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_ksqr_16_32(z.as_mut_ptr(), x.as_ptr(), t.as_mut_ptr()) }
 }
 
@@ -73,13 +73,13 @@ pub fn bignum_ksqr_16_32(z: &mut [u64; 32], x: &[u64; 16], t: &mut [u64; 24], _c
 /// only uses 65 elements of t (64 + 1 for a suspended carry).
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_ksqr_32_64`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_ksqr_32_64`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_KSQR_32_64_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_KSQR_32_64_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_ksqr_32_64(z: &mut [u64; 64], x: &[u64; 32], t: &mut [u64; 72], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_ksqr_32_64(z.as_mut_ptr(), x.as_ptr(), t.as_mut_ptr()) }
 }
 
@@ -89,13 +89,13 @@ pub fn bignum_ksqr_32_64(z: &mut [u64; 64], x: &[u64; 32], t: &mut [u64; 72], _c
 /// Inputs x[4], y[4]; output z[8]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mul_4_8`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mul_4_8`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUL_4_8_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUL_4_8_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_4_8(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_mul_4_8(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -105,13 +105,12 @@ pub fn bignum_mul_4_8(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4], _cpu: Adx) {
 /// Inputs x[4], y[4]; output z[8]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mul_4_8_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mul_4_8_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUL_4_8_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUL_4_8_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_4_8_alt(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul_4_8_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -121,13 +120,13 @@ pub fn bignum_mul_4_8_alt(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4]) {
 /// Inputs x[6], y[6]; output z[12]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mul_6_12`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mul_6_12`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUL_6_12_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUL_6_12_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_6_12(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_mul_6_12(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -137,13 +136,12 @@ pub fn bignum_mul_6_12(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6], _cpu: Adx)
 /// Inputs x[6], y[6]; output z[12]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mul_6_12_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mul_6_12_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUL_6_12_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUL_6_12_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_6_12_alt(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul_6_12_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -153,13 +151,13 @@ pub fn bignum_mul_6_12_alt(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6]) {
 /// Inputs x[8], y[8]; output z[16]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mul_8_16`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mul_8_16`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUL_8_16_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUL_8_16_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_8_16(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_mul_8_16(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -169,13 +167,12 @@ pub fn bignum_mul_8_16(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8], _cpu: Adx)
 /// Inputs x[8], y[8]; output z[16]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mul_8_16_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mul_8_16_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUL_8_16_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUL_8_16_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul_8_16_alt(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul_8_16_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -185,13 +182,13 @@ pub fn bignum_mul_8_16_alt(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8]) {
 /// Input x[4]; output z[8]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sqr_4_8`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sqr_4_8`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SQR_4_8_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SQR_4_8_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_4_8(z: &mut [u64; 8], x: &[u64; 4], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_sqr_4_8(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -201,13 +198,12 @@ pub fn bignum_sqr_4_8(z: &mut [u64; 8], x: &[u64; 4], _cpu: Adx) {
 /// Input x[4]; output z[8]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sqr_4_8_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sqr_4_8_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SQR_4_8_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SQR_4_8_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_4_8_alt(z: &mut [u64; 8], x: &[u64; 4]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr_4_8_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -217,13 +213,13 @@ pub fn bignum_sqr_4_8_alt(z: &mut [u64; 8], x: &[u64; 4]) {
 /// Input x[6]; output z[12]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sqr_6_12`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sqr_6_12`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SQR_6_12_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SQR_6_12_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_6_12(z: &mut [u64; 12], x: &[u64; 6], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_sqr_6_12(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -233,13 +229,12 @@ pub fn bignum_sqr_6_12(z: &mut [u64; 12], x: &[u64; 6], _cpu: Adx) {
 /// Input x[6]; output z[12]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sqr_6_12_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sqr_6_12_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SQR_6_12_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SQR_6_12_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_6_12_alt(z: &mut [u64; 12], x: &[u64; 6]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr_6_12_alt(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -249,13 +244,13 @@ pub fn bignum_sqr_6_12_alt(z: &mut [u64; 12], x: &[u64; 6]) {
 /// Input x[8]; output z[16]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sqr_8_16`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sqr_8_16`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SQR_8_16_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SQR_8_16_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_8_16(z: &mut [u64; 16], x: &[u64; 8], _cpu: Adx) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
     unsafe { raw::bignum_sqr_8_16(z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -265,12 +260,11 @@ pub fn bignum_sqr_8_16(z: &mut [u64; 16], x: &[u64; 8], _cpu: Adx) {
 /// Input x[8]; output z[16]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sqr_8_16_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sqr_8_16_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SQR_8_16_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SQR_8_16_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr_8_16_alt(z: &mut [u64; 16], x: &[u64; 8]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr_8_16_alt(z.as_mut_ptr(), x.as_ptr()) }
 }

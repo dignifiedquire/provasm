@@ -4,10 +4,10 @@
 
 use crate::Aligned32;
 
-/// Holds `mldsa_complete_qdata` of `x86/proofs/mldsa_ntt.ml`.
+/// Holds the list `mldsa_complete_qdata` from `x86/proofs/mldsa_ntt.ml`.
 ///
-/// `mldsa_ntt` takes it as `zetas`.
-/// `mldsa_intt` takes it as `zetas`.
+/// Passed to `mldsa_ntt` as `zetas`.
+/// Passed to `mldsa_intt` as `zetas`.
 pub static MLDSA_COMPLETE_QDATA: Aligned32<[i32; 624]> = Aligned32([
     8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417,
     58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449,
@@ -89,27 +89,27 @@ pub static MLDSA_COMPLETE_QDATA: Aligned32<[i32; 624]> = Aligned32([
     269760, 472078, 1910376, -3833893, -2286327, -3545687, -1362209, 1976782,
 ]);
 
-/// Holds `mldsa_pointwise_consts` of `common/mlkem_mldsa.ml`.
+/// Holds the list `mldsa_pointwise_consts` from `common/mlkem_mldsa.ml`.
 ///
-/// `mldsa_pointwise_x86` takes it as `qdata`.
+/// Passed to `mldsa_pointwise_x86` as `qdata`.
 pub static MLDSA_POINTWISE_CONSTS: Aligned32<[i32; 16]> = Aligned32([
     58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449,
     8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417,
 ]);
 
-/// Holds `mldsa_pointwise_acc_consts` of `common/mlkem_mldsa.ml`.
+/// Holds the list `mldsa_pointwise_acc_consts` from `common/mlkem_mldsa.ml`.
 ///
-/// `mldsa_pointwise_acc_l4_x86` takes it as `qdata`.
-/// `mldsa_pointwise_acc_l5_x86` takes it as `qdata`.
-/// `mldsa_pointwise_acc_l7_x86` takes it as `qdata`.
+/// Passed to `mldsa_pointwise_acc_l4_x86` as `qdata`.
+/// Passed to `mldsa_pointwise_acc_l5_x86` as `qdata`.
+/// Passed to `mldsa_pointwise_acc_l7_x86` as `qdata`.
 pub static MLDSA_POINTWISE_ACC_CONSTS: Aligned32<[i32; 16]> = Aligned32([
     8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417, 8380417,
     58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449, 58728449,
 ]);
 
-/// Holds `mldsa_rej_uniform_table` of `x86/proofs/mldsa_rej_uniform_table.ml`.
+/// Holds the list `mldsa_rej_uniform_table` from `x86/proofs/mldsa_rej_uniform_table.ml`.
 ///
-/// `mldsa_rej_uniform_variable_time_x86` takes it as `table`.
+/// Passed to `mldsa_rej_uniform_variable_time_x86` as `table`.
 pub static MLDSA_REJ_UNIFORM_TABLE: [u64; 256] = [
     0, 0, 1, 256, 2, 512, 513, 131328,
     3, 768, 769, 196864, 770, 197120, 197121, 50462976,
@@ -145,10 +145,10 @@ pub static MLDSA_REJ_UNIFORM_TABLE: [u64; 256] = [
     30165763075, 7722435347200, 7722435347201, 1976943448883456, 7722435347202, 1976943448883712, 1976943448883713, 506097522914230528,
 ];
 
-/// Holds `mldsa_rej_uniform_table_u8` of `x86/proofs/mldsa_rej_uniform_table.ml`.
+/// Holds the list `mldsa_rej_uniform_table_u8` from `x86/proofs/mldsa_rej_uniform_table.ml`.
 ///
-/// `mldsa_rej_uniform_eta2_variable_time_x86` takes it as `table`.
-/// `mldsa_rej_uniform_eta4_variable_time_x86` takes it as `table`.
+/// Passed to `mldsa_rej_uniform_eta2_variable_time_x86` as `table`.
+/// Passed to `mldsa_rej_uniform_eta4_variable_time_x86` as `table`.
 pub static MLDSA_REJ_UNIFORM_TABLE_U8: [u8; 2048] = [
     0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0,

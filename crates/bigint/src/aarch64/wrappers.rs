@@ -12,10 +12,10 @@ use super::{raw};
 /// words below p (as well as m and n respectively) to get the sum and carry.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_add`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_add`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_ADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_ADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_add<const P: usize, const M: usize, const N: usize>(z: &mut [u64; P], x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -24,8 +24,7 @@ pub fn bignum_add<const P: usize, const M: usize, const N: usize>(z: &mut [u64; 
     let m = M as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_add(p, z.as_mut_ptr(), m, x.as_ptr(), n, y.as_ptr()) }
 }
 
@@ -38,15 +37,14 @@ pub fn bignum_add<const P: usize, const M: usize, const N: usize>(z: &mut [u64; 
 /// the almost-Montgomery domain with an almost-Montgomery multiplication by z.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_amontifier`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_amontifier`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_AMONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_AMONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_amontifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_amontifier(k, z.as_mut_ptr(), m.as_ptr(), t.as_mut_ptr()) }
 }
 
@@ -60,15 +58,14 @@ pub fn bignum_amontifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut
 /// is why it is called *almost* Montgomery multiplication.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_amontmul`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_amontmul`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_AMONTMUL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_AMONTMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_amontmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_amontmul(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) }
 }
 
@@ -82,15 +79,14 @@ pub fn bignum_amontmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64;
 /// is why it is called *almost* Montgomery squaring.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_amontsqr`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_amontsqr`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_AMONTSQR_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_AMONTSQR_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_amontsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_amontsqr(k, z.as_mut_ptr(), x.as_ptr(), m.as_ptr()) }
 }
 
@@ -106,16 +102,15 @@ pub fn bignum_amontsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64;
 /// for the length.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_bitfield`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_bitfield`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_BITFIELD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_BITFIELD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_bitfield<const K: usize>(x: &[u64; K], n: u64, l: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_bitfield(k, x.as_ptr(), n, l) }
 }
 
@@ -130,16 +125,15 @@ pub fn bignum_bitfield<const K: usize>(x: &[u64; K], n: u64, l: u64) -> u64 {
 /// is always true in practice because of address space limitations.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_bitsize`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_bitsize`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_BITSIZE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_BITSIZE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_bitsize<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_bitsize(k, x.as_ptr()) }
 }
 
@@ -153,18 +147,17 @@ pub fn bignum_bitsize<const K: usize>(x: &[u64; K]) -> u64 {
 /// the true remainder x mod m.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_cdiv`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_cdiv`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CDIV_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CDIV_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_cdiv<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], m: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cdiv(k, z.as_mut_ptr(), n, x.as_ptr(), m) }
 }
 
@@ -179,17 +172,16 @@ pub fn bignum_cdiv<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N
 /// function instead.) In general the result is truncated to k digits.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_cdiv_exact`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_cdiv_exact`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CDIV_EXACT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CDIV_EXACT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_cdiv_exact<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], m: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cdiv_exact(k, z.as_mut_ptr(), n, x.as_ptr(), m) }
 }
 
@@ -201,16 +193,15 @@ pub fn bignum_cdiv_exact<const K: usize, const N: usize>(z: &mut [u64; K], x: &[
 /// In the case of a zero bignum as input the result is k
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_cld`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_cld`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CLD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CLD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_cld<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cld(k, x.as_ptr()) }
 }
 
@@ -225,16 +216,15 @@ pub fn bignum_cld<const K: usize>(x: &[u64; K]) -> u64 {
 /// is always true in practice because of address space limitations
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_clz`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_clz`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CLZ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CLZ_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_clz<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_clz(k, x.as_ptr()) }
 }
 
@@ -251,18 +241,17 @@ pub fn bignum_clz<const K: usize>(x: &[u64; K]) -> u64 {
 /// cases it gives the top digit of the (p + 1)-digit result.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_cmadd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_cmadd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CMADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CMADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_cmadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmadd(k, z.as_mut_ptr(), c, n, y.as_ptr()) }
 }
 
@@ -278,18 +267,17 @@ pub fn bignum_cmadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y:
 /// It is interpreted negatively as z' - 2^{64k} * return = z - c * y.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_cmnegadd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_cmnegadd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CMNEGADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CMNEGADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_cmnegadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmnegadd(k, z.as_mut_ptr(), c, n, y.as_ptr()) }
 }
 
@@ -301,16 +289,15 @@ pub fn bignum_cmnegadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64,
 /// Returns x mod m, assuming m is nonzero.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_cmod`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_cmod`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CMOD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CMOD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_cmod<const K: usize>(x: &[u64; K], m: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmod(k, x.as_ptr(), m) }
 }
 
@@ -329,18 +316,17 @@ pub fn bignum_cmod<const K: usize>(x: &[u64; K], m: u64) -> u64 {
 /// of the full result.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_cmul`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_cmul`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CMUL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_cmul<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmul(k, z.as_mut_ptr(), c, n, y.as_ptr()) }
 }
 
@@ -352,16 +338,15 @@ pub fn bignum_cmul<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: 
 /// In the case of a zero bignum as input the result is k
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_ctd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_ctd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CTD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CTD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_ctd<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_ctd(k, x.as_ptr()) }
 }
 
@@ -376,16 +361,15 @@ pub fn bignum_ctd<const K: usize>(x: &[u64; K]) -> u64 {
 /// is always true in practice because of address space limitations
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_ctz`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_ctz`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_CTZ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_CTZ_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_ctz<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_ctz(k, x.as_ptr()) }
 }
 
@@ -399,15 +383,14 @@ pub fn bignum_ctz<const K: usize>(x: &[u64; K]) -> u64 {
 /// This can handle almost-Montgomery inputs, i.e. any k-digit bignum.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_demont`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_demont`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_DEMONT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_DEMONT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_demont<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_demont(k, z.as_mut_ptr(), x.as_ptr(), m.as_ptr()) }
 }
 
@@ -421,16 +404,15 @@ pub fn bignum_demont<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K
 /// Returns zero if n >= k, i.e. we read a digit off the end of the bignum.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_digit`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_digit`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_DIGIT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_DIGIT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_digit<const K: usize>(x: &[u64; K], n: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_digit(k, x.as_ptr(), n) }
 }
 
@@ -442,16 +424,15 @@ pub fn bignum_digit<const K: usize>(x: &[u64; K], n: u64) -> u64 {
 /// In the case of a zero bignum as input the result is 0
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_digitsize`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_digitsize`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_DIGITSIZE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_DIGITSIZE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_digitsize<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_digitsize(k, x.as_ptr()) }
 }
 
@@ -461,16 +442,15 @@ pub fn bignum_digitsize<const K: usize>(x: &[u64; K]) -> u64 {
 /// Inputs z[k]; outputs function return (remainder) and z[k]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_divmod10`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_divmod10`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_DIVMOD10_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_DIVMOD10_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_divmod10<const K: usize>(z: &mut [u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_divmod10(k, z.as_mut_ptr()) }
 }
 
@@ -480,18 +460,17 @@ pub fn bignum_divmod10<const K: usize>(z: &mut [u64; K]) -> u64 {
 /// Inputs x[m], y[n]; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_eq`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_eq`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_EQ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_EQ_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_eq<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let m = M as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_eq(m, x.as_ptr(), n, y.as_ptr()) }
 }
 
@@ -501,16 +480,15 @@ pub fn bignum_eq<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// Input x[k]; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_even`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_even`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_EVEN_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_EVEN_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_even<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_even(k, x.as_ptr()) }
 }
 
@@ -520,18 +498,17 @@ pub fn bignum_even<const K: usize>(x: &[u64; K]) -> u64 {
 /// Inputs x[m], y[n]; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_ge`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_ge`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_GE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_GE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_ge<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let m = M as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_ge(m, x.as_ptr(), n, y.as_ptr()) }
 }
 
@@ -541,18 +518,17 @@ pub fn bignum_ge<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// Inputs x[m], y[n]; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_gt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_gt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_GT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_GT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_gt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let m = M as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_gt(m, x.as_ptr(), n, y.as_ptr()) }
 }
 
@@ -562,16 +538,15 @@ pub fn bignum_gt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// Input x[k]; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_iszero`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_iszero`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_ISZERO_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_ISZERO_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_iszero<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_iszero(k, x.as_ptr()) }
 }
 
@@ -581,18 +556,17 @@ pub fn bignum_iszero<const K: usize>(x: &[u64; K]) -> u64 {
 /// Inputs x[m], y[n]; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_le`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_le`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_LE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_LE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_le<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let m = M as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_le(m, x.as_ptr(), n, y.as_ptr()) }
 }
 
@@ -602,18 +576,17 @@ pub fn bignum_le<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// Inputs x[m], y[n]; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_lt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_lt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_LT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_LT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_lt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let m = M as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_lt(m, x.as_ptr(), n, y.as_ptr()) }
 }
 
@@ -627,10 +600,10 @@ pub fn bignum_lt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// fit in the destination) this is the remainder for the exact result.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_madd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_madd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_madd<const K: usize, const M: usize, const N: usize>(z: &mut [u64; K], x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -639,8 +612,7 @@ pub fn bignum_madd<const K: usize, const M: usize, const N: usize>(z: &mut [u64;
     let m = M as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_madd(k, z.as_mut_ptr(), m, x.as_ptr(), n, y.as_ptr()) }
 }
 
@@ -650,15 +622,14 @@ pub fn bignum_madd<const K: usize, const M: usize, const N: usize>(z: &mut [u64;
 /// Inputs x[k], y[k], m[k]; output z[k]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_modadd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_modadd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MODADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MODADD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_modadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_modadd(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) }
 }
 
@@ -668,15 +639,14 @@ pub fn bignum_modadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K
 /// Inputs x[k], m[k]; output z[k]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_moddouble`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_moddouble`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MODDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MODDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_moddouble<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_moddouble(k, z.as_mut_ptr(), x.as_ptr(), m.as_ptr()) }
 }
 
@@ -688,18 +658,17 @@ pub fn bignum_moddouble<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64
 /// Does z := (a^p) mod m where all numbers are k-digit and m is odd
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_modexp`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_modexp`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MODEXP_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MODEXP_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
-/// A build fails unless `K < 288230376151711744`.
+/// Fails to compile unless `K < 288230376151711744`.
 pub fn bignum_modexp<const K: usize>(z: &mut [u64; K], a: &[u64; K], p: &[u64; K], m: &[u64; K], t: &mut [[u64; K]; 3]) {
     const { assert!(K < 288230376151711744) };
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_modexp(k, z.as_mut_ptr(), a.as_ptr(), p.as_ptr(), m.as_ptr(), t.as_flattened_mut().as_mut_ptr()) }
 }
 
@@ -715,15 +684,14 @@ pub fn bignum_modexp<const K: usize>(z: &mut [u64; K], a: &[u64; K], p: &[u64; K
 /// Montgomery multiplication, assuming you have a reduced multiplier already.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_modifier`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_modifier`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MODIFIER_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MODIFIER_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_modifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_modifier(k, z.as_mut_ptr(), m.as_ptr(), t.as_mut_ptr()) }
 }
 
@@ -737,18 +705,17 @@ pub fn bignum_modifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [
 /// assuming that a and b are coprime *and* that b is an odd number > 1.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_modinv`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_modinv`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MODINV_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MODINV_SUBROUTINE_CORRECT` of s2n-bignum.
 ///
-/// A build fails unless `K < 144115188075855872`.
+/// Fails to compile unless `K < 144115188075855872`.
 pub fn bignum_modinv<const K: usize>(z: &mut [u64; K], a: &[u64; K], b: &[u64; K], t: &mut [[u64; K]; 3]) {
     const { assert!(K < 144115188075855872) };
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_modinv(k, z.as_mut_ptr(), a.as_ptr(), b.as_ptr(), t.as_flattened_mut().as_mut_ptr()) }
 }
 
@@ -758,15 +725,14 @@ pub fn bignum_modinv<const K: usize>(z: &mut [u64; K], a: &[u64; K], b: &[u64; K
 /// Inputs p, x[k], m[k]; output z[k]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_modoptneg`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_modoptneg`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MODOPTNEG_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MODOPTNEG_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_modoptneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_modoptneg(k, z.as_mut_ptr(), p, x.as_ptr(), m.as_ptr()) }
 }
 
@@ -776,15 +742,14 @@ pub fn bignum_modoptneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K], 
 /// Inputs x[k], y[k], m[k]; output z[k]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_modsub`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_modsub`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MODSUB_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MODSUB_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_modsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_modsub(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) }
 }
 
@@ -799,15 +764,14 @@ pub fn bignum_modsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K
 /// representation (2^{64k} * x) mod m just by Montgomery multiplication by z.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_montifier`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_montifier`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montifier(k, z.as_mut_ptr(), m.as_ptr(), t.as_mut_ptr()) }
 }
 
@@ -820,15 +784,14 @@ pub fn bignum_montifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut 
 /// guaranteed in particular if x < m, y < m initially (the "intended" case).
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_montmul`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_montmul`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MONTMUL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MONTMUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montmul(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) }
 }
 
@@ -841,15 +804,14 @@ pub fn bignum_montmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; 
 /// guaranteed in particular if x < m initially (the "intended" case).
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_montsqr`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_montsqr`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MONTSQR_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MONTSQR_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_montsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montsqr(k, z.as_mut_ptr(), x.as_ptr(), m.as_ptr()) }
 }
 
@@ -862,10 +824,10 @@ pub fn bignum_montsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; 
 /// Truncates the result in general unless k >= m + n
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mul`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mul`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUL_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mul<const K: usize, const M: usize, const N: usize>(z: &mut [u64; K], x: &[u64; M], y: &[u64; N]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -873,8 +835,7 @@ pub fn bignum_mul<const K: usize, const M: usize, const N: usize>(z: &mut [u64; 
     let m = M as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul(k, z.as_mut_ptr(), m, x.as_ptr(), n, y.as_ptr()) }
 }
 
@@ -886,16 +847,15 @@ pub fn bignum_mul<const K: usize, const M: usize, const N: usize>(z: &mut [u64; 
 /// Although typically the input d < 10, this is not actually required.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_muladd10`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_muladd10`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MULADD10_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MULADD10_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_muladd10<const K: usize>(z: &mut [u64; K], d: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_muladd10(k, z.as_mut_ptr(), d) }
 }
 
@@ -907,15 +867,14 @@ pub fn bignum_muladd10<const K: usize>(z: &mut [u64; K], d: u64) -> u64 {
 /// It is assumed that all numbers x, y and z have the same size k digits.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mux`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mux`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUX_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUX_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mux<const K: usize>(p: u64, z: &mut [u64; K], x: &[u64; K], y: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mux(p, k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
 }
 
@@ -928,15 +887,14 @@ pub fn bignum_mux<const K: usize>(p: u64, z: &mut [u64; K], x: &[u64; K], y: &[u
 /// The pointer xs is to a contiguous array of size 16, elements size-k bignums
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_mux16`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_mux16`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_MUX16_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_MUX16_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_mux16<const K: usize>(z: &mut [u64; K], xs: &[[u64; K]; 16], i: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mux16(k, z.as_mut_ptr(), xs.as_flattened().as_ptr(), i) }
 }
 
@@ -952,15 +910,14 @@ pub fn bignum_mux16<const K: usize>(z: &mut [u64; K], xs: &[[u64; K]; 16], i: u6
 /// but is not necessarily reduced mod x.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_negmodinv`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_negmodinv`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_negmodinv<const K: usize>(z: &mut [u64; K], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_negmodinv(k, z.as_mut_ptr(), x.as_ptr()) }
 }
 
@@ -970,16 +927,15 @@ pub fn bignum_negmodinv<const K: usize>(z: &mut [u64; K], x: &[u64; K]) {
 /// Input x[k]; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_nonzero`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_nonzero`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_NONZERO_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_NONZERO_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_nonzero<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_nonzero(k, x.as_ptr()) }
 }
 
@@ -994,16 +950,15 @@ pub fn bignum_nonzero<const K: usize>(x: &[u64; K]) -> u64 {
 /// of bits shifted (nominally 64 * k in the case of zero input).
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_normalize`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_normalize`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_NORMALIZE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_NORMALIZE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_normalize<const K: usize>(z: &mut [u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_normalize(k, z.as_mut_ptr()) }
 }
 
@@ -1013,16 +968,15 @@ pub fn bignum_normalize<const K: usize>(z: &mut [u64; K]) -> u64 {
 /// Input x[k]; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_odd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_odd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_ODD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_ODD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_odd<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_odd(k, x.as_ptr()) }
 }
 
@@ -1035,15 +989,14 @@ pub fn bignum_odd<const K: usize>(x: &[u64; K]) -> u64 {
 /// where n is a word. The "mod 2^k" only matters in the degenerate k = 0 case.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_of_word`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_of_word`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_OF_WORD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_OF_WORD_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_of_word<const K: usize>(z: &mut [u64; K], n: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_of_word(k, z.as_mut_ptr(), n) }
 }
 
@@ -1056,16 +1009,15 @@ pub fn bignum_of_word<const K: usize>(z: &mut [u64; K], n: u64) {
 /// Returns carry-out as per usual addition, always 0 if p was zero.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_optadd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_optadd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_OPTADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_OPTADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_optadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_optadd(k, z.as_mut_ptr(), x.as_ptr(), p, y.as_ptr()) }
 }
 
@@ -1078,16 +1030,15 @@ pub fn bignum_optadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: 
 /// Returns a carry, which is equivalent to "x is nonzero".
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_optneg`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_optneg`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_OPTNEG_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_OPTNEG_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_optneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_optneg(k, z.as_mut_ptr(), p, x.as_ptr()) }
 }
 
@@ -1100,16 +1051,15 @@ pub fn bignum_optneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K]) -> 
 /// Returns carry-out as per usual subtraction, always 0 if p was zero.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_optsub`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_optsub`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_OPTSUB_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_OPTSUB_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_optsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_optsub(k, z.as_mut_ptr(), x.as_ptr(), p, y.as_ptr()) }
 }
 
@@ -1129,16 +1079,15 @@ pub fn bignum_optsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: 
 /// 2^{64*k} * carryout + z = x + y [for addition]
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_optsubadd`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_optsubadd`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_OPTSUBADD_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_OPTSUBADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_optsubadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_optsubadd(k, z.as_mut_ptr(), x.as_ptr(), p, y.as_ptr()) }
 }
 
@@ -1150,15 +1099,14 @@ pub fn bignum_optsubadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, 
 /// The result is as usual mod 2^{64*k}, so will be zero if n >= 64*k.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_pow2`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_pow2`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_POW2_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_POW2_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_pow2<const K: usize>(z: &mut [u64; K], n: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_pow2(k, z.as_mut_ptr(), n) }
 }
 
@@ -1172,18 +1120,17 @@ pub fn bignum_pow2<const K: usize>(z: &mut [u64; K], n: u64) {
 /// The return value is the "next word" of a p+1 bit result, if n <= p.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_shl_small`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_shl_small`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SHL_SMALL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SHL_SMALL_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_shl_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], c: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_shl_small(k, z.as_mut_ptr(), n, x.as_ptr(), c) }
 }
 
@@ -1197,18 +1144,17 @@ pub fn bignum_shl_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u
 /// The return value is the inout mod 2^c'.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_shr_small`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_shr_small`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SHR_SMALL_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SHR_SMALL_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_shr_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], c: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_shr_small(k, z.as_mut_ptr(), n, x.as_ptr(), c) }
 }
 
@@ -1221,17 +1167,16 @@ pub fn bignum_shr_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u
 /// Truncates the result in general unless k >= 2 * n
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sqr`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sqr`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SQR_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SQR_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn bignum_sqr<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr(k, z.as_mut_ptr(), n, x.as_ptr()) }
 }
 
@@ -1245,10 +1190,10 @@ pub fn bignum_sqr<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N]
 /// words below p (as well as m and n respectively) to get the diff and borrow.
 /// ```
 ///
-/// The argument types carry what [`raw::bignum_sub`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::bignum_sub`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `BIGNUM_SUB_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `BIGNUM_SUB_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn bignum_sub<const P: usize, const M: usize, const N: usize>(z: &mut [u64; P], x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -1257,8 +1202,7 @@ pub fn bignum_sub<const P: usize, const M: usize, const N: usize>(z: &mut [u64; 
     let m = M as u64;
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let n = N as u64;
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sub(p, z.as_mut_ptr(), m, x.as_ptr(), n, y.as_ptr()) }
 }
 
@@ -1268,14 +1212,13 @@ pub fn bignum_sub<const P: usize, const M: usize, const N: usize>(z: &mut [u64; 
 /// Input a; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::word_bytereverse`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::word_bytereverse`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `WORD_BYTEREVERSE_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `WORD_BYTEREVERSE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn word_bytereverse(a: u64) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::word_bytereverse(a) }
 }
 
@@ -1285,14 +1228,13 @@ pub fn word_bytereverse(a: u64) -> u64 {
 /// Input a; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::word_clz`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::word_clz`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `WORD_CLZ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `WORD_CLZ_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn word_clz(a: u64) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::word_clz(a) }
 }
 
@@ -1302,14 +1244,13 @@ pub fn word_clz(a: u64) -> u64 {
 /// Input a; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::word_ctz`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::word_ctz`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `WORD_CTZ_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `WORD_CTZ_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn word_ctz(a: u64) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::word_ctz(a) }
 }
 
@@ -1319,14 +1260,13 @@ pub fn word_ctz(a: u64) -> u64 {
 /// Inputs a, b; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::word_max`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::word_max`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `WORD_MAX_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `WORD_MAX_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn word_max(a: u64, b: u64) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::word_max(a, b) }
 }
 
@@ -1336,14 +1276,13 @@ pub fn word_max(a: u64, b: u64) -> u64 {
 /// Inputs a, b; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::word_min`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::word_min`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `WORD_MIN_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `WORD_MIN_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn word_min(a: u64, b: u64) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::word_min(a, b) }
 }
 
@@ -1358,14 +1297,13 @@ pub fn word_min(a: u64, b: u64) -> u64 {
 /// a * z will give -1.
 /// ```
 ///
-/// The argument types carry what [`raw::word_negmodinv`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::word_negmodinv`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `WORD_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `WORD_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn word_negmodinv(a: u64) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::word_negmodinv(a) }
 }
 
@@ -1375,14 +1313,13 @@ pub fn word_negmodinv(a: u64) -> u64 {
 /// Input a; output function return
 /// ```
 ///
-/// The argument types carry what [`raw::word_popcount`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::word_popcount`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `WORD_POPCOUNT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `WORD_POPCOUNT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn word_popcount(a: u64) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::word_popcount(a) }
 }
 
@@ -1397,13 +1334,12 @@ pub fn word_popcount(a: u64) -> u64 {
 /// special case a = 2^63 is the same thing as x' = floor(2^128 / a).
 /// ```
 ///
-/// The argument types carry what [`raw::word_recip`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::word_recip`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `WORD_RECIP_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `WORD_RECIP_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 pub fn word_recip(a: u64) -> u64 {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::word_recip(a) }
 }

@@ -30,7 +30,7 @@
 /// where x = X / Z, y = Y / Z and x * y = T / Z.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -38,7 +38,7 @@
 /// - `p1` must be valid for reads of `[u64; 16]`.
 /// - `p2` must be valid for reads of `[u64; 16]`.
 ///
-/// The theorem `EDWARDS25519_EPADD_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `EDWARDS25519_EPADD_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn edwards25519_epadd(p3: *mut u64, p1: *const u64, p2: *const u64) {
     core::arch::naked_asm!(

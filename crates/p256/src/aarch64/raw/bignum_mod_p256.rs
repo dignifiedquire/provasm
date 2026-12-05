@@ -21,14 +21,14 @@
 /// Input x[k]; output z[4]
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `z` must be valid for reads and writes of `[u64; 4]`.
 /// - `x` must be valid for reads of `[u64; k]`.
 ///
-/// The theorem `BIGNUM_MOD_P256_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_MOD_P256_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_mod_p256(z: *mut u64, k: u64, x: *const u64) {
     core::arch::naked_asm!(

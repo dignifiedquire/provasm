@@ -2,26 +2,26 @@
 
 //! Tables the routines read.
 
-/// Holds `round_constants` of `x86/proofs/utils/keccak_spec.ml`.
+/// Holds the list `round_constants` from `x86/proofs/utils/keccak_spec.ml`.
 ///
-/// `sha3_keccak4_f1600` takes it as `rc`.
-/// `sha3_keccak4_f1600_alt` takes it as `rc`.
+/// Passed to `sha3_keccak4_f1600` as `rc`.
+/// Passed to `sha3_keccak4_f1600_alt` as `rc`.
 pub static ROUND_CONSTANTS: [u64; 24] = [
     1, 32898, 9223372036854808714, 9223372039002292224, 32907, 2147483649, 9223372039002292353, 9223372036854808585,
     138, 136, 2147516425, 2147483658, 2147516555, 9223372036854775947, 9223372036854808713, 9223372036854808579,
     9223372036854808578, 9223372036854775936, 32778, 9223372039002259466, 9223372039002292353, 9223372036854808704, 2147483649, 9223372039002292232,
 ];
 
-/// Holds `rho8_constant` of `x86/proofs/utils/keccak_spec.ml`.
+/// Holds the list `rho8_constant` from `x86/proofs/utils/keccak_spec.ml`.
 ///
-/// `sha3_keccak4_f1600_alt` takes it as `rho8`.
+/// Passed to `sha3_keccak4_f1600_alt` as `rho8`.
 pub static RHO8_CONSTANT: [u64; 4] = [
     433757350076153863, 1012478732780767247, 1591200115485380631, 2169921498189994015,
 ];
 
-/// Holds `rho56_constant` of `x86/proofs/utils/keccak_spec.ml`.
+/// Holds the list `rho56_constant` from `x86/proofs/utils/keccak_spec.ml`.
 ///
-/// `sha3_keccak4_f1600_alt` takes it as `rho56`.
+/// Passed to `sha3_keccak4_f1600_alt` as `rho56`.
 pub static RHO56_CONSTANT: [u64; 4] = [
     1976943448883713, 580698326153497097, 1159419708858110481, 1738141091562723865,
 ];

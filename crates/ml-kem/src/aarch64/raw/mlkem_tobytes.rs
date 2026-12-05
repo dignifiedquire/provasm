@@ -28,7 +28,7 @@
 /// It packs them into the output array as 12-bit unsigned numbers.
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
@@ -36,7 +36,7 @@
 /// - `a` must be valid for reads of `[i16; 256]`.
 /// - `a` and `r` must not overlap.
 ///
-/// The theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
 pub unsafe extern "C" fn mlkem_tobytes(r: *mut u8, a: *const i16) {
     core::arch::naked_asm!(

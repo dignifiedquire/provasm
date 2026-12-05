@@ -2,9 +2,9 @@
 
 //! Tables the routines read.
 
-/// Holds `ntt_zetas_layer01234` of `arm/proofs/mlkem_ntt.ml`.
+/// Holds the list `ntt_zetas_layer01234` from `arm/proofs/mlkem_ntt.ml`.
 ///
-/// `mlkem_ntt` takes it as `z_01234`.
+/// Passed to `mlkem_ntt` as `z_01234`.
 pub static NTT_ZETAS_LAYER01234: [i16; 80] = [
     -1600, -15749, -749, -7373, -40, -394, -687, -6762,
     630, 6201, -1432, -14095, 848, 8347, 0, 0,
@@ -18,9 +18,9 @@ pub static NTT_ZETAS_LAYER01234: [i16; 80] = [
     -1583, -15582, -1355, -13338, 821, 8081, 0, 0,
 ];
 
-/// Holds `ntt_zetas_layer56` of `arm/proofs/mlkem_ntt.ml`.
+/// Holds the list `ntt_zetas_layer56` from `arm/proofs/mlkem_ntt.ml`.
 ///
-/// `mlkem_ntt` takes it as `z_56`.
+/// Passed to `mlkem_ntt` as `z_56`.
 pub static NTT_ZETAS_LAYER56: [i16; 384] = [
     289, 289, 331, 331, -76, -76, -1573, -1573,
     2845, 2845, 3258, 3258, -748, -748, -15483, -15483,
@@ -72,9 +72,9 @@ pub static NTT_ZETAS_LAYER56: [i16; 384] = [
     11930, 11930, 10129, 10129, -3878, -3878, -11566, -11566,
 ];
 
-/// Holds `intt_zetas_layer01234` of `arm/proofs/mlkem_intt.ml`.
+/// Holds the list `intt_zetas_layer01234` from `arm/proofs/mlkem_intt.ml`.
 ///
-/// `mlkem_intt` takes it as `z_01234`.
+/// Passed to `mlkem_intt` as `z_01234`.
 pub static INTT_ZETAS_LAYER01234: [i16; 80] = [
     1583, 15582, -821, -8081, 1355, 13338, 0, 0,
     -569, -5601, 450, 4429, 936, 9213, 0, 0,
@@ -88,9 +88,9 @@ pub static INTT_ZETAS_LAYER01234: [i16; 80] = [
     1432, 14095, -630, -6201, 687, 6762, 0, 0,
 ];
 
-/// Holds `intt_zetas_layer56` of `arm/proofs/mlkem_intt.ml`.
+/// Holds the list `intt_zetas_layer56` from `arm/proofs/mlkem_intt.ml`.
 ///
-/// `mlkem_intt` takes it as `z_56`.
+/// Passed to `mlkem_intt` as `z_56`.
 pub static INTT_ZETAS_LAYER56: [i16; 384] = [
     -910, -910, -1227, -1227, 219, 219, 855, 855,
     -8957, -8957, -12078, -12078, 2156, 2156, 8416, 8416,
@@ -142,9 +142,9 @@ pub static INTT_ZETAS_LAYER56: [i16; 384] = [
     10247, 10247, -16113, -16113, -5739, -5739, -167, -167,
 ];
 
-/// Holds `mulcache_zetas` of `arm/proofs/mlkem_mulcache_compute.ml`.
+/// Holds the list `mulcache_zetas` from `arm/proofs/mlkem_mulcache_compute.ml`.
 ///
-/// `mlkem_mulcache_compute` takes it as `z`.
+/// Passed to `mlkem_mulcache_compute` as `z`.
 pub static MULCACHE_ZETAS: [i16; 128] = [
     17, -17, -568, 568, 583, -583, -680, 680,
     1637, -1637, 723, -723, -1041, 1041, 1100, -1100,
@@ -164,9 +164,9 @@ pub static MULCACHE_ZETAS: [i16; 128] = [
     -1219, 1219, -394, 394, 885, -885, -1175, 1175,
 ];
 
-/// Holds `mulcache_zetas_twisted` of `arm/proofs/mlkem_mulcache_compute.ml`.
+/// Holds the list `mulcache_zetas_twisted` from `arm/proofs/mlkem_mulcache_compute.ml`.
 ///
-/// `mlkem_mulcache_compute` takes it as `t`.
+/// Passed to `mlkem_mulcache_compute` as `t`.
 pub static MULCACHE_ZETAS_TWISTED: [i16; 128] = [
     167, -167, -5591, 5591, 5739, -5739, -6693, 6693,
     16113, -16113, 7117, -7117, -10247, 10247, 10828, -10828,
@@ -186,9 +186,9 @@ pub static MULCACHE_ZETAS_TWISTED: [i16; 128] = [
     -11999, 11999, -3878, 3878, 8711, -8711, -11566, 11566,
 ];
 
-/// Holds `mlkem_rej_uniform_table` of `arm/proofs/mlkem_rej_uniform_VARIABLE_TIME.ml`.
+/// Holds the list `mlkem_rej_uniform_table` from `arm/proofs/mlkem_rej_uniform_VARIABLE_TIME.ml`.
 ///
-/// `mlkem_rej_uniform_variable_time` takes it as `table`.
+/// Passed to `mlkem_rej_uniform_variable_time` as `table`.
 pub static MLKEM_REJ_UNIFORM_TABLE: [u8; 4096] = [
     255, 255, 255, 255, 255, 255, 255, 255,
     255, 255, 255, 255, 255, 255, 255, 255,

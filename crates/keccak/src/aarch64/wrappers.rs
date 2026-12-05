@@ -25,13 +25,14 @@ use crate::Sha3;
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// The argument types carry what [`raw::sha3_keccak2_f1600`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::sha3_keccak2_f1600`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `SHA3_KECCAK2_F1600_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `SHA3_KECCAK2_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak2_f1600(a: &mut [u64; 50], _cpu: Sha3) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::ROUND_CONSTANTS` holds the constants.
+    // `_cpu` shows that the CPU has the SHA-3 extension.
     unsafe { raw::sha3_keccak2_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
@@ -57,13 +58,14 @@ pub fn sha3_keccak2_f1600(a: &mut [u64; 50], _cpu: Sha3) {
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// The argument types carry what [`raw::sha3_keccak2_f1600_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::sha3_keccak2_f1600_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `SHA3_KECCAK2_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `SHA3_KECCAK2_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak2_f1600_alt(a: &mut [u64; 50], _cpu: Sha3) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::ROUND_CONSTANTS` holds the constants.
+    // `_cpu` shows that the CPU has the SHA-3 extension.
     unsafe { raw::sha3_keccak2_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
@@ -90,13 +92,14 @@ pub fn sha3_keccak2_f1600_alt(a: &mut [u64; 50], _cpu: Sha3) {
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// The argument types carry what [`raw::sha3_keccak4_f1600`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::sha3_keccak4_f1600`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak4_f1600(a: &mut [u64; 100], _cpu: Sha3) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::ROUND_CONSTANTS` holds the constants.
+    // `_cpu` shows that the CPU has the SHA-3 extension.
     unsafe { raw::sha3_keccak4_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
@@ -123,13 +126,13 @@ pub fn sha3_keccak4_f1600(a: &mut [u64; 100], _cpu: Sha3) {
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// The argument types carry what [`raw::sha3_keccak4_f1600_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::sha3_keccak4_f1600_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak4_f1600_alt(a: &mut [u64; 100]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::ROUND_CONSTANTS` holds the constants.
     unsafe { raw::sha3_keccak4_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
@@ -156,13 +159,14 @@ pub fn sha3_keccak4_f1600_alt(a: &mut [u64; 100]) {
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// The argument types carry what [`raw::sha3_keccak4_f1600_alt2`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::sha3_keccak4_f1600_alt2`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `SHA3_KECCAK4_F1600_ALT2_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `SHA3_KECCAK4_F1600_ALT2_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak4_f1600_alt2(a: &mut [u64; 100], _cpu: Sha3) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::ROUND_CONSTANTS` holds the constants.
+    // `_cpu` shows that the CPU has the SHA-3 extension.
     unsafe { raw::sha3_keccak4_f1600_alt2(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
@@ -185,13 +189,13 @@ pub fn sha3_keccak4_f1600_alt2(a: &mut [u64; 100], _cpu: Sha3) {
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// The argument types carry what [`raw::sha3_keccak_f1600`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::sha3_keccak_f1600`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `SHA3_KECCAK_F1600_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `SHA3_KECCAK_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak_f1600(a: &mut [u64; 25]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::ROUND_CONSTANTS` holds the constants.
     unsafe { raw::sha3_keccak_f1600(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
@@ -214,13 +218,14 @@ pub fn sha3_keccak_f1600(a: &mut [u64; 25]) {
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// The argument types carry what [`raw::sha3_keccak_f1600_alt`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::sha3_keccak_f1600_alt`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `SHA3_KECCAK_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `SHA3_KECCAK_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak_f1600_alt(a: &mut [u64; 25], _cpu: Sha3) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::ROUND_CONSTANTS` holds the constants.
+    // `_cpu` shows that the CPU has the SHA-3 extension.
     unsafe { raw::sha3_keccak_f1600_alt(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }
 
@@ -243,12 +248,12 @@ pub fn sha3_keccak_f1600_alt(a: &mut [u64; 25], _cpu: Sha3) {
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// The argument types carry what [`raw::sha3_keccak_f1600_alt2`] needs for memory safety. Conditions on
-/// values stated above are not checked, and outside them the result is unspecified.
+/// Calls [`raw::sha3_keccak_f1600_alt2`]. The argument types guarantee the lengths and alignments it requires.
+/// Conditions on values are not checked. The result is unspecified if one does not hold.
 ///
-/// The theorem `SHA3_KECCAK_F1600_ALT2_SUBROUTINE_CORRECT` of s2n-bignum states the result.
+/// Proof: theorem `SHA3_KECCAK_F1600_ALT2_SUBROUTINE_CORRECT` of s2n-bignum.
 pub fn sha3_keccak_f1600_alt2(a: &mut [u64; 25]) {
-    // SAFETY: the types meet the lengths, alignments and aliasing rules of the theorem,
-    // the tables are the ones it names, and the token shows the CPU extension.
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `tables::ROUND_CONSTANTS` holds the constants.
     unsafe { raw::sha3_keccak_f1600_alt2(a.as_mut_ptr(), tables::ROUND_CONSTANTS.as_ptr()) }
 }

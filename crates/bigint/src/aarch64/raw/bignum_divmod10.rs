@@ -20,13 +20,13 @@
 /// Inputs z[k]; outputs function return (remainder) and z[k]
 /// ```
 ///
-/// Outside the conditions on values stated above, the result is unspecified.
+/// The result is unspecified if a condition on values above does not hold.
 ///
 /// # Safety
 ///
 /// - `z` must be valid for reads and writes of `[u64; k]`.
 ///
-/// The theorem `BIGNUM_DIVMOD10_SUBROUTINE_CORRECT` of s2n-bignum states these conditions in full.
+/// Proof: theorem `BIGNUM_DIVMOD10_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
 #[unsafe(naked)]
 pub unsafe extern "C" fn bignum_divmod10(k: u64, z: *mut u64) -> u64 {
