@@ -305,6 +305,101 @@ fn check_montifier<const K: usize>(m: &[u64; K]) -> Outcome {
     Ok(())
 }
 
+fn length(words: usize) -> Result<u64, TestCaseError> {
+    u64::try_from(words).map_err(|error| TestCaseError::fail(error.to_string()))
+}
+
+fn gcd(x: &BigUint, y: &BigUint) -> BigUint {
+    let (mut a, mut b) = (x.clone(), y.clone());
+    while b != BigUint::ZERO {
+        (a, b) = (b.clone(), a % b);
+    }
+    a
+}
+
+fn check_copy<const K: usize, const N: usize>(x: &[u64; N]) -> Outcome {
+    let mut z = [u64::MAX; K];
+    // SAFETY: `z` holds `K` words and `x` holds `N` words.
+    unsafe { routines::raw::bignum_copy(length(K)?, z.as_mut_ptr(), length(N)?, x.as_ptr()) };
+    prop_assert_eq!(number(&z), number(x) % radix(K));
+    Ok(())
+}
+
+fn check_coprime<const M: usize, const N: usize>((x, y): &Pair<M, N>) -> Outcome {
+    let mut t = vec![u64::MAX; 2 * M.max(N)];
+    let (m, n) = (length(M)?, length(N)?);
+    // SAFETY: `x` holds `m` words, `y` holds `n` words and `t` holds twice the larger count.
+    let coprime =
+        unsafe { routines::raw::bignum_coprime(m, x.as_ptr(), n, y.as_ptr(), t.as_mut_ptr()) };
+    let expected = gcd(&number(x), &number(y)) == BigUint::from(1u8);
+    prop_assert_eq!(coprime, u64::from(expected));
+    Ok(())
+}
+
+fn check_montredc<const K: usize>((m, (x, y), (a, b)): &Operands<K>) -> Outcome {
+    let n = number(m);
+    let k = length(K)?;
+    let product = number(a) * number(b);
+    let mut wide = product.to_u64_digits();
+    wide.resize(2 * K, 0);
+    let mut z = [u64::MAX; K];
+    // SAFETY: `z` and `m` hold `k` words, `wide` holds `2 * k` words and the modulus is odd.
+    unsafe {
+        routines::raw::bignum_montredc(k, z.as_mut_ptr(), 2 * k, wide.as_ptr(), m.as_ptr(), k);
+    };
+    prop_assert_eq!(number(&z), inverse(&radix(K), &n) * product % &n);
+
+    let wide = [x.as_slice(), y.as_slice()].concat();
+    for digits in [0, K, K + 1] {
+        let p = length(digits)?;
+        let kept = number(&wide) % radix(digits + K);
+        let mut z = [u64::MAX; K];
+        // SAFETY: `z` and `m` hold `k` words, `wide` holds `2 * k` words and the modulus is odd.
+        unsafe {
+            routines::raw::bignum_amontredc(k, z.as_mut_ptr(), 2 * k, wide.as_ptr(), m.as_ptr(), p);
+        };
+        prop_assert_eq!(number(&z) % &n, inverse(&radix(digits), &n) * kept % &n);
+    }
+    Ok(())
+}
+
+fn check_emontredc<const K: usize>((m, (x, y), _): &Operands<K>) -> Outcome {
+    let mut z = [x.as_slice(), y.as_slice()].concat();
+    let initial = number(&z);
+    let w = routines::word_negmodinv(m.first().copied().unwrap_or(1));
+    // SAFETY: `z` holds `2 * K` words, `m` holds `K` words and `m * w + 1` is a multiple of 2^64.
+    let carry =
+        unsafe { routines::raw::bignum_emontredc(length(K)?, z.as_mut_ptr(), m.as_ptr(), w) };
+    let (quotient, high) = z.split_at(K);
+    let reduced = radix(K) * carry + number(high);
+    prop_assert_eq!(initial + number(quotient) * number(m), radix(K) * reduced);
+    Ok(())
+}
+
+fn divstep59(d: i64, f: u64, g: u64) -> (i64, [i64; 4]) {
+    let (mut d, mut f, mut g) = (
+        i128::from(d),
+        i128::from(f.cast_signed()),
+        i128::from(g.cast_signed()),
+    );
+    let mut matrix = [1i128, 0, 0, 1];
+    for _ in 0..59 {
+        let [m11, m12, m21, m22] = matrix;
+        let parity = g.rem_euclid(2);
+        if d >= 0 && parity == 1 {
+            (d, f, g) = (2 - d, g, (g - f).div_euclid(2));
+            matrix = [2 * m21, 2 * m22, m21 - m11, m22 - m12];
+        } else {
+            (d, g) = (2 + d, (g + parity * f).div_euclid(2));
+            matrix = [2 * m11, 2 * m12, parity * m11 + m21, parity * m12 + m22];
+        }
+    }
+    (
+        i64::try_from(d).unwrap(),
+        matrix.map(|entry| i64::try_from(entry).unwrap()),
+    )
+}
+
 fn check_negmodinv<const K: usize>(m: &[u64; K]) -> Outcome {
     let mut z = [u64::MAX; K];
     routines::bignum_negmodinv(&mut z, m);
@@ -629,6 +724,47 @@ proptest! {
         check_montifier::<1>(&m1)?;
         check_montifier::<4>(&m4)?;
         check_montifier::<7>(&m7)?;
+    }
+
+    #[test]
+    fn copy(x2 in array(), x3 in array(), x4 in array()) {
+        check_copy::<4, 2>(&x2)?;
+        check_copy::<3, 3>(&x3)?;
+        check_copy::<2, 4>(&x4)?;
+    }
+
+    #[test]
+    fn coprime(p1 in pair(), p23 in pair(), (a, b, c) in (word(), word(), word())) {
+        check_coprime::<1, 1>(&p1)?;
+        check_coprime::<2, 3>(&p23)?;
+        let scaled = |value: u64| pack(&[&(BigUint::from(value) * c)]);
+        check_coprime::<2, 2>(&(scaled(a), scaled(b)))?;
+    }
+
+    #[test]
+    fn montredc(o1 in operands(odd()), o4 in operands(odd()), o7 in operands(odd())) {
+        check_montredc::<1>(&o1)?;
+        check_montredc::<4>(&o4)?;
+        check_montredc::<7>(&o7)?;
+    }
+
+    #[test]
+    fn emontredc(o1 in operands(odd()), o4 in operands(odd()), o7 in operands(odd())) {
+        check_emontredc::<1>(&o1)?;
+        check_emontredc::<4>(&o4)?;
+        check_emontredc::<7>(&o7)?;
+    }
+
+    #[test]
+    fn word_divstep59(
+        d in prop_oneof![any::<i64>().prop_map(|d| d >> 2 | 1), (-64..64i64).prop_map(|d| d | 1)],
+        f in word().prop_map(|f| f | 1),
+        g in word(),
+    ) {
+        let mut matrix = [i64::MAX; 4];
+        // SAFETY: the matrix holds four words.
+        let delta = unsafe { routines::raw::word_divstep59(matrix.as_mut_ptr(), d, f, g) };
+        prop_assert_eq!((delta, matrix), divstep59(d, f, g));
     }
 
     #[test]

@@ -1,6 +1,7 @@
 //! Equivalence tests between the fixed-size multiplication routines and `num_bigint::BigUint`.
 #![allow(clippy::unwrap_used, reason = "tests")]
 
+use num_bigint::BigUint;
 use proptest::prelude::*;
 use provasm_test_support::{number, words};
 
@@ -14,7 +15,7 @@ mod routines {
     pub(crate) use provasm_fastmul::x86_64::*;
     use provasm_fastmul::{Adx, x86_64 as fastmul};
 
-    fn cpu() -> Adx {
+    pub(crate) fn cpu() -> Adx {
         Adx::detect().unwrap()
     }
 
@@ -40,6 +41,53 @@ mod routines {
     }
 }
 
+type Reduction = fn(&mut [u64], &[u64], u64) -> u64;
+
+fn emontredc_8n(z: &mut [u64], m: &[u64], w: u64) -> u64 {
+    #[cfg(target_arch = "x86_64")]
+    routines::cpu();
+    let k = u64::try_from(m.len()).unwrap();
+    assert!(k.is_multiple_of(8) && z.len() == 2 * m.len());
+    // SAFETY: `z` holds `2 * k` words, `m` holds `k` words and `k` is a multiple of 8.
+    unsafe { routines::raw::bignum_emontredc_8n(k, z.as_mut_ptr(), m.as_ptr(), w) }
+}
+
+#[cfg(target_arch = "aarch64")]
+fn emontredc_8n_cdiff(z: &mut [u64], m: &[u64], w: u64) -> u64 {
+    let k = u64::try_from(m.len()).unwrap();
+    assert!(k.is_multiple_of(8) && k >= 16 && z.len() == 2 * m.len());
+    let mut precalc = vec![u64::MAX; 3 * m.len() - 12];
+    // SAFETY: `z` holds `2 * k` words, `m` holds `k` words, `k` is a multiple of 8 and at least
+    // 16, and the buffer holds `12 * (k / 4 - 1)` words.
+    unsafe {
+        routines::raw::bignum_emontredc_8n_cdiff(
+            k,
+            z.as_mut_ptr(),
+            m.as_ptr(),
+            w,
+            precalc.as_mut_ptr(),
+        )
+    }
+}
+
+fn negated_inverse(word: u64) -> u64 {
+    let radix = BigUint::from(1u8) << 64;
+    let inverse = BigUint::from(word).modinv(&radix).unwrap();
+    (radix - inverse).to_u64_digits().first().copied().unwrap()
+}
+
+fn reduces(routine: Reduction, z: &[u64], m: &[u64]) -> bool {
+    let radix = BigUint::from(1u8) << (64 * m.len());
+    let mut reduced = z.to_vec();
+    let carry = routine(
+        &mut reduced,
+        m,
+        negated_inverse(m.first().copied().unwrap()),
+    );
+    let (quotient, high) = reduced.split_at(m.len());
+    number(z) + number(quotient) * number(m) == &radix * (&radix * carry + number(high))
+}
+
 fn mul<const N: usize, const M: usize>(
     routine: fn(&mut [u64; M], &[u64; N], &[u64; N]),
     x: &[u64; N],
@@ -60,6 +108,17 @@ fn sqr<const N: usize, const M: usize>(
 }
 
 proptest! {
+    #[test]
+    fn emontredc_8n_of_8_and_16(z8 in words::<16>(), m8 in words::<8>(), z16 in words::<32>(), m16 in words::<16>()) {
+        let (mut m8, mut m16) = (m8, m16);
+        m8[0] |= 1;
+        m16[0] |= 1;
+        prop_assert!(reduces(emontredc_8n, &z8, &m8));
+        prop_assert!(reduces(emontredc_8n, &z16, &m16));
+        #[cfg(target_arch = "aarch64")]
+        prop_assert!(reduces(emontredc_8n_cdiff, &z16, &m16));
+    }
+
     #[test]
     fn mul_4_8(x in words(), y in words()) {
         prop_assert!(mul(routines::bignum_mul_4_8, &x, &y));
