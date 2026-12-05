@@ -39,6 +39,10 @@ pub(crate) struct Regions {
     pub(crate) same_or_disjoint: Vec<(String, String)>,
     /// The hypotheses on arguments of a form not listed above, as the theorem writes them.
     pub(crate) other: Vec<String>,
+    /// The conditions on the values the initial state holds, as the theorem writes them.
+    ///
+    /// The theorem states nothing, memory safety included, for a state not meeting them.
+    pub(crate) values: Vec<String>,
 }
 
 impl Regions {
@@ -80,6 +84,11 @@ impl Regions {
                         self.unread.push(entry);
                     }
                 }
+            }
+        }
+        for condition in value_conditions(statement, &is_argument) {
+            if !self.values.contains(&condition) {
+                self.values.push(condition);
             }
         }
         for hypothesis in hypotheses(statement) {
@@ -202,6 +211,104 @@ fn hypotheses(statement: &str) -> Vec<&str> {
     }
     conjuncts.push(assumed.get(start..).unwrap_or_default().trim());
     conjuncts
+}
+
+/// Splits `text` at each `/\\` outside brackets.
+fn conjuncts(text: &str) -> Vec<&str> {
+    let mut conjuncts = Vec::new();
+    let (mut depth, mut start) = (0usize, 0);
+    for (at, c) in text.char_indices() {
+        match c {
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth = depth.saturating_sub(1),
+            '/' if depth == 0 && text.get(at..).is_some_and(|rest| rest.starts_with("/\\")) => {
+                conjuncts.push(text.get(start..at).unwrap_or_default().trim());
+                start = at + 2;
+            }
+            _ => {}
+        }
+    }
+    conjuncts.push(text.get(start..).unwrap_or_default().trim());
+    conjuncts
+}
+
+/// Returns whether `conjunct` of a precondition only names what the initial state holds.
+fn is_binding(conjunct: &str) -> bool {
+    let mut text = conjunct.trim();
+    while text.starts_with('(') && closing(text) == Some(text.len().saturating_sub(1)) {
+        text = text
+            .get(1..text.len().saturating_sub(1))
+            .unwrap_or_default()
+            .trim();
+    }
+    let text = text.strip_prefix("\\s.").unwrap_or(text).trim();
+    let machine = [
+        "read PC ",
+        "read SP ",
+        "read RSP ",
+        "read RIP ",
+        "read X30 ",
+        "read events ",
+        // The calling conventions clear the direction flag at every call.
+        "read DF ",
+        "read (memory :> bytes64 stackpointer) s = returnaddress",
+        "C_ARGUMENTS ",
+        "WINDOWS_C_ARGUMENTS ",
+        "aligned_bytes_loaded ",
+        "bytes_loaded ",
+    ];
+    if machine.iter().any(|prefix| text.starts_with(prefix)) {
+        return true;
+    }
+    let is_quantified = text.starts_with("forall ") || text.starts_with('!');
+    if let Some((_, inner)) = text.rsplit_once("==>").filter(|_| is_quantified) {
+        return is_binding(inner);
+    }
+    let Some((holder, value)) = text.rsplit_once(" = ") else {
+        return false;
+    };
+    let holder = holder.trim_end();
+    let typed = holder.rfind(" s:").and_then(|at| holder.get(..at + 2));
+    let holder = typed.unwrap_or(holder);
+    let is_state = holder.ends_with(" s") || holder.ends_with(")s");
+    let mut names = value
+        .split(|c: char| c.is_whitespace() || "(),".contains(c))
+        .filter(|name| !name.is_empty() && *name != "num_of_wordlist");
+    let is_name = |name: &str| {
+        let is_variable = name.starts_with(|c: char| c.is_ascii_alphabetic());
+        let is_plain = name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '\'');
+        is_variable && is_plain && !name.contains("word") && name != "MAP"
+    };
+    is_state && names.all(is_name)
+}
+
+/// Returns the conditions `statement` puts on values before the routine runs.
+fn value_conditions(statement: &str, is_argument: &impl Fn(&str) -> bool) -> Vec<String> {
+    let plain = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut conditions = Vec::new();
+    for hypothesis in hypotheses(statement) {
+        let mut words = hypothesis.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
+        let is_about_layout = hypothesis.contains("nonoverlapping")
+            || hypothesis.contains("within_bounds")
+            || hypothesis.contains("aligned")
+            || hypothesis.trim_start().starts_with("LENGTH ");
+        if !is_about_layout && !words.any(is_argument) && !hypothesis.trim().is_empty() {
+            conditions.push(plain(hypothesis));
+        }
+    }
+    let precondition = statement.split_once("ensures").and_then(|(_, after)| {
+        let body = after.get(after.find('(')?..)?;
+        body.get(1..closing(body)?)
+    });
+    for conjunct in conjuncts(precondition.unwrap_or_default()) {
+        let conjunct = plain(conjunct);
+        if !conjunct.is_empty() && !is_binding(&conjunct) {
+            conditions.push(conjunct);
+        }
+    }
+    conditions
 }
 
 /// Returns the argument a region `item` starts at, or an empty name for another address.
@@ -439,6 +546,29 @@ mod tests {
         let regions = read(statement, &["z", "x", "a"]);
         assert_eq!(regions.disjoint, owned(&[("a", "x")]));
         assert!(regions.other.is_empty() && regions.bounds.len() == 1);
+    }
+
+    #[test]
+    fn precondition_naming_the_memory_puts_no_condition_on_values() {
+        let statement = "!z x a pc. nonoverlapping (word pc,8) (z,32) /\\ LENGTH l = 4
+            ==> ensures arm (\\s. aligned_bytes_loaded s (word pc) f_mc /\\ read PC s = word pc /\\
+                C_ARGUMENTS [z; x] s /\\ bignum_from_memory (x,4) s = a /\\
+                read (memory :> bytes(x, 32)) s = num_of_wordlist l /\\
+                (forall i. i < 256 ==> read(memory :> bytes16(word_add x (word(2 * i)))) s = v i))
+              (\\s. a < 5 ==> bignum_from_memory (z,4) s = a)";
+        assert!(read(statement, &["z", "x"]).values.is_empty());
+    }
+
+    #[test]
+    fn bound_on_a_stored_value_and_fixed_contents_are_conditions_on_values() {
+        let statement = "!z x a n pc. a < n
+            ==> ensures arm (\\s. C_ARGUMENTS [z; x] s /\\ bignum_from_memory (x,4) s = a /\\
+                (forall i. i < 256 ==> abs(ival(v i)) <= &8191) /\\
+                wordlist_from_memory(x,4) s = MAP (iword: int -> 16 word) qdata /\\
+                read (memory :> bytes32 (word_add x (word 240))) s = word 14)
+              (\\s. bignum_from_memory (z,4) s = a)";
+        let values = read(statement, &["z", "x"]).values;
+        assert_eq!(values.len(), 4, "{values:?}");
     }
 
     #[test]

@@ -86,7 +86,9 @@ The upstream proofs are written in HOL Light and are about bytes of machine code
   are ordinary Rust code. Tests cover them, proofs do not.
 
 A safe function guarantees the lengths and alignments the theorem asks for, and that no
-output overlaps another argument. It does not check conditions on values, such as a bound
+output overlaps another argument. A routine gets one only if its memory safety is proved for
+every input value: either it has a timing and bounds theorem, or its functional theorem puts
+no condition on the values in the caller's buffers. Otherwise only the raw function exists. It does not check conditions on values, such as a bound
 on coefficients. For seven ML-DSA functions the proof does not cover two inputs that
 overlap. References cannot rule this out, and the documentation of each function carries
 the warning. Outside those conditions the result is unspecified.

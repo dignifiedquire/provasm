@@ -676,6 +676,34 @@ fn apart(proof: &Proof, prototype: &Prototype, supplied: &[usize]) -> Vec<(Strin
         .collect()
 }
 
+/// Returns the conditions on values a caller of a safe function could break without a proof
+/// of memory safety covering the case.
+///
+/// A routine with a timing and bounds theorem is safe for every value. A condition on a table
+/// at one of the `supplied` positions is met by the crate.
+fn unproved(routine: &Routine, supplied: &[usize]) -> Vec<String> {
+    let bounds = routine
+        .theorem
+        .replace("_SUBROUTINE_CORRECT", "_SUBROUTINE_SAFE");
+    if routine.proof.theorems.contains(&bounds) {
+        return Vec::new();
+    }
+    let names = routine.proof.arguments.first();
+    let tables: Vec<&String> = supplied
+        .iter()
+        .filter_map(|position| names?.get(*position))
+        .collect();
+    let is_met = |condition: &&String| {
+        let mut words = condition.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
+        words.any(|word| tables.iter().any(|table| *table == word))
+    };
+    let values = routine.proof.regions.values.iter();
+    values
+        .filter(|condition| !is_met(condition))
+        .cloned()
+        .collect()
+}
+
 /// Returns the safe function for `routine`, or `None` if its types cannot carry the contract.
 fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
     // The AES routines trust the round count and the layout inside the key schedule. A
@@ -791,6 +819,9 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
                 }
             }
         }
+    }
+    if !unproved(routine, &supplied).is_empty() {
+        return None;
     }
     if let Some(feature) = routine.feature {
         params.push(format!("_cpu: {}", feature.token()));
@@ -979,7 +1010,8 @@ fn manifest(
         "- *Notice*: the licence of the source requires the copyright notice to be kept.",
         "- *Rust function*: `safe` if the crate has a safe function whose types carry the",
         "  lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`",
-        "  function exists.",
+        "  function exists. A routine whose theorem limits the values of its inputs is `raw`",
+        "  unless a timing and bounds theorem proves its memory accesses for every value.",
         "- *CPU*: the extension the code needs beyond the base instruction set.\n",
     ];
     let _ = writeln!(text, "{}", columns.join("\n"));

@@ -616,23 +616,6 @@ pub fn bignum_madd<const K: usize, const M: usize, const N: usize>(z: &mut [u64;
     unsafe { raw::bignum_madd(k, z.as_mut_ptr(), m, x.as_ptr(), n, y.as_ptr()) }
 }
 
-/// Add modulo m, z := (x + y) mod m, assuming x and y reduced.
-///
-/// ```text
-/// Inputs x[k], y[k], m[k]; output z[k]
-/// ```
-///
-/// Calls [`raw::bignum_modadd`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
-///
-/// Proof: theorem `BIGNUM_MODADD_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn bignum_modadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
-    #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
-    let k = K as u64;
-    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    unsafe { raw::bignum_modadd(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) }
-}
-
 /// Double modulo m, z := (2 \* x) mod m, assuming x reduced.
 ///
 /// ```text
@@ -734,23 +717,6 @@ pub fn bignum_modoptneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K], 
     let k = K as u64;
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_modoptneg(k, z.as_mut_ptr(), p, x.as_ptr(), m.as_ptr()) }
-}
-
-/// Subtract modulo m, z := (x - y) mod m, assuming x and y reduced.
-///
-/// ```text
-/// Inputs x[k], y[k], m[k]; output z[k]
-/// ```
-///
-/// Calls [`raw::bignum_modsub`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
-///
-/// Proof: theorem `BIGNUM_MODSUB_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn bignum_modsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
-    #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
-    let k = K as u64;
-    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    unsafe { raw::bignum_modsub(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) }
 }
 
 /// Compute "montification" constant z := 2^{128k} mod m.

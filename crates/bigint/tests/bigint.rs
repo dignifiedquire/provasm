@@ -236,9 +236,12 @@ fn check_modadd_and_modsub<const K: usize>((m, _, (x, y)): &Operands<K>) -> Outc
     let n = number(m);
     let (a, b) = (number(x), number(y));
     let mut z = [u64::MAX; K];
-    routines::bignum_modadd(&mut z, x, y, m);
+    let k = u64::try_from(K).map_err(|error| TestCaseError::fail(error.to_string()))?;
+    // SAFETY: the four arrays hold `k` words each, and the operands are below the modulus.
+    unsafe { routines::raw::bignum_modadd(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) };
     prop_assert_eq!(number(&z), (&a + &b) % &n);
-    routines::bignum_modsub(&mut z, x, y, m);
+    // SAFETY: the four arrays hold `k` words each, and the operands are below the modulus.
+    unsafe { routines::raw::bignum_modsub(k, z.as_mut_ptr(), x.as_ptr(), y.as_ptr(), m.as_ptr()) };
     prop_assert_eq!(number(&z), (&a + &n - &b) % &n);
     routines::bignum_moddouble(&mut z, x, m);
     prop_assert_eq!(number(&z), &a * 2u8 % &n);

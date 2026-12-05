@@ -92,72 +92,6 @@ pub fn mldsa_decompose_88(a1: &mut Aligned32<[i32; 256]>, a0: &mut Aligned32<[i3
     unsafe { raw::mldsa_decompose_88(a1.0.as_mut_ptr(), a0.0.as_mut_ptr()) }
 }
 
-/// Inverse number-theoretic transform for ML-DSA.
-///
-/// ```text
-/// Input a[256], zetas[624] (signed 32-bit words); output a[256] (signed 32-bit words)
-///
-/// The transform is in-place with input and output a[256]. Computes the inverse
-/// NTT of a polynomial in place, transforming from NTT representation to coefficient
-/// representation. The input polynomial a is a 256-element array of signed 32-bit
-/// integers representing coefficients in NTT domain, with each coefficient bounded
-/// by |a[i]| < Q. The zetas parameter points to precomputed twiddle factors
-/// (roots of unity and their Montgomery inverses) required for the inverse NTT
-/// computation.
-///
-/// The output polynomial is in coefficient representation (normal order) with
-/// coefficients in Montgomery form, each bounded by |a[i]| < Q.
-/// The inverse NTT includes the division by 256 (the transform size) and maps the
-/// result to Montgomery domain via multiplication by 2^32/256 = 2^24.
-///
-/// The implementation uses Montgomery arithmetic for efficient modular reduction
-/// modulo Q = 8380417, maintaining constant-time execution for side-channel
-/// resistance. The transform operates in the ring R_Q = Z_Q[x]/(x^256 + 1).
-/// ```
-///
-/// Calls [`raw::mldsa_intt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
-///
-/// Proof: theorem `MLDSA_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mldsa_intt(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `tables::MLDSA_COMPLETE_QDATA` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_intt(a.0.as_mut_ptr(), tables::MLDSA_COMPLETE_QDATA.0.as_ptr()) }
-}
-
-/// Forward number-theoretic transform for ML-DSA.
-///
-/// ```text
-/// Input a[256], zetas[624] (signed 32-bit words); output a[256] (signed 32-bit words)
-///
-/// The transform is in-place with input and output a[256], with the output
-/// in bitreversed order. Computes the forward NTT of a polynomial in place,
-/// transforming from coefficient representation to NTT representation. The input
-/// polynomial a is a 256-element array of signed 32-bit integers representing
-/// coefficients in normal order, assumed to be coefficient-wise bound by MLDSA_Q
-/// (8380417) in absolute value. The zetas parameter points to precomputed twiddle
-/// factors (roots of unity and their Montgomery inverses) required for the NTT
-/// computation. The output polynomial is in bitreversed order and coefficient-wise
-/// bound by 42035261 (just over 5*Q) in absolute value. Output coefficients are
-/// congruent to the mathematical NTT result modulo Q but are not fully reduced.
-///
-/// The implementation uses Montgomery arithmetic for efficient modular reduction
-/// modulo Q = 8380417, maintaining constant-time execution for side-channel
-/// resistance. The transform operates in the ring R_Q = Z_Q[x]/(x^256 + 1).
-/// ```
-///
-/// Calls [`raw::mldsa_ntt`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
-///
-/// Proof: theorem `MLDSA_NTT_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mldsa_ntt(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `tables::MLDSA_COMPLETE_QDATA` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_ntt(a.0.as_mut_ptr(), tables::MLDSA_COMPLETE_QDATA.0.as_ptr()) }
-}
-
 /// NTT unpack for ML-DSA (rearrange coefficients from bitreversed to standard order).
 ///
 /// ```text
@@ -420,34 +354,6 @@ pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 640], _
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
     unsafe { raw::mldsa_polyz_unpack_19_x86(r.0.as_mut_ptr(), b.as_ptr()) }
-}
-
-/// Canonical reduction of polynomial coefficients for ML-DSA.
-///
-/// ```text
-/// Result is centered, -6283009 <= r <= 6283008, and congruent mod 8380417
-/// Assumes each coefficient is <= 0x7fbfffff (else the reduction overflows)
-/// Input a[256] (signed 32-bit words); output a[256] (signed 32-bit words)
-///
-/// This reduces each element of the 256-element array of 32-bit signed
-/// integers modulo 8380417 with the result being centered around zero,
-/// specifically -6283009 <= r <= 6283008, in-place.
-///
-/// Each input coefficient must satisfy a <= 0x7fbfffff (2143289343); this
-/// rules out the top 0x400000 positive values, for which the internal
-/// "+ 4194304" rounding step would overflow a signed 32-bit word and give
-/// an incorrect (non-congruent) result. Every input in the standard ML-DSA
-/// coefficient range comfortably satisfies this.
-/// ```
-///
-/// Calls [`raw::mldsa_reduce`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
-///
-/// Proof: theorem `MLDSA_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mldsa_reduce(a: &mut Aligned32<[i32; 256]>, _cpu: Avx2) {
-    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mldsa_reduce(a.0.as_mut_ptr()) }
 }
 
 /// Uniform rejection sampling for ML-DSA: extract 23-bit coefficients from.

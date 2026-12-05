@@ -123,11 +123,19 @@ mod routines {
     }
 
     pub(crate) fn ntt(a: &mut Polynomial) {
-        mldsa::mldsa_ntt(a, cpu());
+        let _ = cpu();
+        let table = mldsa::tables::MLDSA_COMPLETE_QDATA.0.as_ptr();
+        // SAFETY: the polynomial is aligned and within the input bound, the table is the
+        // crate's, and the CPU has the extension.
+        unsafe { mldsa::raw::mldsa_ntt(a.0.as_mut_ptr(), table) };
     }
 
     pub(crate) fn intt(a: &mut Polynomial) {
-        mldsa::mldsa_intt(a, cpu());
+        let _ = cpu();
+        let table = mldsa::tables::MLDSA_COMPLETE_QDATA.0.as_ptr();
+        // SAFETY: the polynomial is aligned and within the input bound, the table is the
+        // crate's, and the CPU has the extension.
+        unsafe { mldsa::raw::mldsa_intt(a.0.as_mut_ptr(), table) };
     }
 
     pub(crate) fn caddq(a: &mut Polynomial) {
@@ -195,7 +203,10 @@ mod routines {
     }
 
     pub(crate) fn reduce(a: &mut Polynomial) {
-        mldsa::mldsa_reduce(a, cpu());
+        let _ = cpu();
+        // SAFETY: the polynomial is aligned and within the input bound, and the CPU has the
+        // extension.
+        unsafe { mldsa::raw::mldsa_reduce(a.0.as_mut_ptr()) };
     }
 
     pub(crate) fn nttunpack(a: &mut Polynomial) {

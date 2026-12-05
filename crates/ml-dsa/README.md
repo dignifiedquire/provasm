@@ -11,7 +11,7 @@ The status is experimental, and the interface will change.
 | Architecture | Routines | Safe function | Timing and bounds proof |
 |---|---|---|---|
 | `aarch64` | 17 | 17 | 17 |
-| `x86_64` | 19 | 19 | 16 |
+| `x86_64` | 19 | 16 | 16 |
 
 [`MANIFEST.md`](MANIFEST.md) lists every routine with its proof status.
 

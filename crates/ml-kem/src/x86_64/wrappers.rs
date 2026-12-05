@@ -170,28 +170,6 @@ pub fn mlkem_mulcache_compute_x86(x: &mut Aligned32<[i16; 128]>, a: &Aligned32<[
     unsafe { raw::mlkem_mulcache_compute_x86(x.0.as_mut_ptr(), a.0.as_ptr(), tables::QDATA_FULL.0.as_ptr()) }
 }
 
-/// Forward number-theoretic transform from ML-KEM x86 implementation.
-///
-/// ```text
-/// Input a[256] (signed 16-bit words), qdata[624]; output a[256] (signed 16-bit words)
-///
-/// The transform is in-place with input and output a[256], with the output
-/// in bitreversed order. The second parameter is expected to point to a
-/// table of constants whose definitions can be found in the mlkem-native
-/// repo or our "tests/test.c".
-/// ```
-///
-/// Calls [`raw::mlkem_ntt_x86`]. The argument types guarantee the lengths and alignments it requires.
-/// Conditions on values are not checked. The result is unspecified if one does not hold.
-///
-/// Proof: theorem `MLKEM_NTT_SUBROUTINE_CORRECT` of s2n-bignum.
-pub fn mlkem_ntt_x86(a: &mut Aligned32<[i16; 256]>, _cpu: Avx2) {
-    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    // `tables::QDATA_FULL` holds the constants.
-    // `_cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    unsafe { raw::mlkem_ntt_x86(a.0.as_mut_ptr(), tables::QDATA_FULL.0.as_ptr()) }
-}
-
 /// Canonical modular reduction of polynomial coefficients for ML-KEM.
 ///
 /// ```text

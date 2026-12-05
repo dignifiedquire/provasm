@@ -17,7 +17,8 @@ Columns:
 - *Notice*: the licence of the source requires the copyright notice to be kept.
 - *Rust function*: `safe` if the crate has a safe function whose types carry the
   lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`
-  function exists.
+  function exists. A routine whose theorem limits the values of its inputs is `raw`
+  unless a timing and bounds theorem proves its memory accesses for every value.
 - *CPU*: the extension the code needs beyond the base instruction set.
 
 | Architecture | Routine | Functional proof | Timing and bounds proof | Variable time | Bytes | Notice | Rust function | CPU |
@@ -38,7 +39,7 @@ Columns:
 | x86_64 | `mlkem_frombytes` | yes | no | no | 823 listed | yes | safe | Avx2 |
 | x86_64 | `mlkem_intt_x86` | no | no | no | 3346 listed | yes | safe | Avx2 |
 | x86_64 | `mlkem_mulcache_compute_x86` | yes | no | no | 328 listed | yes | safe | Avx2 |
-| x86_64 | `mlkem_ntt_x86` | no | no | no | 3074 listed | yes | safe | Avx2 |
+| x86_64 | `mlkem_ntt_x86` | no | no | no | 3074 listed | yes | raw | Avx2 |
 | x86_64 | `mlkem_reduce` | yes | yes | no | 859 listed | yes | safe | Avx2 |
 | x86_64 | `mlkem_rej_uniform_variable_time` | yes | yes | yes | 260 listed | yes | safe | Avx2 |
 | x86_64 | `mlkem_tobytes` | yes | no | no | 769 listed | yes | safe | Avx2 |

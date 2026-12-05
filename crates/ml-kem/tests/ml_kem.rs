@@ -115,7 +115,11 @@ mod routines {
     }
 
     pub(crate) fn ntt(a: &mut Polynomial) {
-        mlkem::mlkem_ntt_x86(a, cpu());
+        let _ = cpu();
+        let table = mlkem::tables::QDATA_FULL.0.as_ptr();
+        // SAFETY: the polynomial is aligned and within the input bound, the table is the
+        // crate's, and the CPU has the extension.
+        unsafe { mlkem::raw::mlkem_ntt_x86(a.0.as_mut_ptr(), table) };
     }
 
     pub(crate) fn intt(a: &mut Polynomial) {

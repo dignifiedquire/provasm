@@ -17,7 +17,8 @@ Columns:
 - *Notice*: the licence of the source requires the copyright notice to be kept.
 - *Rust function*: `safe` if the crate has a safe function whose types carry the
   lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`
-  function exists.
+  function exists. A routine whose theorem limits the values of its inputs is `raw`
+  unless a timing and bounds theorem proves its memory accesses for every value.
 - *CPU*: the extension the code needs beyond the base instruction set.
 
 | Architecture | Routine | Functional proof | Timing and bounds proof | Variable time | Bytes | Notice | Rust function | CPU |
@@ -58,13 +59,13 @@ Columns:
 | aarch64 | `bignum_le` | yes | no | no | 136 listed | no | safe |  |
 | aarch64 | `bignum_lt` | yes | no | no | 136 listed | no | safe |  |
 | aarch64 | `bignum_madd` | yes | no | no | 148 listed | no | safe |  |
-| aarch64 | `bignum_modadd` | yes | no | no | 128 listed | no | safe |  |
+| aarch64 | `bignum_modadd` | yes | no | no | 128 listed | no | raw |  |
 | aarch64 | `bignum_moddouble` | yes | no | no | 104 listed | no | safe |  |
 | aarch64 | `bignum_modexp` | yes | no | no | 1668 listed | no | safe |  |
 | aarch64 | `bignum_modifier` | yes | no | no | 972 listed | no | safe |  |
 | aarch64 | `bignum_modinv` | yes | no | no | 1260 listed | no | safe |  |
 | aarch64 | `bignum_modoptneg` | yes | no | no | 96 listed | no | safe |  |
-| aarch64 | `bignum_modsub` | yes | no | no | 88 listed | no | safe |  |
+| aarch64 | `bignum_modsub` | yes | no | no | 88 listed | no | raw |  |
 | aarch64 | `bignum_montifier` | yes | no | no | 972 listed | no | safe |  |
 | aarch64 | `bignum_montmul` | yes | no | no | 336 listed | no | safe |  |
 | aarch64 | `bignum_montredc` | yes | no | no | 340 listed | no | raw |  |
@@ -129,13 +130,13 @@ Columns:
 | x86_64 | `bignum_le` | yes | no | no | 112 listed | no | safe |  |
 | x86_64 | `bignum_lt` | yes | no | no | 112 listed | no | safe |  |
 | x86_64 | `bignum_madd` | yes | no | no | 147 listed | no | safe |  |
-| x86_64 | `bignum_modadd` | yes | no | no | 100 listed | no | safe |  |
+| x86_64 | `bignum_modadd` | yes | no | no | 100 listed | no | raw |  |
 | x86_64 | `bignum_moddouble` | yes | no | no | 95 listed | no | safe |  |
 | x86_64 | `bignum_modexp` | yes | no | no | 1813 listed | no | safe |  |
 | x86_64 | `bignum_modifier` | yes | no | no | 962 listed | no | safe |  |
 | x86_64 | `bignum_modinv` | yes | no | no | 1364 listed | no | safe |  |
 | x86_64 | `bignum_modoptneg` | yes | no | no | 83 listed | no | safe |  |
-| x86_64 | `bignum_modsub` | yes | no | no | 70 listed | no | safe |  |
+| x86_64 | `bignum_modsub` | yes | no | no | 70 listed | no | raw |  |
 | x86_64 | `bignum_montifier` | yes | no | no | 963 listed | no | safe |  |
 | x86_64 | `bignum_montmul` | yes | no | no | 380 listed | no | safe |  |
 | x86_64 | `bignum_montredc` | yes | no | no | 385 listed | no | raw |  |

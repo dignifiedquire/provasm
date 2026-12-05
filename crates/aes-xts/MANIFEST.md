@@ -17,7 +17,8 @@ Columns:
 - *Notice*: the licence of the source requires the copyright notice to be kept.
 - *Rust function*: `safe` if the crate has a safe function whose types carry the
   lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`
-  function exists.
+  function exists. A routine whose theorem limits the values of its inputs is `raw`
+  unless a timing and bounds theorem proves its memory accesses for every value.
 - *CPU*: the extension the code needs beyond the base instruction set.
 
 | Architecture | Routine | Functional proof | Timing and bounds proof | Variable time | Bytes | Notice | Rust function | CPU |

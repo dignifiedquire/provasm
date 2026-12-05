@@ -17,7 +17,8 @@ Columns:
 - *Notice*: the licence of the source requires the copyright notice to be kept.
 - *Rust function*: `safe` if the crate has a safe function whose types carry the
   lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`
-  function exists.
+  function exists. A routine whose theorem limits the values of its inputs is `raw`
+  unless a timing and bounds theorem proves its memory accesses for every value.
 - *CPU*: the extension the code needs beyond the base instruction set.
 
 | Architecture | Routine | Functional proof | Timing and bounds proof | Variable time | Bytes | Notice | Rust function | CPU |
@@ -43,8 +44,8 @@ Columns:
 | x86_64 | `mldsa_chknorm` | yes | yes | no | 562 listed | yes | safe | Avx2 |
 | x86_64 | `mldsa_decompose_32` | yes | yes | no | 2148 listed | yes | safe | Avx2 |
 | x86_64 | `mldsa_decompose_88` | yes | yes | no | 2148 listed | yes | safe | Avx2 |
-| x86_64 | `mldsa_intt` | yes | no | no | 12093 listed | yes | safe | Avx2 |
-| x86_64 | `mldsa_ntt` | yes | no | no | 12413 listed | yes | safe | Avx2 |
+| x86_64 | `mldsa_intt` | yes | no | no | 12093 listed | yes | raw | Avx2 |
+| x86_64 | `mldsa_ntt` | yes | no | no | 12413 listed | yes | raw | Avx2 |
 | x86_64 | `mldsa_nttunpack` | yes | yes | no | 1175 listed | yes | safe | Avx2 |
 | x86_64 | `mldsa_pointwise_x86` | yes | yes | no | 413 listed | yes | safe | Avx2 |
 | x86_64 | `mldsa_pointwise_acc_l4_x86` | yes | yes | no | 470 listed | yes | safe | Avx2 |
@@ -54,7 +55,7 @@ Columns:
 | x86_64 | `mldsa_poly_use_hint_88` | yes | yes | no | 226 listed | yes | safe | Avx2 |
 | x86_64 | `mldsa_polyz_unpack_17_x86` | yes | yes | no | 1615 listed | yes | safe | Avx2 |
 | x86_64 | `mldsa_polyz_unpack_19_x86` | yes | yes | no | 1618 listed | yes | safe | Avx2 |
-| x86_64 | `mldsa_reduce` | yes | no | no | 1159 listed | yes | safe | Avx2 |
+| x86_64 | `mldsa_reduce` | yes | no | no | 1159 listed | yes | raw | Avx2 |
 | x86_64 | `mldsa_rej_uniform_variable_time_x86` | yes | yes | yes | 247 listed | yes | safe | Avx2 |
 | x86_64 | `mldsa_rej_uniform_eta2_variable_time_x86` | yes | yes | yes | 547 listed | yes | safe | Avx2 |
 | x86_64 | `mldsa_rej_uniform_eta4_variable_time_x86` | yes | yes | yes | 407 listed | yes | safe | Avx2 |
