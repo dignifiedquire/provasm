@@ -99,6 +99,24 @@ test "$count" -gt 0 || { echo "no vendored NIST test vectors found" >&2; exit 1;
 echo "$count vendored NIST files match their checksums"
 '''
 
+[tasks.sources-check]
+description = "Check the vendored source files against the checksums in their README"
+script = '''
+set -eu
+count=0
+for dir in thirdparty/hacl-packages thirdparty/linux; do
+    readme=$dir/README.md
+    for file in $(find "$dir" -type f ! -name README.md | sort); do
+        name=${file#"$dir"/}
+        sum=$(shasum -a 256 "$file" | cut -d " " -f 1)
+        grep -F "\`$name\`" "$readme" | grep -q "$sum" || { echo "$readme does not list $sum for $name" >&2; exit 1; }
+        count=$((count + 1))
+    done
+done
+test "$count" -eq 7 || { echo "expected 7 vendored source files, found $count" >&2; exit 1; }
+echo "$count vendored source files match their checksums"
+'''
+
 [tasks.routines-tested]
 description = "Check that a test file calls every routine the manifests list"
 script = '''
