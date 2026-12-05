@@ -165,6 +165,7 @@ fn functions(data: &[u8]) -> Result<HashMap<String, Function>> {
 /// Assembles the upstream source of `routine` and returns the code from its entry label.
 ///
 /// The proof of such a routine loads its code from the object file the upstream build makes.
+/// The assembler is clang, or the cross compiler in the variable `REFERENCE_CC`.
 fn reference(workspace: &Path, routine: &Routine) -> Result<Vec<u8>> {
     let source = routine.source();
     let checkout = workspace.join("thirdparty").join("s2n-bignum");
@@ -175,16 +176,21 @@ fn reference(workspace: &Path, routine: &Routine) -> Result<Vec<u8>> {
     };
     fs::create_dir_all(&dir).map_err(io(&dir))?;
     let object = dir.join(format!("{}-{}.o", routine.arch.module(), routine.stem));
-    let flags: &[&str] = match routine.arch {
-        Arch::Aarch64 => &[
+    let (target, extensions): (&str, &[&str]) = match routine.arch {
+        Arch::Aarch64 => (
             "--target=aarch64-unknown-linux-gnu",
-            "-march=armv8.2-a+sha3",
-        ],
-        Arch::X86_64 => &["--target=x86_64-unknown-linux-gnu"],
+            &["-march=armv8.2-a+sha3"],
+        ),
+        Arch::X86_64 => ("--target=x86_64-unknown-linux-gnu", &[]),
     };
-    let compiler = std::env::var("CC").unwrap_or_else(|_| "clang".to_owned());
+    // A cross compiler named in REFERENCE_CC has its target built in, clang takes a flag.
+    let (compiler, target) = match std::env::var("REFERENCE_CC") {
+        Ok(compiler) => (compiler, None),
+        Err(_) => ("clang".to_owned(), Some(target)),
+    };
     let status = Command::new(&compiler)
-        .args(flags)
+        .args(target)
+        .args(extensions)
         .arg("-c")
         .arg("-I")
         .arg(checkout.join("include"))

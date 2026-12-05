@@ -30,7 +30,7 @@ The status is experimental, and the interface will change.
 The upstream proofs are written in HOL Light and are about bytes of machine code. A checker
 in the repository confirms that the compiler emits those bytes for every routine. Where a
 proof loads its bytes from an object file, the checker assembles the upstream source and
-compares with that; the manifest marks these routines. Every routine has a theorem stating
+compares with that. The manifest marks these routines. Every routine has a theorem stating
 its result; the table above counts those with a theorem stating constant time and memory
 safety as well.
 

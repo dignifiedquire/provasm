@@ -939,8 +939,9 @@ fn manifest(
         "- *Bytes*: where the proved machine code comes from. A routine with the bytes of",
         "  another is a second label at the same address. Relocated code refers to a table",
         "  of the crate, and its theorem holds for any address of the table within reach.",
-        "  Bytes from the object file are not in the proof file; the checker assembles the",
-        "  upstream source with clang and compares the built code with the result.",
+        "  Bytes from the object file are not in the proof file. The checker assembles the",
+        "  upstream source with clang and with the GNU assembler, and compares the built code",
+        "  with each result.",
         "- *Notice*: the licence of the source requires the copyright notice to be kept.",
         "- *Rust function*: `safe` if the crate has a safe function whose types carry the",
         "  lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`",
@@ -1023,7 +1024,7 @@ const README_REST: &str = "
 The upstream proofs are written in HOL Light and are about bytes of machine code. A checker
 in the repository confirms that the compiler emits those bytes for every routine. Where a
 proof loads its bytes from an object file, the checker assembles the upstream source and
-compares with that; the manifest marks these routines. Every routine has a theorem stating
+compares with that. The manifest marks these routines. Every routine has a theorem stating
 its result; the table above counts those with a theorem stating constant time and memory
 safety as well.
 

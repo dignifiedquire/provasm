@@ -71,9 +71,9 @@ The upstream proofs are written in HOL Light and are about bytes of machine code
 - **Table addresses.** Fourteen `provasm-curve25519` routines refer to a table by address. Their
   theorems hold for any address the instruction can reach, and the linker fails otherwise.
 - **Object files.** Thirteen aarch64 proofs load their bytes from the object file the
-  upstream build makes. The checker assembles the upstream source with clang and compares
-  the built code with the result. Both assemblers are LLVM's, so for these routines the
-  check covers the translation into Rust, not the assembler.
+  upstream build makes. The checker assembles the upstream source and compares the built
+  code with the result. It uses clang by default and the cross compiler in `REFERENCE_CC`
+  if set. CI runs both clang and the GNU assembler, the one the upstream build uses.
 - **Not covered.** The safe functions, the tables as Rust statics, and the CPU detection
   are ordinary Rust code. Tests cover them, proofs do not.
 

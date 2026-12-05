@@ -11,8 +11,9 @@ Columns:
 - *Bytes*: where the proved machine code comes from. A routine with the bytes of
   another is a second label at the same address. Relocated code refers to a table
   of the crate, and its theorem holds for any address of the table within reach.
-  Bytes from the object file are not in the proof file; the checker assembles the
-  upstream source with clang and compares the built code with the result.
+  Bytes from the object file are not in the proof file. The checker assembles the
+  upstream source with clang and with the GNU assembler, and compares the built code
+  with each result.
 - *Notice*: the licence of the source requires the copyright notice to be kept.
 - *Rust function*: `safe` if the crate has a safe function whose types carry the
   lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`
