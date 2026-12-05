@@ -1,4 +1,4 @@
-//! AES-GCM routines against independent crates and the Wycheproof vectors.
+//! AES-GCM routines against independent crates and the Wycheproof and NIST vectors.
 #![cfg(target_arch = "aarch64")]
 #![allow(clippy::unwrap_used, reason = "tests")]
 #![allow(
@@ -7,7 +7,7 @@
 )]
 
 use core::array;
-use std::sync::LazyLock;
+use std::{collections::HashMap, sync::LazyLock};
 
 use aes::{
     Aes128, Aes256,
@@ -356,6 +356,68 @@ fn check_wycheproof<C: Cipher>(key_bits: u64) -> (usize, usize) {
     (valid, invalid)
 }
 
+fn records(file: &str) -> Vec<HashMap<&str, &str>> {
+    let mut group = HashMap::new();
+    let mut records: Vec<HashMap<&str, &str>> = Vec::new();
+    for line in file.lines().map(str::trim) {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some(header) = line.strip_prefix('[') {
+            let (name, value) = header.strip_suffix(']').unwrap().split_once(" = ").unwrap();
+            group.insert(name, value);
+        } else if line == "FAIL" {
+            records.last_mut().unwrap().insert(line, "");
+        } else {
+            let (name, value) = line.split_once(" =").unwrap();
+            if name == "Count" {
+                records.push(group.clone());
+            }
+            records.last_mut().unwrap().insert(name, value.trim());
+        }
+    }
+    records
+}
+
+fn check_nist<C: Cipher>(file: &str) -> (usize, usize, usize) {
+    let (mut encrypted, mut decrypted, mut rejected) = (0, 0, 0);
+    for record in records(file) {
+        let number = |name| record[name].parse::<u64>().unwrap();
+        if number("IVlen") != 96 || number("PTlen") % 128 != 0 {
+            continue;
+        }
+        let bytes = |name| hex::decode(record[name]).unwrap();
+        let [key, iv, aad, ct, tag] = ["Key", "IV", "AAD", "CT", "Tag"].map(bytes);
+        assert_eq!(bits(key.len()), number("Keylen"), "{record:?}");
+        assert_eq!(bits(aad.len()), number("AADlen"), "{record:?}");
+        assert_eq!(bits(ct.len()), number("PTlen"), "{record:?}");
+        assert_eq!(bits(tag.len()), number("Taglen"), "{record:?}");
+        let key = Key::<C>::try_from(&key[..]).unwrap();
+        let nonce = iv.try_into().unwrap();
+        let (output, decrypt_tag) = gcm::<C>(Direction::Decrypt, &key, nonce, &aad, &ct);
+        if record.contains_key("FAIL") {
+            assert_ne!(&decrypt_tag[..tag.len()], &tag[..], "{record:?}");
+            rejected += 1;
+            continue;
+        }
+        let pt = bytes("PT");
+        assert_eq!(
+            (output, &decrypt_tag[..tag.len()]),
+            (pt.clone(), &tag[..]),
+            "{record:?}"
+        );
+        decrypted += 1;
+        let (output, encrypt_tag) = gcm::<C>(Direction::Encrypt, &key, nonce, &aad, &pt);
+        assert_eq!(
+            (output, &encrypt_tag[..tag.len()]),
+            (ct, &tag[..]),
+            "{record:?}"
+        );
+        encrypted += 1;
+    }
+    (encrypted, decrypted, rejected)
+}
+
 fn blocks() -> impl Strategy<Value = Vec<u8>> {
     (0..=18usize).prop_flat_map(|count| vec(any::<u8>(), count * BLOCK))
 }
@@ -392,6 +454,18 @@ fn aes128_gcm_computes_the_wycheproof_vectors() {
 #[test]
 fn aes256_gcm_computes_the_wycheproof_vectors() {
     assert_eq!(check_wycheproof::<Aes256>(256), (9, 27));
+}
+
+#[test]
+fn aes128_gcm_computes_the_nist_vectors() {
+    let file = include_str!("vectors/nist/gcmDecrypt128.rsp");
+    assert_eq!(check_nist::<Aes128>(file), (752, 752, 823));
+}
+
+#[test]
+fn aes256_gcm_computes_the_nist_vectors() {
+    let file = include_str!("vectors/nist/gcmDecrypt256.rsp");
+    assert_eq!(check_nist::<Aes256>(file), (793, 793, 782));
 }
 
 proptest! {

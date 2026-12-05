@@ -64,12 +64,13 @@ args = [
 ]
 
 [tasks.vectors-check]
-description = "Check the vendored test vectors against the pinned Wycheproof submodule"
+description = "Check the vendored test vectors against the pinned Wycheproof submodule and the NIST checksums"
 script = '''
 set -eu
 source=thirdparty/wycheproof
 count=0
 for file in crates/*/tests/vectors/*; do
+    test -d "$file" && continue
     name=$(basename "$file")
     readme=$(dirname "$file")/README.md
     case "$name" in
@@ -86,4 +87,14 @@ for file in crates/*/tests/vectors/*; do
 done
 test "$count" -gt 0 || { echo "no vendored test vectors found" >&2; exit 1; }
 echo "$count vendored files match $source"
+count=0
+for file in crates/*/tests/vectors/nist/*; do
+    name=$(basename "$file")
+    readme=$(dirname "$(dirname "$file")")/README.md
+    sum=$(shasum -a 256 "$file" | cut -d " " -f 1)
+    grep -F "$name" "$readme" | grep -q "$sum" || { echo "$readme does not list $sum for $name" >&2; exit 1; }
+    count=$((count + 1))
+done
+test "$count" -gt 0 || { echo "no vendored NIST test vectors found" >&2; exit 1; }
+echo "$count vendored NIST files match their checksums"
 '''

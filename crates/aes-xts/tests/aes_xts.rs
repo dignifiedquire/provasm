@@ -1,4 +1,4 @@
-//! AES-XTS routines against the `xts-mode` crate and the Wycheproof vectors.
+//! AES-XTS routines against the `xts-mode` crate and the Wycheproof and NIST vectors.
 #![cfg(target_arch = "aarch64")]
 #![allow(clippy::unwrap_used, reason = "tests")]
 #![allow(
@@ -7,7 +7,7 @@
 )]
 
 use core::array;
-use std::sync::LazyLock;
+use std::{collections::HashMap, sync::LazyLock};
 
 use aes::{Aes256, cipher::KeyInit};
 use proptest::{collection::vec, prelude::*};
@@ -156,6 +156,24 @@ fn field(test: &Value, name: &str) -> Vec<u8> {
     hex::decode(test[name].as_str().unwrap()).unwrap()
 }
 
+fn records(file: &str) -> Vec<HashMap<&str, &str>> {
+    let mut records: Vec<HashMap<&str, &str>> = Vec::new();
+    for line in file.lines().map(str::trim) {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if line == "[ENCRYPT]" || line == "[DECRYPT]" {
+            continue;
+        }
+        let (name, value) = line.split_once(" = ").unwrap();
+        if name == "COUNT" {
+            records.push(HashMap::new());
+        }
+        records.last_mut().unwrap().insert(name, value);
+    }
+    records
+}
+
 fn input() -> impl Strategy<Value = Vec<u8>> {
     let len = prop_oneof![
         1 => Just(BLOCK),
@@ -207,6 +225,32 @@ fn aes256_xts_computes_the_wycheproof_vectors() {
         }
     }
     assert_eq!(count, 41);
+}
+
+#[test]
+fn aes256_xts_computes_the_nist_vectors() {
+    let mut count = 0;
+    for record in records(include_str!("vectors/nist/XTSGenAES256.rsp")) {
+        let len_bits = record["DataUnitLen"].parse::<usize>().unwrap();
+        if len_bits % 8 != 0 {
+            continue;
+        }
+        let [key, iv, pt, ct] =
+            ["Key", "i", "PT", "CT"].map(|name| hex::decode(record[name]).unwrap());
+        assert_eq!(pt.len() * 8, len_bits, "{record:?}");
+        let (key1, key2) = key.split_at(32);
+        let mut case = Case {
+            key1: key1.try_into().unwrap(),
+            key2: key2.try_into().unwrap(),
+            iv: iv.try_into().unwrap(),
+            input: pt.clone(),
+        };
+        assert_eq!(run(Direction::Encrypt, &case), ct, "{record:?}");
+        case.input = ct;
+        assert_eq!(run(Direction::Decrypt, &case), pt, "{record:?}");
+        count += 1;
+    }
+    assert_eq!(count, 600);
 }
 
 #[test]
