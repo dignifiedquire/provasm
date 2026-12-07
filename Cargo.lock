@@ -744,6 +744,7 @@ version = "0.0.0"
 dependencies = [
  "proptest",
  "provasm-core",
+ "provasm-test-support",
 ]
 
 [[package]]
@@ -752,6 +753,7 @@ version = "0.0.0"
 dependencies = [
  "proptest",
  "provasm-core",
+ "provasm-test-support",
 ]
 
 [[package]]
@@ -799,12 +801,14 @@ name = "provasm-test-support"
 version = "0.0.0"
 dependencies = [
  "k256",
+ "libc",
  "num-bigint",
  "p256",
  "p384",
  "p521",
  "primeorder",
  "proptest",
+ "provasm-core",
  "sm2",
 ]
 

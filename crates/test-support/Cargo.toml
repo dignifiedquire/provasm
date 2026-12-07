@@ -10,6 +10,10 @@ readme = "README.md"
 [dependencies]
 num-bigint = "0.4"
 proptest = "1.11"
+provasm-core = { version = "0.0.0", path = "../core" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 k256 = { version = "0.14", default-features = false, features = ["arithmetic"] }

@@ -8,6 +8,7 @@ use crate::{
     gas,
     header::{Prototype, Type},
     proof::{Code, Proof},
+    reads,
     regions::Relation,
     source::{self, Arch, Exclusion, FAMILIES, Feature, License, Routine},
     tables::Table,
@@ -829,7 +830,21 @@ fn unproved(routine: &Routine, supplied: &[usize]) -> Vec<String> {
 }
 
 /// Returns the safe function for `routine`, or `None` if its types cannot carry the contract.
-fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
+/// A safe function, with what a test needs to call it.
+#[derive(Debug)]
+pub(crate) struct Wrapper {
+    pub(crate) text: String,
+    pub(crate) name: String,
+    /// The const parameters, in order.
+    pub(crate) generics: Vec<String>,
+    /// The parameters as written, each a name and a type.
+    pub(crate) params: Vec<String>,
+    pub(crate) has_result: bool,
+    /// The multiple and the minimum of the length of a byte buffer, if the function takes one.
+    pub(crate) buffer: Option<(u64, u64)>,
+}
+
+fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<Wrapper> {
     let name = routine.name();
     let mut params = Vec::new();
     let mut arguments = Vec::new();
@@ -993,16 +1008,17 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
     if !result.is_empty() {
         let _ = writeln!(text, "#[must_use]");
     }
-    let generics = match &shape {
-        _ if buffer.is_some() => "<const N: usize>".to_owned(),
-        Some(shape) => {
-            let generics = shape
-                .generics
-                .iter()
-                .map(|name| format!("const {name}: usize"));
+    let names: Vec<String> = match &shape {
+        _ if buffer.is_some() => vec!["N".to_owned()],
+        Some(shape) => shape.generics.clone(),
+        None => Vec::new(),
+    };
+    let generics = match names.as_slice() {
+        [] if shape.is_none() => String::new(),
+        names => {
+            let generics = names.iter().map(|name| format!("const {name}: usize"));
             format!("<{}>", generics.collect::<Vec<_>>().join(", "))
         }
-        None => String::new(),
     };
     let _ = writeln!(
         text,
@@ -1051,14 +1067,18 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<String> {
         }
     }
     let _ = writeln!(text, "}}");
-    Some(text)
+    Some(Wrapper {
+        text,
+        name,
+        generics: names,
+        params,
+        has_result: !result.is_empty(),
+        buffer: buffer.map(|buffer| (buffer.multiple, buffer.minimum)),
+    })
 }
 
-fn wrappers_file(routines: &[&Routine], tables: &[&Table]) -> String {
-    let wrappers: Vec<String> = routines
-        .iter()
-        .filter_map(|routine| wrapper(routine, tables))
-        .collect();
+fn wrappers_file(wrappers: &[Wrapper]) -> String {
+    let wrappers: Vec<&str> = wrappers.iter().map(|w| w.text.as_str()).collect();
     let body = wrappers.join("\n");
     let mut imports = vec!["raw"];
     if body.contains("tables::") {
@@ -1442,6 +1462,7 @@ pub(crate) fn generate(
             .collect();
         let mut arches = Vec::new();
         let mut shared = String::new();
+        let mut read_tests = Vec::new();
         for arch in Arch::ALL {
             let module = arch.module();
             remove(&src.join(module))?;
@@ -1494,11 +1515,16 @@ pub(crate) fn generate(
             }
             let subject = "Routines with the interface of the assembly.";
             write(&dir.join("raw.rs"), &raw_file(raw, subject))?;
-            let wrappers = wrappers_file(&beside, &tables);
-            let has_wrappers = wrappers.contains("pub fn ");
+            let safe: Vec<Wrapper> = beside
+                .iter()
+                .filter_map(|routine| wrapper(routine, &tables))
+                .collect();
+            let wrappers = wrappers_file(&safe);
+            let has_wrappers = !safe.is_empty();
             if has_wrappers {
                 write(&dir.join("wrappers.rs"), &wrappers)?;
                 shared.push_str(&wrappers);
+                read_tests.push(reads::module(arch, name, &safe));
             }
             let text = arch_file(arch, !tables.is_empty(), has_wrappers, has_unproved);
             write(&src.join(format!("{module}.rs")), &text)?;
@@ -1506,6 +1532,12 @@ pub(crate) fn generate(
         let has_unproved = vendored.iter().any(|r| r.origin == Origin::Linux);
         let text = lib_file(subject, &arches, &shared, has_unproved);
         write(&src.join("lib.rs"), &text)?;
+        let tests = library.join("tests").join("reads.rs");
+        if read_tests.is_empty() {
+            remove(&tests)?;
+        } else {
+            write(&tests, &reads::file(&read_tests))?;
+        }
         let folder = format!("/{family}/");
         let skipped: Vec<&Exclusion> = skipped
             .iter()
