@@ -7,7 +7,7 @@
 )]
 
 use core::{array, ptr};
-use std::{collections::HashMap, sync::Once};
+use std::collections::HashMap;
 
 use aes::{Aes128, Aes192, Aes256};
 use aes_gcm::{
@@ -188,7 +188,13 @@ impl Drop for Guarded {
     }
 }
 
+const SKIP: &str = "PROVASM_ALLOW_SKIP";
+
 fn skip(routines: &str, extensions: &str) {
+    assert!(
+        std::env::var_os(SKIP).is_some(),
+        "{routines} cannot run: the CPU lacks {extensions}. Set {SKIP} to skip them."
+    );
     eprintln!("skipped: {routines}: the CPU lacks {extensions}");
 }
 
@@ -686,10 +692,9 @@ impl Split {
 }
 
 fn has_vale_cpu() -> bool {
-    static REPORT: Once = Once::new();
     let is_available = AesNiAvxMovbe::detect().is_some();
     if !is_available {
-        REPORT.call_once(|| skip("the Vale routines", "AES-NI, PCLMULQDQ, AVX or MOVBE"));
+        skip("the Vale routines", "AES-NI, PCLMULQDQ, AVX or MOVBE");
     }
     is_available
 }
@@ -964,11 +969,10 @@ macro_rules! linux_tests {
             use super::*;
 
             fn variant() -> Option<&'static Variant> {
-                static REPORT: Once = Once::new();
                 let variant: &'static Variant = &$variant;
                 let is_available = (variant.is_available)();
                 if !is_available {
-                    REPORT.call_once(|| skip(variant.routines, variant.extensions));
+                    skip(variant.routines, variant.extensions);
                 }
                 is_available.then_some(variant)
             }
@@ -1011,6 +1015,25 @@ macro_rules! linux_tests {
             }
         }
     };
+}
+
+#[test]
+fn variants_this_cpu_runs_are_listed() {
+    let variants = [&AESNI, &AESNI_AVX, &VAES_AVX2, &VAES_AVX512];
+    for variant in variants {
+        let state = if (variant.is_available)() {
+            "runs"
+        } else {
+            "cannot run"
+        };
+        println!("{}: {state}", variant.routines);
+    }
+    let state = if AesNiAvxMovbe::detect().is_some() {
+        "run"
+    } else {
+        "cannot run"
+    };
+    println!("the Vale routines: {state}");
 }
 
 linux_tests!(aesni, AESNI);

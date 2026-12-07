@@ -116,7 +116,13 @@ jobs:
       - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
           tool: nextest
+      # A hosted runner may lack AVX-512 or VAES. The second step prints what ran.
       - run: cargo nextest run --locked --workspace --all-features --no-fail-fast
+        env:
+          PROVASM_ALLOW_SKIP: 1
+      - name: List the AES-GCM variants this runner executed
+        if: runner.arch == 'X64'
+        run: cargo nextest run --locked -p provasm-aes-gcm --no-capture -E 'test(variants_this_cpu_runs_are_listed)'
 
   msrv:
     name: Minimum supported Rust version
