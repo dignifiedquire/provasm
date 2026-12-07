@@ -511,7 +511,7 @@ proptest! {
 
     #[test]
     fn chknorm(a in polynomial(-(Q - 1), Q - 1)) {
-        let bound = u64::from(largest(&a.0));
+        let bound = largest(&a.0);
         prop_assert_eq!(routines::chknorm(&a, bound), 1);
         prop_assert_eq!(routines::chknorm(&a, bound + 1), 0);
     }
