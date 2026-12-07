@@ -357,6 +357,18 @@ fn requirements(routine: &Routine, tables: &[&Table]) -> Vec<String> {
             });
         }
     }
+    for (position, narrow) in &routine.proof.narrowed {
+        let Some(argument) = routine.prototype.arguments.get(*position) else {
+            continue;
+        };
+        let param = &argument.name;
+        lines.push(match narrow {
+            Some(narrow) => {
+                format!("`{param}` must fit `{narrow}`: the theorems cover no other value.")
+            }
+            None => format!("The theorems do not pass `{param}` as a plain value."),
+        });
+    }
     if let Some(feature) = routine.feature {
         lines.push(format!("The CPU must have {}.", feature.extensions()));
     }
@@ -894,8 +906,19 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<Wrapper> {
                 arguments.push(param.clone());
             }
             (Type::Scalar(scalar), None) => {
-                params.push(format!("{param}: {scalar}"));
-                arguments.push(param.clone());
+                let narrowed = &routine.proof.narrowed;
+                match narrowed.iter().find(|(at, _)| *at == position) {
+                    // The theorems cover only a value of this type, extended with zeros.
+                    Some((_, Some(narrow))) => {
+                        params.push(format!("{param}: {narrow}"));
+                        arguments.push(format!("{scalar}::from({param})"));
+                    }
+                    Some((_, None)) => return None,
+                    None => {
+                        params.push(format!("{param}: {scalar}"));
+                        arguments.push(param.clone());
+                    }
+                }
             }
             (
                 Type::Pointer {
@@ -1696,6 +1719,7 @@ mod tests {
         let mut regions = crate::regions::Regions::default();
         regions.read(&statement, &names);
         let proof = Proof {
+            narrowed: Vec::new(),
             code: Code::Missing,
             is_correct: true,
             is_safe: false,
@@ -1816,6 +1840,7 @@ mod tests {
         let types = [bytes.clone(), bytes, length_type];
         let arguments = names.iter().cloned().zip(types);
         let proof = Proof {
+            narrowed: Vec::new(),
             code: Code::Missing,
             is_correct: true,
             is_safe: true,

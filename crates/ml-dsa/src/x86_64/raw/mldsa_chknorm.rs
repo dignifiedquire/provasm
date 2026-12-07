@@ -44,6 +44,7 @@
 /// # Safety
 ///
 /// - `a` must be valid for reads of `[i32; 256]`.
+/// - `bound` must fit `u32`: the theorems cover no other value.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
 /// Proof: theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum.

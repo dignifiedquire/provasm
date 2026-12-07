@@ -30,6 +30,7 @@
 /// # Safety
 ///
 /// - `a` must be valid for reads of `[i32; 256]`.
+/// - `bound` must fit `u32`: the theorems cover no other value.
 ///
 /// Proof: theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]

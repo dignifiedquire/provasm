@@ -37,9 +37,9 @@ pub fn mldsa_caddq(a: &mut [i32; 256]) {
 /// Proof: theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 #[must_use]
-pub fn mldsa_chknorm(a: &[i32; 256], bound: u64) -> u64 {
+pub fn mldsa_chknorm(a: &[i32; 256], bound: u32) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
-    unsafe { raw::mldsa_chknorm(a.as_ptr(), bound) }
+    unsafe { raw::mldsa_chknorm(a.as_ptr(), u64::from(bound)) }
 }
 
 /// Coefficient decomposition for ML-DSA (GAMMA2 = (Q-1)/32, parameter sets 65/87).

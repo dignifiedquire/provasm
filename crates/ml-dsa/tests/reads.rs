@@ -29,7 +29,8 @@ mod aarch64 {
 
     fn check_mldsa_chknorm(edge: Edge, bytes: &[u8], scalars: [u64; 1]) {
         let a = Placed::<[i32; 256]>::new(edge, bytes, 0);
-        let _ = mldsa_chknorm(&a, scalars[0]);
+        let bound = u32::try_from(scalars[0] & u64::from(u32::MAX)).expect("the value is masked");
+        let _ = mldsa_chknorm(&a, bound);
     }
 
     proptest! {
@@ -321,8 +322,9 @@ mod x86_64 {
 
     fn check_mldsa_chknorm(edge: Edge, bytes: &[u8], scalars: [u64; 1]) {
         let a = Placed::<[i32; 256]>::new(edge, bytes, 0);
+        let bound = u32::try_from(scalars[0] & u64::from(u32::MAX)).expect("the value is masked");
         let cpu = Avx2::detect().expect("the CPU runs the routines under test");
-        let _ = mldsa_chknorm(&a, scalars[0], cpu);
+        let _ = mldsa_chknorm(&a, bound, cpu);
     }
 
     proptest! {

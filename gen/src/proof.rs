@@ -26,6 +26,36 @@ pub(crate) enum Code {
     Missing,
 }
 
+/// Returns the variable an entry of a `C_ARGUMENTS` list passes.
+fn name(entry: &str) -> &str {
+    entry.rsplit(' ').next().unwrap_or(entry)
+}
+
+/// Returns the Rust type of the value an entry of a `C_ARGUMENTS` list passes in a 64-bit
+/// register: `u64` for a variable or a `word` of one, a narrower unsigned type for a
+/// zero-extended variable of the type `statement` declares, and `None` for any other entry.
+fn narrowing(entry: &str, statement: &str) -> Option<Option<&'static str>> {
+    let is_plain = |name: &str| {
+        let mut chars = name.chars();
+        chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '\'')
+    };
+    match entry.split_once(' ') {
+        None if is_plain(entry) => Some(Some("u64")),
+        Some(("word", name)) if is_plain(name) => Some(Some("u64")),
+        Some(("word_zx", name)) if is_plain(name) => {
+            let types = [("int32", "u32"), ("int16", "u16"), ("byte", "u8")];
+            let declared = |ty: &str| statement.contains(&format!("{name}:{ty})"));
+            Some(
+                types
+                    .into_iter()
+                    .find(|(ty, _)| declared(ty))
+                    .map(|(_, rust)| rust),
+            )
+        }
+        _ => Some(None),
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Proof {
     pub(crate) code: Code,
@@ -35,6 +65,9 @@ pub(crate) struct Proof {
     pub(crate) theorems: Vec<String>,
     /// The argument names of each distinct `C_ARGUMENTS` list in the subroutine theorems.
     pub(crate) arguments: Vec<Vec<String>>,
+    /// The positions of the arguments the theorems extend from a narrower value, each with
+    /// the unsigned Rust type of that value, or `None` if the generator cannot name one.
+    pub(crate) narrowed: Vec<(usize, Option<&'static str>)>,
     /// Every `aligned <bytes> <name>` condition in the file.
     pub(crate) alignments: Vec<(String, u32)>,
     /// The byte counts the subroutine theorems state conditions on.
@@ -99,6 +132,7 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
     })
     .unwrap_or(Code::Missing);
     let mut arguments: Vec<Vec<String>> = Vec::new();
+    let mut narrowed = Vec::new();
     let stated = statements(&text).join(" ");
     for (_, list) in stated.split("C_ARGUMENTS").skip(1).filter_map(|rest| {
         rest.trim_start()
@@ -106,7 +140,14 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
             .split_once(']')
             .map(|(list, _)| ((), list))
     }) {
-        let names: Vec<String> = list.split(';').map(|name| name.trim().to_owned()).collect();
+        let entries = list.split(';').map(str::trim);
+        for (position, entry) in entries.clone().enumerate() {
+            let width = narrowing(entry, &stated);
+            if width != Some(Some("u64")) && !narrowed.iter().any(|(at, _)| *at == position) {
+                narrowed.push((position, width.flatten()));
+            }
+        }
+        let names: Vec<String> = entries.map(|entry| name(entry).to_owned()).collect();
         if !arguments.contains(&names) {
             arguments.push(names);
         }
@@ -143,6 +184,7 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
         is_safe: has("_SUBROUTINE_SAFE"),
         theorems,
         arguments,
+        narrowed,
         alignments,
         lengths: lengths(&text),
     }
@@ -506,6 +548,17 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
             theorems(text),
             ["F_SUBROUTINE_CORRECT", "F_BYTE_SUBROUTINE_SAFE"]
         );
+    }
+
+    #[test]
+    fn narrowing_names_the_type_of_a_zero_extended_argument() {
+        let statement = "forall a (bound:int32) pc. C_ARGUMENTS [a; word_zx bound] s";
+        assert_eq!(narrowing("a", statement), Some(Some("u64")));
+        assert_eq!(narrowing("word k", statement), Some(Some("u64")));
+        assert_eq!(narrowing("word_zx bound", statement), Some(Some("u32")));
+        assert_eq!(narrowing("word_zx other", statement), Some(None));
+        assert_eq!(narrowing("word_sx bound", statement), Some(None));
+        assert_eq!(name("word_zx bound"), "bound");
     }
 
     #[test]

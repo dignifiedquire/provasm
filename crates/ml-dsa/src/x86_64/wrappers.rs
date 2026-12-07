@@ -52,10 +52,10 @@ pub fn mldsa_caddq(a: &mut Aligned32<[i32; 256]>, cpu: Avx2) {
 /// Proof: theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 #[must_use]
-pub fn mldsa_chknorm(a: &[i32; 256], bound: u64, cpu: Avx2) -> u64 {
+pub fn mldsa_chknorm(a: &[i32; 256], bound: u32, cpu: Avx2) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `cpu` shows that the CPU has AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
-    let result = unsafe { raw::mldsa_chknorm(a.as_ptr(), bound) };
+    let result = unsafe { raw::mldsa_chknorm(a.as_ptr(), u64::from(bound)) };
     cpu.zero_upper();
     result
 }

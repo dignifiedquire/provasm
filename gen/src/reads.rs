@@ -17,7 +17,7 @@ const SHARED: [&str; 5] = ["Aligned32", "Adx", "Aes", "Avx2", "Sha3"];
 enum Param<'a> {
     Shared(&'a str),
     Exclusive(&'a str),
-    Scalar,
+    Scalar(&'a str),
     Cpu(&'a str),
 }
 
@@ -26,7 +26,7 @@ impl<'a> Param<'a> {
         match (ty.strip_prefix("&mut "), ty.strip_prefix('&')) {
             (Some(pointee), _) => Self::Exclusive(pointee),
             (None, Some(pointee)) => Self::Shared(pointee),
-            (None, None) if ty == "u64" => Self::Scalar,
+            (None, None) if ["u8", "u16", "u32", "u64"].contains(&ty) => Self::Scalar(ty),
             (None, None) => Self::Cpu(ty),
         }
     }
@@ -90,8 +90,16 @@ fn test(wrapper: &Wrapper) -> Option<String> {
                 );
                 arguments.push(format!("&mut {param}"));
             }
-            Param::Scalar => {
+            Param::Scalar("u64") => {
                 arguments.push(format!("scalars[{scalars}]"));
+                scalars += 1;
+            }
+            Param::Scalar(narrow) => {
+                let _ = writeln!(
+                    body,
+                    "        let {param} = {narrow}::try_from(scalars[{scalars}] & u64::from({narrow}::MAX)).expect(\"the value is masked\");"
+                );
+                arguments.push(param.to_owned());
                 scalars += 1;
             }
             Param::Cpu(token) => {
@@ -211,7 +219,8 @@ mod tests {
     fn param_kinds_follow_the_type() {
         assert_eq!(Param::of("&[u64; 4]"), Param::Shared("[u64; 4]"));
         assert_eq!(Param::of("&mut [u64; K]"), Param::Exclusive("[u64; K]"));
-        assert_eq!(Param::of("u64"), Param::Scalar);
+        assert_eq!(Param::of("u64"), Param::Scalar("u64"));
+        assert_eq!(Param::of("u32"), Param::Scalar("u32"));
         assert_eq!(Param::of("Adx"), Param::Cpu("Adx"));
     }
 

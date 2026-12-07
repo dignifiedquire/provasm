@@ -36,7 +36,7 @@ mod routines {
         mldsa::mldsa_caddq(&mut a.0);
     }
 
-    pub(crate) fn chknorm(a: &Polynomial, bound: u64) -> u64 {
+    pub(crate) fn chknorm(a: &Polynomial, bound: u32) -> u64 {
         mldsa::mldsa_chknorm(&a.0, bound)
     }
 
@@ -142,7 +142,7 @@ mod routines {
         mldsa::mldsa_caddq(a, cpu());
     }
 
-    pub(crate) fn chknorm(a: &Polynomial, bound: u64) -> u64 {
+    pub(crate) fn chknorm(a: &Polynomial, bound: u32) -> u64 {
         mldsa::mldsa_chknorm(&a.0, bound, cpu())
     }
 
@@ -444,7 +444,7 @@ fn chknorm_of_a_single_peak() {
                     if i == position { peak } else { 0 }
                 },
             ));
-            let bound = u64::from(peak.unsigned_abs());
+            let bound = peak.unsigned_abs();
             assert_eq!(routines::chknorm(&a, bound), 1);
             assert_eq!(routines::chknorm(&a, bound + 1), 0);
         }
