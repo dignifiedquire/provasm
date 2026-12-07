@@ -67,6 +67,12 @@ fn run(command: &str, workspace: &Path, targets: &[String]) -> Result<bool> {
         "check" => {
             let tables = tables::load(&checkout, &routines)?;
             let (vendored, _) = vendored::load(workspace)?;
+            let known = |target: &String| check::TARGETS.iter().any(|(known, _)| known == target);
+            if let Some(unknown) = targets.iter().find(|target| !known(target)) {
+                return Err(Error::Check(format!(
+                    "{unknown} is not a target of the checker"
+                )));
+            }
             let mut is_clean = true;
             let selected = check::TARGETS
                 .into_iter()
