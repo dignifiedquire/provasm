@@ -51,7 +51,10 @@
 /// taken depends on how many buffer elements pass the < 15 filter.
 /// ```
 ///
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `read(memory :> bytes(table,2048)) s = num_of_wordlist mldsa_rej_uniform_table`
 ///
 /// # Safety
 ///

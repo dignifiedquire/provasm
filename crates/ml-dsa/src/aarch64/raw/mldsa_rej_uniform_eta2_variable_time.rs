@@ -63,7 +63,10 @@
 ///   return value (uint64_t)       — number of coefficients written (<= 256)
 /// ```
 ///
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `read(memory :> bytes(table,4096)) s = num_of_wordlist mldsa_rej_uniform_eta_table`
 ///
 /// # Safety
 ///

@@ -47,7 +47,10 @@
 /// elements of the buffer are needed to provide the 256 entries for the output.
 /// ```
 ///
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `read(memory :> bytes(table,256)) s = num_of_wordlist mldsa_rej_uniform_table`
 ///
 /// # Safety
 ///

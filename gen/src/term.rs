@@ -64,6 +64,25 @@ impl Term {
         }
     }
 
+    /// Returns the name the term is, through a type: `x` for `x:int64`.
+    pub(crate) fn variable_name(&self) -> Option<&str> {
+        match &self.form {
+            Form::Typed(term, _) => term.name(),
+            _ => self.name(),
+        }
+    }
+
+    /// Returns the variables the universal quantifiers at the start of the term bind.
+    pub(crate) fn universal_variables(&self) -> Vec<&str> {
+        let mut variables = Vec::new();
+        let mut term = self;
+        while let Form::Binder("!" | "forall", bound, body) = &term.form {
+            variables.extend(bound.iter().filter_map(Self::variable_name));
+            term = body;
+        }
+        variables
+    }
+
     /// Returns the function of an application and its arguments in order, or the term and none.
     pub(crate) fn application(&self) -> (&Self, Vec<&Self>) {
         let mut function = self;
@@ -533,6 +552,13 @@ mod tests {
             shape_of("num_of_wordlist (MAP word_zx (permute_list l):(12 word)list)"),
             "(num_of_wordlist ((MAP word_zx) (permute_list l)):list)"
         );
+    }
+
+    #[test]
+    fn universal_variables_are_those_of_the_leading_quantifiers_only() {
+        let term =
+            Term::parse("!a (b:int64). forall c. ?d. !e. P a b c d e").expect("the text parses");
+        assert_eq!(term.universal_variables(), ["a", "b", "c"]);
     }
 
     #[test]

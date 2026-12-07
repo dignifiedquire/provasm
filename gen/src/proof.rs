@@ -77,19 +77,24 @@ fn variable_of(entry: &Term, statement: &Statement) -> String {
 }
 
 /// Returns the Rust type of the value an entry of a `C_ARGUMENTS` list passes in a 64-bit
-/// register: `u64` for a variable or a `word` of one, a narrower unsigned type for a
+/// register: `u64` for one of `variables` or a `word` of one, a narrower unsigned type for a
 /// zero-extended variable of a type `declarations` gives, and `None` for any other entry.
-fn entry_type(entry: &Term, declarations: &[(&str, &Type)]) -> Option<&'static str> {
-    fn variable(term: &Term) -> Option<&str> {
-        let is_plain = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '\'';
-        term.name().filter(|name| name.chars().all(is_plain))
-    }
+fn entry_type(
+    entry: &Term,
+    variables: &[&str],
+    declarations: &[(&str, &Type)],
+) -> Option<&'static str> {
+    let variable = |term: &Term| {
+        term.name()
+            .filter(|name| variables.contains(name))
+            .is_some()
+    };
     let (function, arguments) = entry.application();
     match (function.name(), arguments.as_slice()) {
-        (Some(_), []) if variable(entry).is_some() => Some("u64"),
-        (Some("word"), [argument]) if variable(argument).is_some() => Some("u64"),
+        (Some(_), []) if variable(entry) => Some("u64"),
+        (Some("word"), [argument]) if variable(argument) => Some("u64"),
         (Some("word_zx"), [argument]) => {
-            let name = variable(argument)?;
+            let name = argument.name().filter(|name| variables.contains(name))?;
             let is_declared = |hol: &str| {
                 let mut types = declarations
                     .iter()
@@ -204,6 +209,7 @@ fn parse(text: &str, object: &str, arch: Arch) -> core::result::Result<Proof, St
     let mut arguments: Vec<Vec<String>> = Vec::new();
     let mut narrowed = Vec::new();
     for statement in &statements {
+        let variables = statement.term.universal_variables();
         for term in statement.term.subterms() {
             let Form::Apply(function, list) = &term.form else {
                 continue;
@@ -212,7 +218,7 @@ fn parse(text: &str, object: &str, arch: Arch) -> core::result::Result<Proof, St
                 continue;
             };
             for (position, entry) in entries.iter().enumerate() {
-                let width = entry_type(entry, &declarations);
+                let width = entry_type(entry, &variables, &declarations);
                 if width != Some("u64") && !narrowed.iter().any(|(at, _)| *at == position) {
                     narrowed.push((position, width));
                 }
@@ -665,6 +671,14 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
         let proof = setup_proof(&text, "\"x86/f.o\"", Arch::X86_64);
         assert_eq!(proof.narrowed, [(2, Some("u32")), (3, None), (4, None)]);
         assert_eq!(proof.arguments, [["a", "k", "bound", "other", "bound"]]);
+    }
+
+    #[test]
+    fn constant_in_the_arguments_is_not_a_plain_value() {
+        let statement = "forall a pc. C_ARGUMENTS [a; word 4; table; word table] s";
+        let text = format!("\nlet F_SUBROUTINE_CORRECT = prove\n (`{statement}`,\n TAC);;");
+        let proof = setup_proof(&text, "\"x86/f.o\"", Arch::X86_64);
+        assert_eq!(proof.narrowed, [(1, None), (2, None), (3, None)]);
     }
 
     #[test]

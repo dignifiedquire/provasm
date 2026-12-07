@@ -208,6 +208,8 @@ fn bytes_per_unit(function: &str) -> Option<u64> {
 
 /// The hypotheses of a statement and the conjuncts of the states it relates.
 struct Parts<'t> {
+    /// The variables the statement quantifies universally.
+    variables: Vec<&'t str>,
     hypotheses: Vec<&'t Term>,
     precondition: Vec<&'t Term>,
     postcondition: Vec<&'t Term>,
@@ -228,6 +230,7 @@ impl<'t> Parts<'t> {
         let (function, arguments) = body.application();
         if function.name() != Some("ensures") {
             return Self {
+                variables: Vec::new(),
                 hypotheses: Vec::new(),
                 precondition: Vec::new(),
                 postcondition: Vec::new(),
@@ -243,29 +246,12 @@ impl<'t> Parts<'t> {
             }
         };
         Self {
+            variables: statement.universal_variables(),
             hypotheses,
             precondition: state(1),
             postcondition: state(2),
         }
     }
-}
-
-/// Returns the offset of the bracket closing the one `text` opens with.
-fn closing(text: &str) -> Option<usize> {
-    let mut depth = 0usize;
-    for (at, c) in text.char_indices() {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => {
-                depth = depth.checked_sub(1)?;
-                if depth == 0 {
-                    return Some(at);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
 }
 
 fn number(text: &str) -> Option<u64> {
@@ -330,59 +316,64 @@ fn factors(term: &Term) -> Vec<&Term> {
     }
 }
 
-/// Returns whether `conjunct` of a precondition only names what the initial state holds.
-fn is_binding(conjunct: &str) -> bool {
-    let mut text = conjunct.trim();
-    while text.starts_with('(') && closing(text) == Some(text.len().saturating_sub(1)) {
-        text = text
-            .get(1..text.len().saturating_sub(1))
-            .unwrap_or_default()
-            .trim();
-    }
-    let text = text.strip_prefix("\\s.").unwrap_or(text).trim();
+/// Returns whether `conjunct` of a precondition only names what the initial state holds, in
+/// `variables` the statement quantifies.
+fn is_binding(conjunct: &Term, variables: &[&str]) -> bool {
     let machine = [
-        "read PC ",
-        "read SP ",
-        "read RSP ",
-        "read RIP ",
-        "read X30 ",
-        "read events ",
-        // The calling conventions clear the direction flag at every call.
-        "read DF ",
-        "read (memory :> bytes64 stackpointer) s = returnaddress",
-        "C_ARGUMENTS ",
-        "WINDOWS_C_ARGUMENTS ",
-        "aligned_bytes_loaded ",
-        "bytes_loaded ",
+        "C_ARGUMENTS",
+        "WINDOWS_C_ARGUMENTS",
+        "aligned_bytes_loaded",
+        "bytes_loaded",
         // These two name what the memory holds at the start.
-        "byte_list_at ",
-        "set_key_schedule ",
+        "byte_list_at",
+        "set_key_schedule",
     ];
-    if machine.iter().any(|prefix| text.starts_with(prefix)) {
-        return true;
+    // The calling conventions clear the direction flag `DF` at every call.
+    let registers = ["PC", "SP", "RSP", "RIP", "X30", "events", "DF"];
+    match &conjunct.form {
+        Form::Binder("!" | "forall", bound, body) => {
+            let mut body = body.as_ref();
+            while let Form::Infix("==>", _, result) = &body.form {
+                body = result;
+            }
+            let mut variables = variables.to_vec();
+            variables.extend(names(bound));
+            is_binding(body, &variables)
+        }
+        Form::Infix("=" | "<=>", holder, value) => {
+            let holder = match &holder.form {
+                Form::Typed(holder, _) => holder,
+                _ => holder,
+            };
+            let (function, operands) = holder.application();
+            let is_register = match (function.name(), operands.as_slice()) {
+                (Some("read"), [register, _]) => register
+                    .name()
+                    .is_some_and(|name| registers.contains(&name)),
+                _ => false,
+            };
+            let is_state = operands.last().is_some_and(|last| last.name() == Some("s"));
+            // Some x86 theorems leave `returnaddress` free. HOL Light quantifies a free variable.
+            let is_return_address = value.name() == Some("returnaddress");
+            is_register || is_state && (is_return_address || is_made_of(value, variables))
+        }
+        _ => {
+            let (function, _) = conjunct.application();
+            function.name().is_some_and(|name| machine.contains(&name))
+        }
     }
-    let is_quantified = text.starts_with("forall ") || text.starts_with('!');
-    if let Some((_, inner)) = text.rsplit_once("==>").filter(|_| is_quantified) {
-        return is_binding(inner);
+}
+
+/// Returns whether `value` is built of `variables` and `num_of_wordlist` by application and
+/// pairing alone.
+fn is_made_of(value: &Term, variables: &[&str]) -> bool {
+    match &value.form {
+        Form::Name(name) => name == "num_of_wordlist" || variables.contains(&name.as_str()),
+        Form::Apply(first, second) | Form::Infix(",", first, second) => {
+            is_made_of(first, variables) && is_made_of(second, variables)
+        }
+        _ => false,
     }
-    let Some((holder, value)) = text.rsplit_once(" = ") else {
-        return false;
-    };
-    let holder = holder.trim_end();
-    let typed = holder.rfind(" s:").and_then(|at| holder.get(..at + 2));
-    let holder = typed.unwrap_or(holder);
-    let is_state = holder.ends_with(" s") || holder.ends_with(")s");
-    let mut names = value
-        .split(|c: char| c.is_whitespace() || "(),".contains(c))
-        .filter(|name| !name.is_empty() && *name != "num_of_wordlist");
-    let is_name = |name: &str| {
-        let is_variable = name.starts_with(|c: char| c.is_ascii_alphabetic());
-        let is_plain = name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '\'');
-        is_variable && is_plain && !name.contains("word") && name != "MAP"
-    };
-    is_state && names.all(is_name)
 }
 
 /// Returns whether `condition` only bounds an index a quantifier counts with: `i < 16` in
@@ -396,7 +387,7 @@ fn is_index_range(condition: &Term, indices: &[&str]) -> bool {
 
 /// Returns the names `variables` of a binder bind.
 fn names(variables: &[Term]) -> Vec<&str> {
-    variables.iter().filter_map(Term::name).collect()
+    variables.iter().filter_map(Term::variable_name).collect()
 }
 
 /// Returns the conditions under which the final state of `statement` holds a stated result.
@@ -470,8 +461,9 @@ fn value_conditions(
             conditions.push(statement.text(term));
         }
     }
-    for conjunct in parts.precondition.iter().map(|term| statement.text(term)) {
-        if !conjunct.is_empty() && !is_binding(&conjunct) {
+    for term in &parts.precondition {
+        let conjunct = statement.text(term);
+        if !conjunct.is_empty() && !is_binding(term, &parts.variables) {
             conditions.push(conjunct);
         }
     }
@@ -726,7 +718,7 @@ mod tests {
 
     #[test]
     fn precondition_naming_the_memory_puts_no_condition_on_values() {
-        let statement = "!z x a pc. nonoverlapping (word pc,8) (z,32) /\\ LENGTH l = 4
+        let statement = "!z x a l v pc. nonoverlapping (word pc,8) (z,32) /\\ LENGTH l = 4
             ==> ensures arm (\\s. aligned_bytes_loaded s (word pc) f_mc /\\ read PC s = word pc /\\
                 C_ARGUMENTS [z; x] s /\\ bignum_from_memory (x,4) s = a /\\
                 read (memory :> bytes(x, 32)) s = num_of_wordlist l /\\
@@ -745,6 +737,18 @@ mod tests {
               (\\s. bignum_from_memory (z,4) s = a)";
         let values = read(statement, &["z", "x"]).values;
         assert_eq!(values.len(), 4, "{values:?}");
+    }
+
+    #[test]
+    fn memory_holding_a_constant_is_a_condition_on_values() {
+        let statement = "!z t rc pc. nonoverlapping (word pc,8) (z,32)
+            ==> ensures arm (\\s. C_ARGUMENTS [z; t] s /\\ bignum_from_memory (z,4) s = rc /\\
+                read (memory :> bytes(t,64)) s = round_constants)
+              (\\s. T)";
+        assert_eq!(
+            read(statement, &["z", "t"]).values,
+            ["read (memory :> bytes(t,64)) s = round_constants"]
+        );
     }
 
     #[test]

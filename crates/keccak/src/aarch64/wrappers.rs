@@ -26,7 +26,10 @@ use crate::Sha3;
 /// ```
 ///
 /// Calls [`raw::sha3_keccak2_f1600`]. The argument types guarantee the lengths and alignments it requires.
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(rc,24) s = round_constants`
 ///
 /// Proof: theorem `SHA3_KECCAK2_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -60,7 +63,10 @@ pub fn sha3_keccak2_f1600(a: &mut [u64; 50], _cpu: Sha3) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak2_f1600_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(rc,24) s = round_constants`
 ///
 /// Proof: theorem `SHA3_KECCAK2_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -95,7 +101,10 @@ pub fn sha3_keccak2_f1600_alt(a: &mut [u64; 50], _cpu: Sha3) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak4_f1600`]. The argument types guarantee the lengths and alignments it requires.
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(rc,24) s = round_constants`
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -130,7 +139,10 @@ pub fn sha3_keccak4_f1600(a: &mut [u64; 100], _cpu: Sha3) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak4_f1600_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(rc,24) s = round_constants`
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -164,7 +176,10 @@ pub fn sha3_keccak4_f1600_alt(a: &mut [u64; 100]) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak4_f1600_alt2`]. The argument types guarantee the lengths and alignments it requires.
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(rc,24) s = round_constants`
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_ALT2_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -195,7 +210,10 @@ pub fn sha3_keccak4_f1600_alt2(a: &mut [u64; 100], _cpu: Sha3) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak_f1600`]. The argument types guarantee the lengths and alignments it requires.
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(rc,24) s = round_constants`
 ///
 /// Proof: theorem `SHA3_KECCAK_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -225,7 +243,10 @@ pub fn sha3_keccak_f1600(a: &mut [u64; 25]) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak_f1600_alt`]. The argument types guarantee the lengths and alignments it requires.
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(rc,24) s = round_constants`
 ///
 /// Proof: theorem `SHA3_KECCAK_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -256,7 +277,10 @@ pub fn sha3_keccak_f1600_alt(a: &mut [u64; 25], _cpu: Sha3) {
 /// ```
 ///
 /// Calls [`raw::sha3_keccak_f1600_alt2`]. The argument types guarantee the lengths and alignments it requires.
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(rc,24) s = round_constants`
 ///
 /// Proof: theorem `SHA3_KECCAK_F1600_ALT2_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.

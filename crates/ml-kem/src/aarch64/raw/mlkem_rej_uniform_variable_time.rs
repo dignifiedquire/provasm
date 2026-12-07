@@ -52,7 +52,10 @@
 /// needed to provide the 256 entries for the output.
 /// ```
 ///
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(table,4096) s = mlkem_rej_uniform_table`
 ///
 /// # Safety
 ///

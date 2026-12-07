@@ -21,7 +21,10 @@
 /// Inputs b[640], t[64] (bytes); output r[256] (signed 32-bit words)
 /// ```
 ///
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `read(memory :> bytes(t,64)) s = num_of_wordlist mldsa_polyz_unpack_19_indices`
 ///
 /// # Safety
 ///

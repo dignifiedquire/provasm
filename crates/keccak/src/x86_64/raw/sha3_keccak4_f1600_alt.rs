@@ -40,7 +40,6 @@
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///
@@ -54,6 +53,9 @@
 /// - `rc` and `rho56` must not overlap.
 /// - `rc` and `rho8` must not overlap.
 /// - `rho56` and `rho8` must not overlap.
+/// - `wordlist_from_memory(rc_pointer, 24) s = round_constants` must hold, in the notation of the theorem. Nothing is proved otherwise.
+/// - `wordlist_from_memory(rho8_ptr, 4) s = rho8_constant` must hold, in the notation of the theorem. Nothing is proved otherwise.
+/// - `wordlist_from_memory(rho56_ptr, 4) s = rho56_constant` must hold, in the notation of the theorem. Nothing is proved otherwise.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
