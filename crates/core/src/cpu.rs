@@ -24,10 +24,48 @@ cpufeatures::new!(
     "bmi2",
     "pclmulqdq"
 );
-#[cfg(all(target_arch = "aarch64", not(windows)))]
+#[cfg(all(
+    target_arch = "aarch64",
+    not(any(windows, target_os = "linux", target_os = "android"))
+))]
 cpufeatures::new!(aes, "aes");
-#[cfg(all(target_arch = "aarch64", not(windows)))]
+#[cfg(all(
+    target_arch = "aarch64",
+    not(any(windows, target_os = "linux", target_os = "android"))
+))]
 cpufeatures::new!(sha3, "sha3");
+
+/// Returns whether the kernel reports every hardware capability of `mask`.
+// `cpufeatures` accepts a CPU having any one of the capabilities it groups under a name.
+#[cfg(all(
+    target_arch = "aarch64",
+    any(target_os = "linux", target_os = "android")
+))]
+fn has_capabilities(mask: libc::c_ulong) -> bool {
+    // SAFETY: the function takes a number and reads no memory of the caller.
+    let capabilities = unsafe { libc::getauxval(libc::AT_HWCAP) };
+    capabilities & mask == mask
+}
+
+#[cfg(all(
+    target_arch = "aarch64",
+    any(target_os = "linux", target_os = "android")
+))]
+mod aes {
+    pub(super) fn get() -> bool {
+        super::has_capabilities(libc::HWCAP_AES | libc::HWCAP_PMULL)
+    }
+}
+
+#[cfg(all(
+    target_arch = "aarch64",
+    any(target_os = "linux", target_os = "android")
+))]
+mod sha3 {
+    pub(super) fn get() -> bool {
+        super::has_capabilities(libc::HWCAP_SHA3)
+    }
+}
 
 // `cpufeatures` cannot ask Windows on `aarch64` and reports only what the build enables.
 #[cfg(all(target_arch = "aarch64", windows))]

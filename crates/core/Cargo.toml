@@ -10,5 +10,8 @@ readme = "README.md"
 [target.'cfg(not(all(target_arch = "aarch64", windows)))'.dependencies]
 cpufeatures = "0.3"
 
+[target.'cfg(all(target_arch = "aarch64", any(target_os = "linux", target_os = "android")))'.dependencies]
+libc = { version = "0.2", default-features = false }
+
 [lints]
 workspace = true
