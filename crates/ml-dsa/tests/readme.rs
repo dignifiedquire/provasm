@@ -11,6 +11,8 @@ fn readme_shows_the_example_this_crate_compiles() {
         .map(|line| line.strip_prefix("    ").unwrap_or(line))
         .collect();
 
+    let readme: Vec<&str> = README.lines().collect();
+
     assert!(shown.len() > 5);
-    assert!(README.contains(&shown.join("\n")), "{}", shown.join("\n"));
+    assert!(readme.windows(shown.len()).any(|lines| lines == shown));
 }
