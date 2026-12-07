@@ -26,6 +26,33 @@ pub(crate) enum Code {
     Missing,
 }
 
+/// Returns the names inside every `MAYCHANGE [...]` list of `statements`.
+fn changed(statements: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for (_, list) in statements.split("MAYCHANGE").skip(1).filter_map(|rest| {
+        let rest = rest.trim_start().strip_prefix('[')?;
+        let mut depth = 1_usize;
+        let end = rest.char_indices().find(|(_, c)| {
+            match c {
+                '[' => depth += 1,
+                ']' => depth -= 1,
+                _ => {}
+            }
+            depth == 0
+        });
+        end.and_then(|(end, _)| rest.get(..end))
+            .map(|list| ((), list))
+    }) {
+        let words = list.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
+        for word in words.filter(|word| !word.is_empty()) {
+            if !names.iter().any(|name| name == word) {
+                names.push(word.to_owned());
+            }
+        }
+    }
+    names
+}
+
 /// Returns the variable an entry of a `C_ARGUMENTS` list passes.
 fn name(entry: &str) -> &str {
     entry.rsplit(' ').next().unwrap_or(entry)
@@ -65,6 +92,8 @@ pub(crate) struct Proof {
     pub(crate) theorems: Vec<String>,
     /// The argument names of each distinct `C_ARGUMENTS` list in the subroutine theorems.
     pub(crate) arguments: Vec<Vec<String>>,
+    /// The names inside the `MAYCHANGE` lists of the subroutine theorems.
+    pub(crate) changed: Vec<String>,
     /// The positions of the arguments the theorems extend from a narrower value, each with
     /// the unsigned Rust type of that value, or `None` if the generator cannot name one.
     pub(crate) narrowed: Vec<(usize, Option<&'static str>)>,
@@ -184,6 +213,7 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
         is_safe: has("_SUBROUTINE_SAFE"),
         theorems,
         arguments,
+        changed: changed(&stated),
         narrowed,
         alignments,
         lengths: lengths(&text),
@@ -547,6 +577,15 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
         assert_eq!(
             theorems(text),
             ["F_SUBROUTINE_CORRECT", "F_BYTE_SUBROUTINE_SAFE"]
+        );
+    }
+
+    #[test]
+    fn changed_names_come_from_every_maychange_list() {
+        let statement = "(MAYCHANGE [PC; X0] ,, MAYCHANGE [memory :> bytes(z, 8 * 4)])";
+        assert_eq!(
+            changed(statement),
+            ["PC", "X0", "memory", "bytes", "z", "8", "4"]
         );
     }
 

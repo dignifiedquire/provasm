@@ -65,11 +65,16 @@ impl Regions {
                 continue;
             }
             let before = before.trim_end();
-            let unit = if before.ends_with("bignum_from_memory") || before.ends_with("bignum") {
-                8
-            } else {
-                1
-            };
+            // The count of these forms is in words, for each of the numbers side by side.
+            let units = [
+                ("bignum_quadruple_from_memory", 32),
+                ("bignum_triple_from_memory", 24),
+                ("bignum_pair_from_memory", 16),
+                ("bignum_from_memory", 8),
+                ("bignum", 8),
+            ];
+            let form = units.iter().find(|(form, _)| before.ends_with(form));
+            let unit = form.map_or(1, |(_, unit)| *unit);
             match parse_size(size, unit, arguments) {
                 Some(size) if !self.sizes.contains(&(name.to_owned(), size.clone())) => {
                     self.sizes.push((name.to_owned(), size));

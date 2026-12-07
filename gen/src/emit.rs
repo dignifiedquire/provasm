@@ -858,6 +858,71 @@ fn unproved(routine: &Routine, supplied: &[usize]) -> Vec<String> {
 }
 
 /// Returns the safe function for `routine`, or `None` if its types cannot carry the contract.
+/// The routines whose theorem states a larger region than the header, with the argument.
+// The x86_64 theorem of `mlkem_tobytes` keeps 512 bytes at `r` apart from the stack, and the
+// routine writes 384.
+const OVERSTATED: [(&str, &str); 1] = [("mlkem_tobytes", "r")];
+
+/// Returns how the header of `routine` disagrees with its theorems, for a safe function.
+///
+/// The types of a safe function come from the header. The theorem has to agree, or the types
+/// promise less than the code needs.
+fn disagreements(name: &str, proof: &Proof, prototype: &Prototype) -> Vec<String> {
+    let mut found = Vec::new();
+    let regions = &proof.regions;
+    let Some(names) = proof.arguments.first() else {
+        return found;
+    };
+    let mut has_free_length = false;
+    for (argument, stated) in prototype.arguments.iter().zip(names) {
+        let Type::Pointer {
+            element,
+            is_mutable,
+            len,
+        } = &argument.ty
+        else {
+            continue;
+        };
+        let param = &argument.name;
+        if !*is_mutable && proof.changed.contains(stated) {
+            found.push(format!(
+                "`{param}` is const, and a theorem lists it as changed"
+            ));
+        }
+        let Some(len) = len else {
+            has_free_length = true;
+            continue;
+        };
+        let width: u64 = match *element {
+            "u8" | "i8" => 1,
+            "u16" | "i16" => 2,
+            "u32" | "i32" => 4,
+            _ => 8,
+        };
+        let header = width.saturating_mul(u64::try_from(*len).unwrap_or(u64::MAX));
+        let sizes = regions.sizes.iter().filter(|(of, _)| of == stated);
+        for (_, size) in sizes.filter(|(_, size)| size.lengths.is_empty()) {
+            let is_known = OVERSTATED.contains(&(name, param.as_str()));
+            if size.bytes > header && !is_known {
+                found.push(format!(
+                    "`{param}` has {header} bytes in the header and {} in a theorem",
+                    size.bytes
+                ));
+            }
+        }
+    }
+    // The lengths of a routine without free lengths are fixed, so no type carries a condition.
+    if !has_free_length {
+        for bound in &regions.bounds {
+            found.push(format!("a theorem bounds `{}`", bound.length));
+        }
+        for other in &regions.other {
+            found.push(format!("a theorem assumes `{other}`"));
+        }
+    }
+    found
+}
+
 /// A safe function, with what a test needs to call it.
 #[derive(Debug)]
 pub(crate) struct Wrapper {
@@ -1562,10 +1627,22 @@ pub(crate) fn generate(
             }
             let subject = "Routines with the interface of the assembly.";
             write(&dir.join("raw.rs"), &raw_file(raw, subject))?;
-            let safe: Vec<Wrapper> = beside
-                .iter()
-                .filter_map(|routine| wrapper(routine, &tables))
-                .collect();
+            let mut safe = Vec::new();
+            for routine in &beside {
+                let Some(wrapper) = wrapper(routine, &tables) else {
+                    continue;
+                };
+                let disagreements =
+                    disagreements(&routine.name(), &routine.proof, &routine.prototype);
+                if !disagreements.is_empty() {
+                    return Err(Error::Check(format!(
+                        "{} cannot have a safe function: {}",
+                        routine.name(),
+                        disagreements.join("; ")
+                    )));
+                }
+                safe.push(wrapper);
+            }
             let wrappers = wrappers_file(&safe);
             let has_wrappers = !safe.is_empty();
             if has_wrappers {
@@ -1736,6 +1813,7 @@ mod tests {
         regions.read(&statement, &names);
         let proof = Proof {
             narrowed: Vec::new(),
+            changed: Vec::new(),
             code: Code::Missing,
             is_correct: true,
             is_safe: false,
@@ -1846,6 +1924,36 @@ mod tests {
         assert_eq!(shape(&proof, &prototype), None);
     }
 
+    #[test]
+    fn disagreements_name_a_const_pointer_the_theorem_changes() {
+        let (mut proof, prototype) = setup_bignum("", &[("z", Some(true)), ("x", Some(false))]);
+        assert!(disagreements("f", &proof, &prototype).is_empty());
+
+        proof.changed = vec!["x".to_owned()];
+        let found = disagreements("f", &proof, &prototype);
+        assert_eq!(found, ["`x` is const, and a theorem lists it as changed"]);
+    }
+
+    #[test]
+    fn disagreements_name_a_header_length_below_the_region_of_the_theorem() {
+        let hypotheses = "nonoverlapping (z, 8 * 5) (word pc, 4)";
+        let (proof, mut prototype) = setup_bignum(hypotheses, &[("z", Some(true))]);
+        let fixed = |len| Type::Pointer {
+            element: "u64",
+            is_mutable: true,
+            len: Some(len),
+        };
+        prototype.arguments[0].ty = fixed(5);
+        assert!(disagreements("f", &proof, &prototype).is_empty());
+
+        prototype.arguments[0].ty = fixed(4);
+        let found = disagreements("f", &proof, &prototype);
+        assert_eq!(
+            found,
+            ["`z` has 32 bytes in the header and 40 in a theorem"]
+        );
+    }
+
     fn setup_sampler(length: Length, length_type: Type) -> (Proof, Prototype) {
         let names = ["res", "buf", "buflen"].map(str::to_owned).to_vec();
         let bytes = Type::Pointer {
@@ -1857,6 +1965,7 @@ mod tests {
         let arguments = names.iter().cloned().zip(types);
         let proof = Proof {
             narrowed: Vec::new(),
+            changed: Vec::new(),
             code: Code::Missing,
             is_correct: true,
             is_safe: true,
