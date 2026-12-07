@@ -13,6 +13,7 @@ mod reads;
 mod regions;
 mod source;
 mod tables;
+mod term;
 mod vendored;
 
 use std::{

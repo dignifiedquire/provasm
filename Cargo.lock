@@ -717,6 +717,7 @@ dependencies = [
  "derive_more",
  "object",
  "rustc-demangle",
+ "winnow",
 ]
 
 [[package]]

@@ -1732,6 +1732,7 @@ mod tests {
             .map(|(name, _)| (*name).to_owned())
             .collect();
         let statement = format!("!a. {hypotheses} ==> ensures arm (\\s. C_ARGUMENTS [] s)");
+        let statement = crate::proof::Statement::parse(&statement).expect("the statement parses");
         let mut regions = crate::regions::Regions::default();
         regions.read(&statement, &names);
         let proof = Proof {

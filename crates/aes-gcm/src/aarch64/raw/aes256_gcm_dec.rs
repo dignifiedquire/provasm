@@ -132,7 +132,6 @@
 /// - `read (memory :> bytes128 ivec_p) s = word_reversefields 8 (ctr_block nonce c)`
 /// - `wordlist_from_memory(key_p,15) s = MAP (word_reversefields 8) rk`
 /// - `htable_mem_4 (ghash_twist (aes256_cipher (word 0) rk)) htable_p s`
-/// - `i < val len_bits DIV 128`
 ///
 /// # Safety
 ///

@@ -1,5 +1,10 @@
 //! Reads the memory regions and the conditions on lengths a subroutine theorem states.
 
+use crate::{
+    proof::Statement,
+    term::{Form, Term},
+};
+
 /// A number of bytes: a constant times the values of length arguments.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Size {
@@ -54,21 +59,14 @@ impl Regions {
     }
 
     /// Adds what `statement` states about `arguments`.
-    pub(crate) fn read(&mut self, statement: &str, arguments: &[String]) {
+    pub(crate) fn read(&mut self, statement: &Statement, arguments: &[String]) {
         let is_argument = |name: &str| arguments.iter().any(|argument| argument == name);
-        for (start, _) in statement.match_indices('(') {
-            let (before, inside) = statement.split_at(start);
-            let Some((name, size)) = region(inside) else {
+        for (pair, unit) in regions(&statement.term) {
+            let Form::Infix(",", base, size) = &pair.form else {
                 continue;
             };
-            if !is_argument(name) {
+            let Some(name) = base.name().filter(|name| is_argument(name)) else {
                 continue;
-            }
-            let before = before.trim_end();
-            let unit = if before.ends_with("bignum_from_memory") || before.ends_with("bignum") {
-                8
-            } else {
-                1
             };
             match parse_size(size, unit, arguments) {
                 Some(size) if !self.sizes.contains(&(name.to_owned(), size.clone())) => {
@@ -76,6 +74,7 @@ impl Regions {
                 }
                 Some(_) => {}
                 None => {
+                    let size = statement.source(size);
                     let bytes = if unit == 1 {
                         size.to_owned()
                     } else {
@@ -88,17 +87,18 @@ impl Regions {
                 }
             }
         }
-        for condition in value_conditions(statement, &is_argument) {
+        let parts = Parts::of(&statement.term);
+        for condition in value_conditions(statement, &parts, &is_argument) {
             if !self.values.contains(&condition) {
                 self.values.push(condition);
             }
         }
-        for condition in result_conditions(statement) {
+        for condition in result_conditions(statement, &parts) {
             if !self.results.contains(&condition) {
                 self.results.push(condition);
             }
         }
-        for hypothesis in hypotheses(statement) {
+        for hypothesis in parts.hypotheses.iter().map(|term| statement.source(term)) {
             let words: Vec<&str> = hypothesis
                 .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
                 .collect();
@@ -136,13 +136,72 @@ impl Regions {
     }
 }
 
-/// Returns the base and the size of the pair `text` opens with, if the base is a name.
-fn region(text: &str) -> Option<(&str, &str)> {
-    let end = closing(text)?;
-    let (name, size) = text.get(1..end)?.split_once(',')?;
-    let name = name.trim();
-    let is_name = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    is_name.then_some((name, size.trim()))
+/// Returns each pair in parentheses in `term`, with the bytes a unit of its size stands for.
+fn regions(term: &Term) -> Vec<(&Term, u64)> {
+    let mut regions = Vec::new();
+    add_regions(term, 1, &mut regions);
+    regions
+}
+
+fn add_regions<'t>(term: &'t Term, unit: u64, regions: &mut Vec<(&'t Term, u64)>) {
+    if term.is_parenthesized && matches!(term.form, Form::Infix(",", ..)) {
+        regions.push((term, unit));
+    }
+    if let Form::Apply(function, argument) = &term.form {
+        let is_in_words = function
+            .name()
+            .is_some_and(|name| name.ends_with("bignum_from_memory") || name.ends_with("bignum"));
+        add_regions(function, 1, regions);
+        add_regions(argument, if is_in_words { 8 } else { 1 }, regions);
+        return;
+    }
+    for child in term.children() {
+        add_regions(child, 1, regions);
+    }
+}
+
+/// The hypotheses of a statement and the conjuncts of the states it relates.
+struct Parts<'t> {
+    hypotheses: Vec<&'t Term>,
+    precondition: Vec<&'t Term>,
+    postcondition: Vec<&'t Term>,
+}
+
+impl<'t> Parts<'t> {
+    /// Returns the parts of `statement`, none if it does not end in `ensures`.
+    fn of(statement: &'t Term) -> Self {
+        let mut body = statement;
+        while let Form::Binder("!" | "forall" | "?" | "exists", _, inner) = &body.form {
+            body = inner;
+        }
+        let mut hypotheses = Vec::new();
+        while let Form::Infix("==>", assumed, rest) = &body.form {
+            hypotheses.extend(assumed.conjuncts());
+            body = rest;
+        }
+        let (function, arguments) = body.application();
+        if function.name() != Some("ensures") {
+            return Self {
+                hypotheses: Vec::new(),
+                precondition: Vec::new(),
+                postcondition: Vec::new(),
+            };
+        }
+        let state = |at: usize| {
+            let Some(condition) = arguments.get(at) else {
+                return Vec::new();
+            };
+            match &condition.form {
+                Form::Binder("\\", _, body) => clauses(body),
+                _ => clauses(condition),
+            }
+        };
+        Self {
+            hypotheses,
+            precondition: state(1),
+            postcondition: state(2),
+        }
+    }
 }
 
 /// Returns the offset of the bracket closing the one `text` opens with.
@@ -170,77 +229,59 @@ fn number(text: &str) -> Option<u64> {
     }
 }
 
-fn parse_size(text: &str, unit: u64, arguments: &[String]) -> Option<Size> {
+/// Returns the conjuncts of a state, those in the body of a `let` included.
+fn clauses(state: &Term) -> Vec<&Term> {
+    let mut clauses = Vec::new();
+    for conjunct in state.conjuncts() {
+        match &conjunct.form {
+            Form::Let(_, body) => clauses.extend(self::clauses(body)),
+            _ => clauses.push(conjunct),
+        }
+    }
+    clauses
+}
+
+/// Returns the size a product of numbers and lengths gives, in bytes of `unit`.
+fn parse_size(term: &Term, unit: u64, arguments: &[String]) -> Option<Size> {
     let mut size = Size {
         bytes: unit,
         lengths: Vec::new(),
     };
-    for factor in text.split('*').map(str::trim) {
-        if let Some(name) = factor.strip_prefix("val ") {
-            let name = name.trim();
-            if !arguments.iter().any(|argument| argument == name) {
-                return None;
+    for factor in factors(term) {
+        if factor.is_parenthesized {
+            return None;
+        }
+        match factor.application() {
+            (function, operands) if function.name() == Some("val") => {
+                let [length] = operands.as_slice() else {
+                    return None;
+                };
+                let name = length.name()?;
+                if !arguments.iter().any(|argument| argument == name) {
+                    return None;
+                }
+                size.lengths.push(name.to_owned());
             }
-            size.lengths.push(name.to_owned());
-        } else {
-            size.bytes = size.bytes.checked_mul(number(factor)?)?;
+            (count, operands) if operands.is_empty() => {
+                size.bytes = size.bytes.checked_mul(number(count.name()?)?)?;
+            }
+            _ => return None,
         }
     }
     size.lengths.sort();
     Some(size)
 }
 
-/// Returns the conjuncts the theorem assumes before `ensures`.
-fn hypotheses(statement: &str) -> Vec<&str> {
-    let Some((before, _)) = statement.split_once("ensures") else {
-        return Vec::new();
-    };
-    let Some(assumed) = before.trim_end().strip_suffix("==>") else {
-        return Vec::new();
-    };
-    let assumed = assumed.split_once('.').map_or(assumed, |(_, rest)| rest);
-    let mut conjuncts = Vec::new();
-    let (mut depth, mut start) = (0usize, 0);
-    for (at, c) in assumed.char_indices() {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = depth.saturating_sub(1),
-            '/' if depth == 0
-                && assumed
-                    .get(at..)
-                    .is_some_and(|rest| rest.starts_with("/\\")) =>
-            {
-                conjuncts.push(assumed.get(start..at).unwrap_or_default().trim());
-                start = at + 2;
-            }
-            _ => {}
+/// Returns the factors of a product written without parentheses.
+fn factors(term: &Term) -> Vec<&Term> {
+    match &term.form {
+        Form::Infix("*", left, right) if !term.is_parenthesized => {
+            let mut all = factors(left);
+            all.extend(factors(right));
+            all
         }
+        _ => vec![term],
     }
-    conjuncts.push(assumed.get(start..).unwrap_or_default().trim());
-    conjuncts
-}
-
-/// Splits `text` at each `/\\` outside brackets, keeping a quantified formula whole.
-fn conjuncts(text: &str) -> Vec<&str> {
-    let mut conjuncts = Vec::new();
-    let (mut depth, mut start) = (0usize, 0);
-    for (at, c) in text.char_indices() {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = depth.saturating_sub(1),
-            '/' if depth == 0 && text.get(at..).is_some_and(|rest| rest.starts_with("/\\")) => {
-                let current = text.get(start..at).unwrap_or_default().trim();
-                // A quantifier without brackets reaches to the end of the formula.
-                if !(current.starts_with('!') || current.starts_with("forall ")) {
-                    conjuncts.push(current);
-                    start = at + 2;
-                }
-            }
-            _ => {}
-        }
-    }
-    conjuncts.push(text.get(start..).unwrap_or_default().trim());
-    conjuncts
 }
 
 /// Returns whether `conjunct` of a precondition only names what the initial state holds.
@@ -298,71 +339,54 @@ fn is_binding(conjunct: &str) -> bool {
     is_state && names.all(is_name)
 }
 
-/// Returns the offset of the first `==>` of `text` outside brackets.
-fn implication(text: &str) -> Option<usize> {
-    let mut depth = 0usize;
-    text.char_indices().find_map(|(at, c)| {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-        let is_arrow = depth == 0 && text.get(at..).is_some_and(|rest| rest.starts_with("==>"));
-        is_arrow.then_some(at)
-    })
-}
-
-/// Returns whether `condition` only bounds an index the theorem counts with: `forall i. i < 16`.
-fn is_index_range(condition: &str) -> bool {
-    let bound = match condition.strip_prefix("forall ") {
-        Some(quantified) => quantified
-            .split_once(". ")
-            .map_or(quantified, |(_, bound)| bound),
-        None => condition,
-    };
-    let Some((index, limit)) = bound.split_once(" < ") else {
+/// Returns whether `condition` only bounds an index a quantifier counts with: `i < 16` in
+/// `forall i. i < 16 ==> ...`.
+fn is_index_range(condition: &Term, indices: &[&str]) -> bool {
+    let Form::Infix("<", index, _) = &condition.form else {
         return false;
     };
-    let is_name = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_lowercase());
-    is_name(index) && !limit.is_empty() && limit.chars().all(|c| c.is_ascii_digit())
+    index.name().is_some_and(|name| indices.contains(&name))
+}
+
+/// Returns the names `variables` of a binder bind.
+fn names(variables: &[Term]) -> Vec<&str> {
+    variables.iter().filter_map(Term::name).collect()
 }
 
 /// Returns the conditions under which the final state of `statement` holds a stated result.
-fn result_conditions(statement: &str) -> Vec<String> {
-    let groups = statement.split_once("ensures").and_then(|(_, after)| {
-        let first = after.get(after.find('(')?..)?;
-        let rest = first.get(closing(first)? + 1..)?;
-        let second = rest.get(rest.find('(')?..)?;
-        second.get(1..closing(second)?)
-    });
+fn result_conditions(statement: &Statement, parts: &Parts<'_>) -> Vec<String> {
     let mut conditions = Vec::new();
-    for conjunct in conjuncts(groups.unwrap_or_default()) {
-        let mut text = conjunct.trim();
-        text = text.strip_prefix("\\s.").unwrap_or(text).trim();
-        while text.starts_with('(') && closing(text) == Some(text.len().saturating_sub(1)) {
-            text = text
-                .get(1..text.len().saturating_sub(1))
-                .unwrap_or_default()
-                .trim();
-        }
-        let is_quantified = text.starts_with('!') || text.starts_with("forall ");
-        let body = match text.split_once('.') {
-            Some((_, body)) if is_quantified => body.trim(),
-            _ => text,
+    for conjunct in &parts.postcondition {
+        // The parentheses of the conjunct itself group nothing, so they cannot end the chain.
+        let (mut rest, mut indices, mut is_conjunct) = match &conjunct.form {
+            Form::Binder("!" | "forall", variables, body) => {
+                (body.as_ref(), names(variables), false)
+            }
+            _ => (*conjunct, Vec::new(), true),
         };
         // A result may sit behind several conditions in a row: `A ==> B ==> result`. A
         // quantifier without brackets reaches over the conditions after it, so they stay joined.
-        let mut rest = body;
         let mut open = String::new();
-        while let Some(at) = implication(rest) {
-            let words: Vec<&str> = rest
-                .get(..at)
-                .unwrap_or_default()
-                .split_whitespace()
-                .collect();
-            let condition = words.join(" ");
-            rest = rest.get(at + 3..).unwrap_or_default();
-            if condition.is_empty() || is_index_range(&condition) {
+        loop {
+            if rest.is_parenthesized && !is_conjunct {
+                break;
+            }
+            is_conjunct = false;
+            let (assumed, condition, next) = match &rest.form {
+                Form::Infix("==>", assumed, result) => (assumed, statement.text(assumed), result),
+                Form::Binder("!" | "forall", variables, body) => {
+                    let Form::Infix("==>", assumed, result) = &body.form else {
+                        break;
+                    };
+                    indices.extend(names(variables));
+                    let start = rest.span.start;
+                    let text = statement.text_between(start, assumed.span.end);
+                    (assumed, text, result)
+                }
+                _ => break,
+            };
+            rest = next;
+            if condition.is_empty() || is_index_range(assumed, &indices) {
                 continue;
             }
             let is_open = condition.starts_with("forall ") || condition.starts_with('!');
@@ -383,25 +407,24 @@ fn result_conditions(statement: &str) -> Vec<String> {
 }
 
 /// Returns the conditions `statement` puts on values before the routine runs.
-fn value_conditions(statement: &str, is_argument: &impl Fn(&str) -> bool) -> Vec<String> {
-    let plain = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+fn value_conditions(
+    statement: &Statement,
+    parts: &Parts<'_>,
+    is_argument: &impl Fn(&str) -> bool,
+) -> Vec<String> {
     let mut conditions = Vec::new();
-    for hypothesis in hypotheses(statement) {
+    for term in &parts.hypotheses {
+        let hypothesis = statement.source(term);
         let mut words = hypothesis.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
         let is_about_layout = hypothesis.contains("nonoverlapping")
             || hypothesis.contains("within_bounds")
             || hypothesis.contains("aligned")
             || hypothesis.trim_start().starts_with("LENGTH ");
         if !is_about_layout && !words.any(is_argument) && !hypothesis.trim().is_empty() {
-            conditions.push(plain(hypothesis));
+            conditions.push(statement.text(term));
         }
     }
-    let precondition = statement.split_once("ensures").and_then(|(_, after)| {
-        let body = after.get(after.find('(')?..)?;
-        body.get(1..closing(body)?)
-    });
-    for conjunct in conjuncts(precondition.unwrap_or_default()) {
-        let conjunct = plain(conjunct);
+    for conjunct in parts.precondition.iter().map(|term| statement.text(term)) {
         if !conjunct.is_empty() && !is_binding(&conjunct) {
             conditions.push(conjunct);
         }
@@ -540,8 +563,9 @@ mod tests {
 
     fn read(statement: &str, arguments: &[&str]) -> Regions {
         let arguments: Vec<String> = arguments.iter().map(|name| (*name).to_owned()).collect();
+        let statement = Statement::parse(statement).expect("the statement parses");
         let mut regions = Regions::default();
-        regions.read(statement, &arguments);
+        regions.read(&statement, &arguments);
         regions
     }
 
@@ -629,13 +653,13 @@ mod tests {
                 .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
                 .collect()
         };
-        let statement = "!o t i. PAIRWISE nonoverlapping [(o, 16 * val n); (t, 16); (i, 16); (word_sub stackpointer (word 128), 128)] /\\
+        let statement = "!out t i. PAIRWISE nonoverlapping [(out, 16 * val n); (t, 16); (i, 16); (word_sub stackpointer (word 128), 128)] /\\
             nonoverlapping_modulo (2 EXP 64) (val t, 16) (val (word_sub stackpointer (word 0x60)), 0x70)
-            ==> ensures arm (\\s. C_ARGUMENTS [o;t;i;n] s)";
-        let regions = read(statement, &["o", "t", "i", "n"]);
+            ==> ensures arm (\\s. C_ARGUMENTS [out;t;i;n] s)";
+        let regions = read(statement, &["out", "t", "i", "n"]);
         assert_eq!(
             regions.disjoint,
-            owned(&[("i", "o"), ("i", "t"), ("o", "t")])
+            owned(&[("i", "out"), ("i", "t"), ("out", "t")])
         );
         assert!(regions.other.is_empty());
         let statement = "!z x a. ALL (nonoverlapping (word_sub stackpointer (word 32),32)) [word pc,0x1e4; z,8 * 4; x,8 * 4] /\\
@@ -672,7 +696,7 @@ mod tests {
     #[test]
     fn chained_conditions_are_all_kept_and_index_ranges_are_dropped() {
         let statement = "!a. T ==> ensures x86 (\\s. C_ARGUMENTS [a] s) (\\s. (LENGTH l = 256 ==> (forall i. i < LENGTH l ==> val(EL i l) < 3329) ==> read a s = x) /\\ (forall i. i < 16 ==> forall j. j < 8 ==> abs(ival(f i j)) <= &2 pow 12 ==> read b s = y) /\\ (forall i. i < 256 ==> read c s = z))";
-        let conditions = result_conditions(statement);
+        let conditions = read(statement, &["a"]).results;
         let expected = [
             "LENGTH l = 256",
             "(forall i. i < LENGTH l ==> val(EL i l) < 3329)",
@@ -692,6 +716,28 @@ mod tests {
               (MAYCHANGE [PC])";
         let expected = ["a < p_256", "represents P1 t1 /\\ (P1 = P2 ==> P2 = NONE)"];
         assert_eq!(read(statement, &["z", "x"]).results, expected);
+    }
+
+    #[test]
+    fn comment_in_a_statement_is_not_a_condition() {
+        let statement = "!z pc. nonoverlapping (word pc,8) (z,32)
+            ==> ensures arm (\\s. // Assert that f is loaded at PC
+                aligned_bytes_loaded s (word pc) f_mc /\\
+                // f takes one argument
+                C_ARGUMENTS [z] s)
+              (\\s. bignum_from_memory (z,4) s = 0)";
+        assert_eq!(read(statement, &["z"]).values, Vec::<String>::new());
+    }
+
+    #[test]
+    fn range_of_a_quantified_index_is_no_condition_whatever_its_limit() {
+        let statement = "!z l k a p pc. nonoverlapping (word pc,8) (z,32)
+            ==> ensures arm (\\s. C_ARGUMENTS [z; k] s)
+              (\\s. let n = LENGTH l in
+                    (forall i. i < n ==> read (memory :> bytes32 (word_add z (word i))) s = EL i l) /\\
+                    (!i. i < val k DIV 128 ==> read (memory :> bytes8 (word_add z (word i))) s = word 0) /\\
+                    (a < p ==> bignum_from_memory (z,4) s = a))";
+        assert_eq!(read(statement, &["z", "k"]).results, ["a < p"]);
     }
 
     #[test]

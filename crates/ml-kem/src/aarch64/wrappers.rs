@@ -28,7 +28,6 @@ use super::{raw, tables};
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `\s. // Assert that mlkem_basemul_k2 is loaded at PC aligned_bytes_loaded s (word pc) mlkem_basemul_k2_mc`
 /// - `(forall i. i < 256 ==> abs(ival(x0 i)) <= &2 pow 12 /\ abs(ival(x1 i)) <= &2 pow 12)`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` of s2n-bignum.
@@ -64,7 +63,6 @@ pub fn mlkem_basemul_k2(r: &mut [i16; 256], a: &[i16; 512], b: &[i16; 512], bt: 
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `\s. // Assert that mlkem_basemul_k3 is loaded at PC aligned_bytes_loaded s (word pc) mlkem_basemul_k3_mc`
 /// - `(forall i. i < 256 ==> abs(ival(x0 i)) <= &2 pow 12 /\ abs(ival(x1 i)) <= &2 pow 12 /\ abs(ival(x2 i)) <= &2 pow 12)`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum.
@@ -100,7 +98,6 @@ pub fn mlkem_basemul_k3(r: &mut [i16; 256], a: &[i16; 768], b: &[i16; 768], bt: 
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `\s. // Assert that mlkem_basemul_k4 is loaded at PC aligned_bytes_loaded s (word pc) mlkem_basemul_k4_mc`
 /// - `(forall i. i < 256 ==> abs(ival(x0 i)) <= &2 pow 12 /\ abs(ival(x1 i)) <= &2 pow 12 /\ abs(ival(x2 i)) <= &2 pow 12 /\ abs(ival(x3 i)) <= &2 pow 12)`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` of s2n-bignum.
@@ -158,9 +155,7 @@ pub fn mlkem_intt(a: &mut [i16; 256]) {
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `\s. // Assert that poly_mulcache_compute is loaded at PC aligned_bytes_loaded s (word pc) mlkem_mulcache_compute_mc`
-/// - `// Assert that zetas are correct have_mulcache_zetas zetas zetas_twisted s`
-/// - `// Odd coefficients have been multiplied with // respective root of unity forall i. i < 128`
+/// - `have_mulcache_zetas zetas zetas_twisted s`
 ///
 /// Proof: theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -292,11 +287,7 @@ pub fn mlkem_tobytes(r: &mut [u8; 384], a: &[i16; 256]) {
 /// ```
 ///
 /// Calls [`raw::mlkem_tomont`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `\s. // Assert that poly_tomont is loaded at PC aligned_bytes_loaded s (word pc) mlkem_tomont_mc`
-/// - `// poly_tomont takes one argument, the base pointer C_ARGUMENTS [ptr] s`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.

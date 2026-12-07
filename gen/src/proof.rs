@@ -3,9 +3,10 @@
 use std::path::Path;
 
 use crate::{
-    error::{Result, read},
+    error::{Error, Result, read},
     regions::Regions,
     source::Arch,
+    term::{Form, Term, Type},
 };
 
 /// Where the machine code of a proof comes from.
@@ -26,33 +27,80 @@ pub(crate) enum Code {
     Missing,
 }
 
+/// The statement of a subroutine theorem, as written and as the term it parses to.
+#[derive(Clone, Debug)]
+pub(crate) struct Statement {
+    text: String,
+    pub(crate) term: Term,
+}
+
+impl Statement {
+    /// Returns the statement `text` writes, or why it does not parse.
+    pub(crate) fn parse(text: &str) -> core::result::Result<Self, String> {
+        let term = Term::parse(text)?;
+        Ok(Self {
+            text: text.to_owned(),
+            term,
+        })
+    }
+
+    /// Returns the text of `term`, a part of this statement, as written.
+    pub(crate) fn source(&self, term: &Term) -> &str {
+        self.text.get(term.span.clone()).unwrap_or_default()
+    }
+
+    /// Returns the text of `term` with each run of whitespace made a single space.
+    pub(crate) fn text(&self, term: &Term) -> String {
+        self.text_between(term.span.start, term.span.end)
+    }
+
+    /// Returns the text between two bytes with each run of whitespace made a single space.
+    pub(crate) fn text_between(&self, start: usize, end: usize) -> String {
+        let text = self.text.get(start..end).unwrap_or_default();
+        let words: Vec<&str> = text.split_whitespace().collect();
+        words.join(" ")
+    }
+}
+
 /// Returns the variable an entry of a `C_ARGUMENTS` list passes.
-fn name(entry: &str) -> &str {
-    entry.rsplit(' ').next().unwrap_or(entry)
+fn variable_of(entry: &Term, statement: &Statement) -> String {
+    let (function, arguments) = entry.application();
+    let name = arguments.last().copied().unwrap_or(function).name();
+    let last_word = || {
+        statement
+            .source(entry)
+            .rsplit(' ')
+            .next()
+            .unwrap_or_default()
+    };
+    name.unwrap_or_else(last_word).to_owned()
 }
 
 /// Returns the Rust type of the value an entry of a `C_ARGUMENTS` list passes in a 64-bit
 /// register: `u64` for a variable or a `word` of one, a narrower unsigned type for a
-/// zero-extended variable of the type `statement` declares, and `None` for any other entry.
-fn narrowing(entry: &str, statement: &str) -> Option<Option<&'static str>> {
-    let is_plain = |name: &str| {
-        let mut chars = name.chars();
-        chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '\'')
-    };
-    match entry.split_once(' ') {
-        None if is_plain(entry) => Some(Some("u64")),
-        Some(("word", name)) if is_plain(name) => Some(Some("u64")),
-        Some(("word_zx", name)) if is_plain(name) => {
+/// zero-extended variable of a type `declarations` gives, and `None` for any other entry.
+fn entry_type(entry: &Term, declarations: &[(&str, &Type)]) -> Option<&'static str> {
+    fn variable(term: &Term) -> Option<&str> {
+        let is_plain = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '\'';
+        term.name().filter(|name| name.chars().all(is_plain))
+    }
+    let (function, arguments) = entry.application();
+    match (function.name(), arguments.as_slice()) {
+        (Some(_), []) if variable(entry).is_some() => Some("u64"),
+        (Some("word"), [argument]) if variable(argument).is_some() => Some("u64"),
+        (Some("word_zx"), [argument]) => {
+            let name = variable(argument)?;
+            let is_declared = |hol: &str| {
+                let mut types = declarations
+                    .iter()
+                    .filter(|(variable, _)| *variable == name);
+                types.any(|(_, ty)| ty.name == hol && ty.arguments.is_empty())
+            };
             let types = [("int32", "u32"), ("int16", "u16"), ("byte", "u8")];
-            let declared = |ty: &str| statement.contains(&format!("{name}:{ty})"));
-            Some(
-                types
-                    .into_iter()
-                    .find(|(ty, _)| declared(ty))
-                    .map(|(_, rust)| rust),
-            )
+            let found = types.into_iter().find(|(hol, _)| is_declared(hol));
+            found.map(|(_, rust)| rust)
         }
-        _ => Some(None),
+        _ => None,
     }
 }
 
@@ -98,10 +146,12 @@ pub(crate) fn load(root: &Path, arch: Arch, family: &str, stem: &str) -> Result<
         .join("proofs")
         .join(format!("{stem}.ml"));
     let object = format!("\"{}/{family}/{stem}.o\"", arch.dir());
-    Ok(parse(&read(&path)?, &object, arch))
+    parse(&read(&path)?, &object, arch)
+        .map_err(|message| Error::unsupported(path.display().to_string(), message))
 }
 
-fn parse(text: &str, object: &str, arch: Arch) -> Proof {
+/// Returns what the proof file `text` states, or why a subroutine theorem does not parse.
+fn parse(text: &str, object: &str, arch: Arch) -> core::result::Result<Proof, String> {
     let text = strip_comments(text);
     let code = [
         "define_assert_from_elf",
@@ -131,53 +181,78 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
         })
     })
     .unwrap_or(Code::Missing);
+    let mut subroutine_statements = Vec::new();
+    for (name, quotation) in quotations(&text) {
+        let statement = Statement::parse(quotation).map_err(|error| format!("{name}: {error}"))?;
+        subroutine_statements.push((name, statement));
+    }
+    let is_standard =
+        |name: &str| name.ends_with("_SUBROUTINE_CORRECT") && !name.contains("WINDOWS");
+    let statements: Vec<&Statement> = subroutine_statements
+        .iter()
+        .filter(|(name, _)| is_standard(name))
+        .map(|(_, statement)| statement)
+        .collect();
+    let declarations: Vec<(&str, &Type)> = statements
+        .iter()
+        .flat_map(|statement| statement.term.subterms())
+        .filter_map(|term| match &term.form {
+            Form::Typed(inner, ty) => Some((inner.name()?, ty)),
+            _ => None,
+        })
+        .collect();
     let mut arguments: Vec<Vec<String>> = Vec::new();
     let mut narrowed = Vec::new();
-    let stated = statements(&text).join(" ");
-    for (_, list) in stated.split("C_ARGUMENTS").skip(1).filter_map(|rest| {
-        rest.trim_start()
-            .strip_prefix('[')?
-            .split_once(']')
-            .map(|(list, _)| ((), list))
-    }) {
-        let entries = list.split(';').map(str::trim);
-        for (position, entry) in entries.clone().enumerate() {
-            let width = narrowing(entry, &stated);
-            if width != Some(Some("u64")) && !narrowed.iter().any(|(at, _)| *at == position) {
-                narrowed.push((position, width.flatten()));
+    for statement in &statements {
+        for term in statement.term.subterms() {
+            let Form::Apply(function, list) = &term.form else {
+                continue;
+            };
+            let (Some("C_ARGUMENTS"), Form::List(entries)) = (function.name(), &list.form) else {
+                continue;
+            };
+            for (position, entry) in entries.iter().enumerate() {
+                let width = entry_type(entry, &declarations);
+                if width != Some("u64") && !narrowed.iter().any(|(at, _)| *at == position) {
+                    narrowed.push((position, width));
+                }
             }
-        }
-        let names: Vec<String> = entries.map(|entry| name(entry).to_owned()).collect();
-        if !arguments.contains(&names) {
-            arguments.push(names);
+            let names: Vec<String> = entries
+                .iter()
+                .map(|entry| variable_of(entry, statement))
+                .collect();
+            if !arguments.contains(&names) {
+                arguments.push(names);
+            }
         }
     }
     let mut alignments = Vec::new();
-    let mut words = text.split_whitespace().peekable();
-    while let Some(word) = words.next() {
-        let bytes = words.peek().and_then(|bytes| bytes.parse::<u32>().ok());
-        if let Some(bytes) = bytes.filter(|_| word.trim_start_matches('(') == "aligned") {
-            words.next();
-            let name: String = words
-                .next()
-                .unwrap_or_default()
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                .collect();
-            if !alignments.contains(&(name.clone(), bytes)) {
-                alignments.push((name, bytes));
-            }
+    let terms = subroutine_statements
+        .iter()
+        .flat_map(|(_, statement)| statement.term.subterms());
+    for term in terms {
+        let (function, operands) = term.application();
+        let (Some("aligned"), [bytes, name]) = (function.name(), operands.as_slice()) else {
+            continue;
+        };
+        let bytes = bytes.name().and_then(|bytes| bytes.parse::<u32>().ok());
+        let Some(bytes) = bytes else {
+            continue;
+        };
+        let name = name.name().unwrap_or_default().to_owned();
+        if !alignments.contains(&(name.clone(), bytes)) {
+            alignments.push((name, bytes));
         }
     }
     let mut regions = Regions::default();
     if let [names] = arguments.as_slice() {
-        for statement in statements(&text) {
+        for statement in &statements {
             regions.read(statement, names);
         }
     }
     let theorems = theorems(&text);
     let has = |suffix: &str| theorems.iter().any(|name| name.ends_with(suffix));
-    Proof {
+    Ok(Proof {
         regions,
         code,
         is_correct: has("_SUBROUTINE_CORRECT"),
@@ -186,8 +261,8 @@ fn parse(text: &str, object: &str, arch: Arch) -> Proof {
         arguments,
         narrowed,
         alignments,
-        lengths: lengths(&text),
-    }
+        lengths: lengths(&statements),
+    })
 }
 
 fn theorems(text: &str) -> Vec<String> {
@@ -266,88 +341,117 @@ fn relocated_bytes(text: &str, head: &str, prefix: &str) -> Option<(Vec<u8>, Vec
     Some((code, references))
 }
 
-/// Returns the statement of each `..._SUBROUTINE_CORRECT` theorem for the standard ABI.
-fn statements(text: &str) -> Vec<&str> {
-    let theorems = text.split("\nlet ").filter(|theorem| {
-        let name = theorem.split_whitespace().next().unwrap_or_default();
-        name.ends_with("_SUBROUTINE_CORRECT") && !name.contains("WINDOWS")
+/// Returns the name and the quoted statement of each subroutine theorem stated in `text`.
+fn quotations(text: &str) -> Vec<(&str, &str)> {
+    let theorems = text.split("\nlet ").filter_map(|theorem| {
+        let name = theorem.split_whitespace().next()?;
+        let is_subroutine =
+            name.ends_with("_SUBROUTINE_CORRECT") || name.ends_with("_SUBROUTINE_SAFE");
+        let statement = theorem.split('`').nth(1)?;
+        is_subroutine.then_some((name, statement))
     });
-    theorems
-        .filter_map(|theorem| theorem.split('`').nth(1))
-        .collect()
+    theorems.collect()
 }
 
-fn lengths(text: &str) -> Vec<Length> {
-    let mut lengths: Vec<Length> = Vec::new();
-    for statement in statements(text) {
-        let words: Vec<&str> = statement.split_whitespace().collect();
-        for (position, word) in words.iter().enumerate() {
-            let region = word.strip_suffix(",val");
-            if region.is_none() && word.trim_start_matches('(') != "val" {
-                continue;
-            }
-            let word_at = |offset: isize| {
-                let index = position.checked_add_signed(offset)?;
-                words.get(index).copied()
-            };
-            let number_at = |offset| word_at(offset)?.trim_start_matches('(').parse::<u64>().ok();
-            let name = identifier(word_at(1).unwrap_or_default());
-            let length = match lengths.iter_mut().find(|length| length.name == name) {
-                Some(length) => length,
-                None => {
-                    lengths.push(Length {
-                        name,
-                        ..Length::default()
-                    });
-                    let Some(length) = lengths.last_mut() else {
-                        continue;
-                    };
-                    length
-                }
-            };
-            let (list, value, is_new) = if let Some(pointer) = region {
-                let pointer = pointer
-                    .rsplit(['(', '['])
-                    .next()
-                    .unwrap_or(pointer)
-                    .to_owned();
-                let is_new = !length.pointers.contains(&pointer);
-                if is_new {
-                    length.pointers.push(pointer);
-                }
-                continue;
-            } else if let (Some(count), Some("divides")) = (number_at(-2), word_at(-1)) {
-                (&mut length.multiples, count, true)
-            } else if let (Some(count), Some("<=")) = (number_at(-2), word_at(-1)) {
-                (&mut length.minimums, count, true)
-            } else if let (Some(8), Some("*"), Some("="), Some(count), Some("*"), Some("LENGTH")) = (
-                number_at(-2),
-                word_at(-1),
-                word_at(2),
-                number_at(3),
-                word_at(4),
-                word_at(5),
-            ) {
-                (&mut length.ratios, count, true)
-            } else if let (Some("LENGTH"), Some("="), Some(_), Some("*")) =
-                (word_at(-5), word_at(-3), number_at(-2), word_at(-1))
+/// A form a theorem puts a byte count `val <length>` in.
+enum Use {
+    /// The size of the region of a pointer, the pointer as the theorem writes it.
+    Region(String),
+    Multiple(u64),
+    Minimum(u64),
+    Ratio(u64),
+    /// The length of a list as a multiple of the count. It puts no condition on the count.
+    ListLength,
+}
+
+/// Returns the length argument of the byte count `term` is, `val <length>`.
+fn length_of(term: &Term) -> Option<&str> {
+    let Form::Apply(function, argument) = &term.form else {
+        return None;
+    };
+    (function.name() == Some("val")).then(|| argument.name())?
+}
+
+/// Returns the start of the byte count the form `term` uses, with the form.
+fn use_of(term: &Term, statement: &Statement) -> Option<(usize, Use)> {
+    fn product(term: &Term) -> Option<(&Term, &Term)> {
+        match &term.form {
+            Form::Infix("*", left, right) => Some((left, right)),
+            _ => None,
+        }
+    }
+    let number = |term: &Term| term.name()?.parse::<u64>().ok();
+    let is_list_length = |term: &Term| term.application().0.name() == Some("LENGTH");
+    let at = |term: &Term| length_of(term).map(|_| term.span.start);
+    let Form::Infix(operator, left, right) = &term.form else {
+        return None;
+    };
+    match *operator {
+        "," => {
+            let pointer = left.name().unwrap_or_else(|| statement.source(left));
+            Some((at(right)?, Use::Region(pointer.to_owned())))
+        }
+        "divides" => Some((at(right)?, Use::Multiple(number(left)?))),
+        "<=" => Some((at(right)?, Use::Minimum(number(left)?))),
+        "=" => {
+            if let (Some((eight, length)), Some((ratio, list))) = (product(left), product(right))
+                && number(eight) == Some(8)
+                && is_list_length(list)
             {
-                continue;
-            } else {
-                length.has_other_use = true;
+                return Some((at(length)?, Use::Ratio(number(ratio)?)));
+            }
+            let (multiple, length) = product(right)?;
+            let is_count = is_list_length(left) && number(multiple).is_some();
+            is_count.then_some((at(length)?, Use::ListLength))
+        }
+        _ => None,
+    }
+}
+
+fn lengths(statements: &[&Statement]) -> Vec<Length> {
+    let mut lengths: Vec<Length> = Vec::new();
+    for statement in statements {
+        let terms = statement.term.subterms();
+        let uses: Vec<(usize, Use)> = terms
+            .iter()
+            .filter_map(|term| use_of(term, statement))
+            .collect();
+        for term in &terms {
+            let Some(name) = length_of(term) else {
                 continue;
             };
-            if is_new && !list.contains(&value) {
+            if !lengths.iter().any(|length| length.name == name) {
+                lengths.push(Length {
+                    name: name.to_owned(),
+                    ..Length::default()
+                });
+            }
+            let Some(length) = lengths.iter_mut().find(|length| length.name == name) else {
+                continue;
+            };
+            let entry = uses.iter().find(|(start, _)| *start == term.span.start);
+            let (list, value) = match entry.map(|(_, form)| form) {
+                Some(Use::Region(pointer)) => {
+                    if !length.pointers.contains(pointer) {
+                        length.pointers.push(pointer.clone());
+                    }
+                    continue;
+                }
+                Some(Use::Multiple(count)) => (&mut length.multiples, *count),
+                Some(Use::Minimum(count)) => (&mut length.minimums, *count),
+                Some(Use::Ratio(count)) => (&mut length.ratios, *count),
+                Some(Use::ListLength) => continue,
+                None => {
+                    length.has_other_use = true;
+                    continue;
+                }
+            };
+            if !list.contains(&value) {
                 list.push(value);
             }
         }
     }
     lengths
-}
-
-fn identifier(word: &str) -> String {
-    let is_part = |c: &char| c.is_ascii_alphanumeric() || *c == '_';
-    word.chars().take_while(is_part).collect()
 }
 
 fn bytes(list: &str, arch: Arch) -> Vec<u8> {
@@ -396,16 +500,20 @@ let f_mc = define_assert_from_elf
 let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
 "#;
 
+    fn setup_proof(text: &str, object: &str, arch: Arch) -> Proof {
+        parse(text, object, arch).expect("the subroutine theorems parse")
+    }
+
     #[test]
     fn listed_words_are_those_of_the_routines_own_object() {
-        let proof = parse(ARM, "\"arm/p256/f.o\"", Arch::Aarch64);
+        let proof = setup_proof(ARM, "\"arm/p256/f.o\"", Arch::Aarch64);
         let expected = [0xff, 0x03, 0x01, 0xd1, 0xc0, 0x03, 0x5f, 0xd6];
         assert_eq!(proof.code, Code::Listed(expected.to_vec()));
     }
 
     #[test]
     fn theorems_are_reported_separately() {
-        let proof = parse(ARM, "\"arm/p256/f.o\"", Arch::Aarch64);
+        let proof = setup_proof(ARM, "\"arm/p256/f.o\"", Arch::Aarch64);
         assert!(proof.is_correct);
         assert!(!proof.is_safe);
     }
@@ -413,7 +521,7 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
     #[test]
     fn theorem_is_found_whatever_the_spacing_before_its_definition() {
         let text = "\nlet F_SUBROUTINE_CORRECT  = prove\n (`C_ARGUMENTS [z] s`, TAC);;\nlet F_SUBROUTINE_SAFE\n= prove\n (`C_ARGUMENTS [z] s`, TAC);;";
-        let proof = parse(text, "\"x86/f.o\"", Arch::X86_64);
+        let proof = setup_proof(text, "\"x86/f.o\"", Arch::X86_64);
         assert!(proof.is_correct);
         assert!(proof.is_safe);
     }
@@ -421,7 +529,7 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
     #[test]
     fn argument_order_and_alignment_conditions_are_collected() {
         let text = "\nlet F_LEMMA = prove\n (`C_ARGUMENTS [z; k; x] s`, TAC);;\nlet F_SUBROUTINE_CORRECT = prove\n (`!a zetas. aligned 32 a /\\ aligned 32 zetas /\\ (aligned 16 stackpointer) ==> C_ARGUMENTS [a; zetas] s /\\ WINDOWS_C_ARGUMENTS [a; zetas] s /\\ aligned_bytes_loaded s`, TAC);;";
-        let proof = parse(text, "\"x86/f.o\"", Arch::X86_64);
+        let proof = setup_proof(text, "\"x86/f.o\"", Arch::X86_64);
         assert_eq!(proof.arguments, [["a", "zetas"]]);
         let expected = [("a", 32), ("zetas", 32), ("stackpointer", 16)];
         let expected: Vec<(String, u32)> = expected.map(|(n, b)| (n.to_owned(), b)).to_vec();
@@ -430,7 +538,7 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
 
     fn length(statement: &str) -> Length {
         let text = format!("\nlet F_SUBROUTINE_CORRECT = prove\n (`{statement}`,\n TAC);;");
-        let mut lengths = lengths(&text);
+        let mut lengths = setup_proof(&text, "\"x86/f.o\"", Arch::X86_64).lengths;
         assert_eq!(lengths.len(), 1);
         lengths.remove(0)
     }
@@ -466,13 +574,13 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
     #[test]
     fn conditions_outside_the_subroutine_theorems_are_ignored() {
         let text = "\nlet F_CORRECT = prove\n (`val buflen < 7`, TAC);;\nlet F_WINDOWS_SUBROUTINE_CORRECT = prove\n (`val buflen < 9`, TAC);;";
-        assert_eq!(lengths(text), []);
+        assert_eq!(setup_proof(text, "\"x86/f.o\"", Arch::X86_64).lengths, []);
     }
 
     #[test]
     fn x86_list_is_read_as_bytes() {
         let text = "let g_mc = define_assert_from_elf \"g_mc\" \"x86/mldsa/g.o\"\n[ 0xf3; 0x0f; 0x1e; 0xfa; 0xc3 ];;";
-        let proof = parse(text, "\"x86/mldsa/g.o\"", Arch::X86_64);
+        let proof = setup_proof(text, "\"x86/mldsa/g.o\"", Arch::X86_64);
         assert_eq!(proof.code, Code::Listed(vec![0xf3, 0x0f, 0x1e, 0xfa, 0xc3]));
     }
 
@@ -480,7 +588,7 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
     fn code_loaded_from_the_object_has_no_list() {
         let text = "let h_mc =\n  define_from_elf \"h_mc\"\n  \"arm/p256/h.o\";;";
         assert_eq!(
-            parse(text, "\"arm/p256/h.o\"", Arch::Aarch64).code,
+            setup_proof(text, "\"arm/p256/h.o\"", Arch::Aarch64).code,
             Code::FromObject
         );
     }
@@ -488,7 +596,7 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
     #[test]
     fn relocated_words_keep_the_register_and_drop_the_displacement() {
         let text = "let k_mc,data =\n  define_assert_relocs_from_elf\n    ~map_symbol_name:(function | s -> failwith (\"unknown: \" ^ s))\n    \"k_mc\"\n    \"arm/curve25519/k.o\"\n(fun w BL ADR ADRP ADD_rri64 -> [\n  w 0xd10703ff;\n  ADRP (mk_var(\"k_data\",`:num`),0,4,19);\n  ADD_rri64 (mk_var(\"k_data\",`:num`),0,19,19);\n  w 0xd65f03c0\n]);;";
-        let proof = parse(text, "\"arm/curve25519/k.o\"", Arch::Aarch64);
+        let proof = setup_proof(text, "\"arm/curve25519/k.o\"", Arch::Aarch64);
         let bytes = [0xd107_03ffu32, 0x9000_0013, 0x9100_0273, 0xd65f_03c0];
         let expected = Code::Relocated {
             bytes: bytes.into_iter().flat_map(u32::to_le_bytes).collect(),
@@ -524,7 +632,7 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
 
     #[test]
     fn relocated_bytes_follow_the_prefix_of_the_standard_abi() {
-        let proof = parse(X86, "\"x86/curve25519/k.o\"", Arch::X86_64);
+        let proof = setup_proof(X86, "\"x86/curve25519/k.o\"", Arch::X86_64);
         let expected = Code::Relocated {
             bytes: vec![
                 0xf3, 0x0f, 0x1e, 0xfa, 0x53, 0x4c, 0x8d, 0x15, 0, 0, 0, 0, 0xc3,
@@ -537,7 +645,7 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
     #[test]
     fn relocated_bytes_with_another_addend_are_missing() {
         let text = X86.replace("(-4)", "(-8)");
-        let proof = parse(&text, "\"x86/curve25519/k.o\"", Arch::X86_64);
+        let proof = setup_proof(&text, "\"x86/curve25519/k.o\"", Arch::X86_64);
         assert_eq!(proof.code, Code::Missing);
     }
 
@@ -552,19 +660,23 @@ let F_SUBROUTINE_CORRECT = prove (`0x12345678`, ALL_TAC);;
 
     #[test]
     fn narrowing_names_the_type_of_a_zero_extended_argument() {
-        let statement = "forall a (bound:int32) pc. C_ARGUMENTS [a; word_zx bound] s";
-        assert_eq!(narrowing("a", statement), Some(Some("u64")));
-        assert_eq!(narrowing("word k", statement), Some(Some("u64")));
-        assert_eq!(narrowing("word_zx bound", statement), Some(Some("u32")));
-        assert_eq!(narrowing("word_zx other", statement), Some(None));
-        assert_eq!(narrowing("word_sx bound", statement), Some(None));
-        assert_eq!(name("word_zx bound"), "bound");
+        let statement = "forall a (bound:int32) k other pc. C_ARGUMENTS [a; word k; word_zx bound; word_zx other; word_sx bound] s";
+        let text = format!("\nlet F_SUBROUTINE_CORRECT = prove\n (`{statement}`,\n TAC);;");
+        let proof = setup_proof(&text, "\"x86/f.o\"", Arch::X86_64);
+        assert_eq!(proof.narrowed, [(2, Some("u32")), (3, None), (4, None)]);
+        assert_eq!(proof.arguments, [["a", "k", "bound", "other", "bound"]]);
+    }
+
+    #[test]
+    fn subroutine_theorem_that_does_not_parse_fails_the_proof() {
+        let text = "\nlet F_SUBROUTINE_SAFE = prove\n (`!a. P a ==>`, TAC);;";
+        assert!(parse(text, "\"x86/f.o\"", Arch::X86_64).is_err());
     }
 
     #[test]
     fn proof_of_another_object_is_missing() {
         assert_eq!(
-            parse(ARM, "\"arm/p256/other.o\"", Arch::Aarch64).code,
+            setup_proof(ARM, "\"arm/p256/other.o\"", Arch::Aarch64).code,
             Code::Missing
         );
     }
