@@ -40,13 +40,13 @@
 ///   https://keccak.team/files/Keccak-reference-3.0.pdf
 /// ```
 ///
-/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///
 /// - `a` must be valid for reads and writes of `[u64; 100]`.
 /// - `rc` must be valid for reads of `[u64; 24]`, and hold the values of [`ROUND_CONSTANTS`](super::super::tables::ROUND_CONSTANTS).
 /// - `a` and `rc` must not overlap.
+/// - `wordlist_from_memory(rc_pointer, 24) s = round_constants` must hold, in the notation of the theorem. Nothing is proved otherwise.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum.

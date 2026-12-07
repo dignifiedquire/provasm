@@ -252,7 +252,10 @@ pub fn mlkem_reduce(a: &mut Aligned32<[i16; 256]>, cpu: Avx2) {
 ///
 /// Calls [`raw::mlkem_rej_uniform_variable_time`]. The argument types guarantee the lengths and alignments it requires.
 /// Zeroes the upper halves of the vector registers afterwards.
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(table,4096) s = mlkem_rej_uniform_table`
 ///
 /// Proof: theorem `MLKEM_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.

@@ -66,7 +66,7 @@
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `i < outlen`
+/// - `read(memory :> bytes(table,4096)) s = num_of_wordlist mldsa_rej_uniform_eta_table`
 ///
 /// # Safety
 ///

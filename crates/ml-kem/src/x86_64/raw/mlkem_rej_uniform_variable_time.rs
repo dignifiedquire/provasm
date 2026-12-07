@@ -53,13 +53,16 @@
 /// needed to provide the 256 entries for the output.
 /// ```
 ///
-/// The theorem states the result for every input value.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `wordlist_from_memory(table,4096) s = mlkem_rej_uniform_table`
 ///
 /// # Safety
 ///
 /// - `r` must be valid for reads and writes of `[i16; 256]`.
-/// - `buf` must be valid for reads of the bytes the theorem gives as `LENGTH inlist`.
-/// - `table` must be valid for reads of `[u8; 4096]`, and hold the values of [`MLKEM_REJ_UNIFORM_TABLE`](super::super::tables::MLKEM_REJ_UNIFORM_TABLE).
+/// - `buf` must be valid for reads of the bytes the theorem gives as `wordlist_from_memory(buf,LENGTH inlist)`.
+/// - `table` must be valid for reads of the bytes the theorem gives as `wordlist_from_memory(table,4096)`, and hold the values of [`MLKEM_REJ_UNIFORM_TABLE`](super::super::tables::MLKEM_REJ_UNIFORM_TABLE).
 /// - `buflen` must be a multiple of 12.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 /// - The theorem also assumes `8 * val buflen = 12 * LENGTH inlist`.

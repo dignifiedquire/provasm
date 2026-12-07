@@ -57,7 +57,6 @@
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `\s. // Assert that mlkem_basemul_k2 is loaded at PC aligned_bytes_loaded s (word pc) mlkem_basemul_k2_mc`
 /// - `(forall i. i < 256 ==> abs(ival(x0 i)) <= &2 pow 12 /\ abs(ival(x1 i)) <= &2 pow 12)`
 ///
 /// # Safety

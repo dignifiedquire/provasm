@@ -133,7 +133,6 @@
 /// - `read (memory :> bytes128 ivec_p) s = word_reversefields 8 (ctr_block nonce c)`
 /// - `wordlist_from_memory(key_p,15) s = MAP (word_reversefields 8) rk`
 /// - `htable_mem_4 (ghash_twist (aes256_cipher (word 0) rk)) htable_p s`
-/// - `i < val len_bits DIV 128`
 ///
 /// # Safety
 ///
@@ -141,7 +140,7 @@
 /// - `out` must be valid for reads and writes of the bytes the theorem gives as `16 * val len_bits DIV 128`.
 /// - `tag` must be valid for reads and writes of `[u64; 2]`.
 /// - `ivec` must be valid for reads and writes of `[u8; 16]`.
-/// - `key` must be valid for reads of `[u8; 240]`.
+/// - `key` must be valid for reads of the bytes the theorem gives as `wordlist_from_memory(key_p,15)`.
 /// - `htable` must be valid for reads of `[u64; 12]`.
 /// - `htable` and `ivec` must not overlap.
 /// - `htable` and `out` must not overlap.

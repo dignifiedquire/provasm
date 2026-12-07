@@ -1809,6 +1809,7 @@ mod tests {
             .map(|(name, _)| (*name).to_owned())
             .collect();
         let statement = format!("!a. {hypotheses} ==> ensures arm (\\s. C_ARGUMENTS [] s)");
+        let statement = crate::proof::Statement::parse(&statement).expect("the statement parses");
         let mut regions = crate::regions::Regions::default();
         regions.read(&statement, &names);
         let proof = Proof {
@@ -1926,7 +1927,9 @@ mod tests {
 
     #[test]
     fn disagreements_name_a_const_pointer_the_theorem_changes() {
-        let (mut proof, prototype) = setup_bignum("", &[("z", Some(true)), ("x", Some(false))]);
+        let hypotheses = "nonoverlapping (z, 8 * 4) (word pc, 4)";
+        let arguments = [("z", Some(true)), ("x", Some(false))];
+        let (mut proof, prototype) = setup_bignum(hypotheses, &arguments);
         assert!(disagreements("f", &proof, &prototype).is_empty());
 
         proof.changed = vec!["x".to_owned()];

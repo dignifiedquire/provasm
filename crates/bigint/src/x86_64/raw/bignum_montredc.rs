@@ -46,8 +46,6 @@
 /// - `x` and `z` must be equal or must not overlap.
 /// - `p` must be less than 2305843009213693952.
 /// - `n` must be less than 2305843009213693952.
-/// - `p` must be less than 2305843009213693952.
-/// - `n` must be less than 2305843009213693952.
 ///
 /// Proof: theorem `BIGNUM_MONTREDC_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

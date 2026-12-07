@@ -1,5 +1,10 @@
 //! Reads the memory regions and the conditions on lengths a subroutine theorem states.
 
+use crate::{
+    proof::Statement,
+    term::{Form, Term},
+};
+
 /// A number of bytes: a constant times the values of length arguments.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Size {
@@ -54,37 +59,28 @@ impl Regions {
     }
 
     /// Adds what `statement` states about `arguments`.
-    pub(crate) fn read(&mut self, statement: &str, arguments: &[String]) {
+    pub(crate) fn read(&mut self, statement: &Statement, arguments: &[String]) {
         let is_argument = |name: &str| arguments.iter().any(|argument| argument == name);
-        for (start, _) in statement.match_indices('(') {
-            let (before, inside) = statement.split_at(start);
-            let Some((name, size)) = region(inside) else {
+        for region in regions(&statement.term) {
+            let Form::Infix(",", base, size) = &region.pair.form else {
                 continue;
             };
-            if !is_argument(name) {
+            let Some(name) = base.name().filter(|name| is_argument(name)) else {
                 continue;
-            }
-            let before = before.trim_end();
-            // The count of these forms is in words, for each of the numbers side by side.
-            let units = [
-                ("bignum_quadruple_from_memory", 32),
-                ("bignum_triple_from_memory", 24),
-                ("bignum_pair_from_memory", 16),
-                ("bignum_from_memory", 8),
-                ("bignum", 8),
-            ];
-            let form = units.iter().find(|(form, _)| before.ends_with(form));
-            let unit = form.map_or(1, |(_, unit)| *unit);
-            match parse_size(size, unit, arguments) {
+            };
+            let parsed = region
+                .unit
+                .and_then(|unit| parse_size(size, unit, arguments));
+            match parsed {
                 Some(size) if !self.sizes.contains(&(name.to_owned(), size.clone())) => {
                     self.sizes.push((name.to_owned(), size));
                 }
                 Some(_) => {}
                 None => {
-                    let bytes = if unit == 1 {
-                        size.to_owned()
-                    } else {
-                        format!("{unit} * ({size})")
+                    let bytes = match region.unit {
+                        Some(1) => statement.source(size).to_owned(),
+                        Some(unit) => format!("{unit} * ({})", statement.source(size)),
+                        None => statement.text(region.within),
                     };
                     let entry = (name.to_owned(), bytes);
                     if !self.unread.contains(&entry) {
@@ -93,17 +89,19 @@ impl Regions {
                 }
             }
         }
-        for condition in value_conditions(statement, &is_argument) {
+        let parts = Parts::of(&statement.term);
+        for condition in value_conditions(statement, &parts, &is_argument) {
             if !self.values.contains(&condition) {
                 self.values.push(condition);
             }
         }
-        for condition in result_conditions(statement) {
+        for condition in result_conditions(statement, &parts) {
             if !self.results.contains(&condition) {
                 self.results.push(condition);
             }
         }
-        for hypothesis in hypotheses(statement) {
+        for term in &parts.hypotheses {
+            let hypothesis = statement.source(term);
             let words: Vec<&str> = hypothesis
                 .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
                 .collect();
@@ -113,59 +111,147 @@ impl Regions {
             let text: Vec<&str> = hypothesis.split_whitespace().collect();
             let text = text.join(" ");
             if hypothesis.contains("nonoverlapping") {
-                match pairs(hypothesis) {
-                    Some((pairs, is_same_allowed)) => {
-                        let both = pairs
-                            .into_iter()
-                            .filter(|(a, b)| is_argument(a) && is_argument(b));
-                        if is_same_allowed {
-                            self.same_or_disjoint.extend(both);
-                        } else {
-                            self.disjoint.extend(both);
-                        }
+                if let Some((pairs, is_same_allowed)) = pairs(term) {
+                    let both = pairs
+                        .into_iter()
+                        .filter(|(a, b)| is_argument(a) && is_argument(b));
+                    if is_same_allowed {
+                        self.same_or_disjoint.extend(both);
+                    } else {
+                        self.disjoint.extend(both);
                     }
-                    None => self.other.push(text),
+                    continue;
                 }
             } else if let Some(bound) = bound(hypothesis).filter(|b| is_argument(&b.length)) {
-                self.bounds.push(bound);
-            } else {
+                if !self.bounds.contains(&bound) {
+                    self.bounds.push(bound);
+                }
+                continue;
+            }
+            if !self.other.contains(&text) {
                 self.other.push(text);
             }
         }
-        self.bounds.dedup();
         for pairs in [&mut self.disjoint, &mut self.same_or_disjoint] {
             pairs.sort();
             pairs.dedup();
         }
-        self.other.dedup();
     }
 }
 
-/// Returns the base and the size of the pair `text` opens with, if the base is a name.
-fn region(text: &str) -> Option<(&str, &str)> {
-    let end = closing(text)?;
-    let (name, size) = text.get(1..end)?.split_once(',')?;
-    let name = name.trim();
-    let is_name = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    is_name.then_some((name, size.trim()))
+/// A pair in parentheses that may give the region of a pointer.
+struct Region<'t> {
+    pair: &'t Term,
+    /// The application taking the pair, or the pair outside one.
+    within: &'t Term,
+    /// The bytes a unit of the size stands for, if the application is a known form.
+    unit: Option<u64>,
 }
 
-/// Returns the offset of the bracket closing the one `text` opens with.
-fn closing(text: &str) -> Option<usize> {
-    let mut depth = 0usize;
-    for (at, c) in text.char_indices() {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => {
-                depth = depth.checked_sub(1)?;
-                if depth == 0 {
-                    return Some(at);
-                }
+/// Returns each pair in parentheses in `term`.
+fn regions(term: &Term) -> Vec<Region<'_>> {
+    let mut regions = Vec::new();
+    add_regions(term, term, None, &mut regions);
+    regions
+}
+
+fn add_regions<'t>(
+    term: &'t Term,
+    within: &'t Term,
+    unit: Option<u64>,
+    regions: &mut Vec<Region<'t>>,
+) {
+    if term.is_parenthesized && matches!(term.form, Form::Infix(",", ..)) {
+        regions.push(Region {
+            pair: term,
+            within,
+            unit,
+        });
+    }
+    match &term.form {
+        Form::Apply(function, argument) => {
+            let unit = function.application().0.name().and_then(bytes_per_unit);
+            add_regions(function, function, None, regions);
+            add_regions(argument, term, unit, regions);
+        }
+        Form::List(items) => {
+            for item in items {
+                add_regions(item, within, unit, regions);
             }
-            _ => {}
+        }
+        _ => {
+            for child in term.children() {
+                add_regions(child, child, None, regions);
+            }
         }
     }
-    None
+}
+
+/// Returns the bytes a unit of the size of a region `function` takes stands for, if known.
+fn bytes_per_unit(function: &str) -> Option<u64> {
+    match function {
+        "bytes"
+        | "bytelist"
+        | "nonoverlapping"
+        | "nonoverlapping_modulo"
+        | "ALL"
+        | "ALLPAIRS"
+        | "PAIRWISE" => Some(1),
+        "bignum" | "bignum_from_memory" => Some(8),
+        "bignum_pair_from_memory" => Some(16),
+        "bignum_triple_from_memory" => Some(24),
+        "bignum_quadruple_from_memory" | "bignum_pairpair_from_memory" => Some(32),
+        // The unit of `wordlist_from_memory` is the width of the words of its list.
+        _ => None,
+    }
+}
+
+/// The hypotheses of a statement and the conjuncts of the states it relates.
+struct Parts<'t> {
+    /// The variables the statement quantifies universally.
+    variables: Vec<&'t str>,
+    hypotheses: Vec<&'t Term>,
+    precondition: Vec<&'t Term>,
+    postcondition: Vec<&'t Term>,
+}
+
+impl<'t> Parts<'t> {
+    /// Returns the parts of `statement`, none if it does not end in `ensures`.
+    fn of(statement: &'t Term) -> Self {
+        let mut body = statement;
+        while let Form::Binder("!" | "forall" | "?" | "exists", _, inner) = &body.form {
+            body = inner;
+        }
+        let mut hypotheses = Vec::new();
+        while let Form::Infix("==>", assumed, rest) = &body.form {
+            hypotheses.extend(assumed.conjuncts());
+            body = rest;
+        }
+        let (function, arguments) = body.application();
+        if function.name() != Some("ensures") {
+            return Self {
+                variables: Vec::new(),
+                hypotheses: Vec::new(),
+                precondition: Vec::new(),
+                postcondition: Vec::new(),
+            };
+        }
+        let state = |at: usize| {
+            let Some(condition) = arguments.get(at) else {
+                return Vec::new();
+            };
+            match &condition.form {
+                Form::Binder("\\", _, body) => clauses(body),
+                _ => clauses(condition),
+            }
+        };
+        Self {
+            variables: statement.universal_variables(),
+            hypotheses,
+            precondition: state(1),
+            postcondition: state(2),
+        }
+    }
 }
 
 fn number(text: &str) -> Option<u64> {
@@ -175,199 +261,169 @@ fn number(text: &str) -> Option<u64> {
     }
 }
 
-fn parse_size(text: &str, unit: u64, arguments: &[String]) -> Option<Size> {
+/// Returns the conjuncts of a state, those in the body of a `let` included.
+fn clauses(state: &Term) -> Vec<&Term> {
+    let mut clauses = Vec::new();
+    for conjunct in state.conjuncts() {
+        match &conjunct.form {
+            Form::Let(_, body) => clauses.extend(self::clauses(body)),
+            _ => clauses.push(conjunct),
+        }
+    }
+    clauses
+}
+
+/// Returns the size a product of numbers and lengths gives, in bytes of `unit`.
+fn parse_size(term: &Term, unit: u64, arguments: &[String]) -> Option<Size> {
     let mut size = Size {
         bytes: unit,
         lengths: Vec::new(),
     };
-    for factor in text.split('*').map(str::trim) {
-        if let Some(name) = factor.strip_prefix("val ") {
-            let name = name.trim();
-            if !arguments.iter().any(|argument| argument == name) {
-                return None;
+    for factor in factors(term) {
+        if factor.is_parenthesized {
+            return None;
+        }
+        match factor.application() {
+            (function, operands) if function.name() == Some("val") => {
+                let [length] = operands.as_slice() else {
+                    return None;
+                };
+                let name = length.name()?;
+                if !arguments.iter().any(|argument| argument == name) {
+                    return None;
+                }
+                size.lengths.push(name.to_owned());
             }
-            size.lengths.push(name.to_owned());
-        } else {
-            size.bytes = size.bytes.checked_mul(number(factor)?)?;
+            (count, operands) if operands.is_empty() => {
+                size.bytes = size.bytes.checked_mul(number(count.name()?)?)?;
+            }
+            _ => return None,
         }
     }
     size.lengths.sort();
     Some(size)
 }
 
-/// Returns the conjuncts the theorem assumes before `ensures`.
-fn hypotheses(statement: &str) -> Vec<&str> {
-    let Some((before, _)) = statement.split_once("ensures") else {
-        return Vec::new();
-    };
-    let Some(assumed) = before.trim_end().strip_suffix("==>") else {
-        return Vec::new();
-    };
-    let assumed = assumed.split_once('.').map_or(assumed, |(_, rest)| rest);
-    let mut conjuncts = Vec::new();
-    let (mut depth, mut start) = (0usize, 0);
-    for (at, c) in assumed.char_indices() {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = depth.saturating_sub(1),
-            '/' if depth == 0
-                && assumed
-                    .get(at..)
-                    .is_some_and(|rest| rest.starts_with("/\\")) =>
-            {
-                conjuncts.push(assumed.get(start..at).unwrap_or_default().trim());
-                start = at + 2;
-            }
-            _ => {}
+/// Returns the factors of a product written without parentheses.
+fn factors(term: &Term) -> Vec<&Term> {
+    match &term.form {
+        Form::Infix("*", left, right) if !term.is_parenthesized => {
+            let mut all = factors(left);
+            all.extend(factors(right));
+            all
         }
+        _ => vec![term],
     }
-    conjuncts.push(assumed.get(start..).unwrap_or_default().trim());
-    conjuncts
 }
 
-/// Splits `text` at each `/\\` outside brackets, keeping a quantified formula whole.
-fn conjuncts(text: &str) -> Vec<&str> {
-    let mut conjuncts = Vec::new();
-    let (mut depth, mut start) = (0usize, 0);
-    for (at, c) in text.char_indices() {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = depth.saturating_sub(1),
-            '/' if depth == 0 && text.get(at..).is_some_and(|rest| rest.starts_with("/\\")) => {
-                let current = text.get(start..at).unwrap_or_default().trim();
-                // A quantifier without brackets reaches to the end of the formula.
-                if !(current.starts_with('!') || current.starts_with("forall ")) {
-                    conjuncts.push(current);
-                    start = at + 2;
-                }
-            }
-            _ => {}
-        }
-    }
-    conjuncts.push(text.get(start..).unwrap_or_default().trim());
-    conjuncts
-}
-
-/// Returns whether `conjunct` of a precondition only names what the initial state holds.
-fn is_binding(conjunct: &str) -> bool {
-    let mut text = conjunct.trim();
-    while text.starts_with('(') && closing(text) == Some(text.len().saturating_sub(1)) {
-        text = text
-            .get(1..text.len().saturating_sub(1))
-            .unwrap_or_default()
-            .trim();
-    }
-    let text = text.strip_prefix("\\s.").unwrap_or(text).trim();
+/// Returns whether `conjunct` of a precondition only names what the initial state holds, in
+/// `variables` the statement quantifies.
+fn is_binding(conjunct: &Term, variables: &[&str]) -> bool {
     let machine = [
-        "read PC ",
-        "read SP ",
-        "read RSP ",
-        "read RIP ",
-        "read X30 ",
-        "read events ",
-        // The calling conventions clear the direction flag at every call.
-        "read DF ",
-        "read (memory :> bytes64 stackpointer) s = returnaddress",
-        "C_ARGUMENTS ",
-        "WINDOWS_C_ARGUMENTS ",
-        "aligned_bytes_loaded ",
-        "bytes_loaded ",
+        "C_ARGUMENTS",
+        "WINDOWS_C_ARGUMENTS",
+        "aligned_bytes_loaded",
+        "bytes_loaded",
         // These two name what the memory holds at the start.
-        "byte_list_at ",
-        "set_key_schedule ",
+        "byte_list_at",
+        "set_key_schedule",
     ];
-    if machine.iter().any(|prefix| text.starts_with(prefix)) {
-        return true;
-    }
-    let is_quantified = text.starts_with("forall ") || text.starts_with('!');
-    if let Some((_, inner)) = text.rsplit_once("==>").filter(|_| is_quantified) {
-        return is_binding(inner);
-    }
-    let Some((holder, value)) = text.rsplit_once(" = ") else {
-        return false;
-    };
-    let holder = holder.trim_end();
-    let typed = holder.rfind(" s:").and_then(|at| holder.get(..at + 2));
-    let holder = typed.unwrap_or(holder);
-    let is_state = holder.ends_with(" s") || holder.ends_with(")s");
-    let mut names = value
-        .split(|c: char| c.is_whitespace() || "(),".contains(c))
-        .filter(|name| !name.is_empty() && *name != "num_of_wordlist");
-    let is_name = |name: &str| {
-        let is_variable = name.starts_with(|c: char| c.is_ascii_alphabetic());
-        let is_plain = name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '\'');
-        is_variable && is_plain && !name.contains("word") && name != "MAP"
-    };
-    is_state && names.all(is_name)
-}
-
-/// Returns the offset of the first `==>` of `text` outside brackets.
-fn implication(text: &str) -> Option<usize> {
-    let mut depth = 0usize;
-    text.char_indices().find_map(|(at, c)| {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = depth.saturating_sub(1),
-            _ => {}
+    // The calling conventions clear the direction flag `DF` at every call.
+    let registers = ["PC", "SP", "RSP", "RIP", "X30", "events", "DF"];
+    match &conjunct.form {
+        Form::Binder("!" | "forall", bound, body) => {
+            let mut body = body.as_ref();
+            while let Form::Infix("==>", _, result) = &body.form {
+                body = result;
+            }
+            let mut variables = variables.to_vec();
+            variables.extend(names(bound));
+            is_binding(body, &variables)
         }
-        let is_arrow = depth == 0 && text.get(at..).is_some_and(|rest| rest.starts_with("==>"));
-        is_arrow.then_some(at)
-    })
+        Form::Infix("=" | "<=>", holder, value) => {
+            let holder = match &holder.form {
+                Form::Typed(holder, _) => holder,
+                _ => holder,
+            };
+            let (function, operands) = holder.application();
+            let is_register = match (function.name(), operands.as_slice()) {
+                (Some("read"), [register, _]) => register
+                    .name()
+                    .is_some_and(|name| registers.contains(&name)),
+                _ => false,
+            };
+            let is_state = operands.last().is_some_and(|last| last.name() == Some("s"));
+            // Some x86 theorems leave `returnaddress` free. HOL Light quantifies a free variable.
+            let is_return_address = value.name() == Some("returnaddress");
+            is_register || is_state && (is_return_address || is_made_of(value, variables))
+        }
+        _ => {
+            let (function, _) = conjunct.application();
+            function.name().is_some_and(|name| machine.contains(&name))
+        }
+    }
 }
 
-/// Returns whether `condition` only bounds an index the theorem counts with: `forall i. i < 16`.
-fn is_index_range(condition: &str) -> bool {
-    let bound = match condition.strip_prefix("forall ") {
-        Some(quantified) => quantified
-            .split_once(". ")
-            .map_or(quantified, |(_, bound)| bound),
-        None => condition,
-    };
-    let Some((index, limit)) = bound.split_once(" < ") else {
+/// Returns whether `value` is built of `variables` and `num_of_wordlist` by application and
+/// pairing alone.
+fn is_made_of(value: &Term, variables: &[&str]) -> bool {
+    match &value.form {
+        Form::Name(name) => name == "num_of_wordlist" || variables.contains(&name.as_str()),
+        Form::Apply(first, second) | Form::Infix(",", first, second) => {
+            is_made_of(first, variables) && is_made_of(second, variables)
+        }
+        _ => false,
+    }
+}
+
+/// Returns whether `condition` only bounds an index a quantifier counts with: `i < 16` in
+/// `forall i. i < 16 ==> ...`.
+fn is_index_range(condition: &Term, indices: &[&str]) -> bool {
+    let Form::Infix("<", index, _) = &condition.form else {
         return false;
     };
-    let is_name = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_lowercase());
-    is_name(index) && !limit.is_empty() && limit.chars().all(|c| c.is_ascii_digit())
+    index.name().is_some_and(|name| indices.contains(&name))
+}
+
+/// Returns the names `variables` of a binder bind.
+fn names(variables: &[Term]) -> Vec<&str> {
+    variables.iter().filter_map(Term::variable_name).collect()
 }
 
 /// Returns the conditions under which the final state of `statement` holds a stated result.
-fn result_conditions(statement: &str) -> Vec<String> {
-    let groups = statement.split_once("ensures").and_then(|(_, after)| {
-        let first = after.get(after.find('(')?..)?;
-        let rest = first.get(closing(first)? + 1..)?;
-        let second = rest.get(rest.find('(')?..)?;
-        second.get(1..closing(second)?)
-    });
+fn result_conditions(statement: &Statement, parts: &Parts<'_>) -> Vec<String> {
     let mut conditions = Vec::new();
-    for conjunct in conjuncts(groups.unwrap_or_default()) {
-        let mut text = conjunct.trim();
-        text = text.strip_prefix("\\s.").unwrap_or(text).trim();
-        while text.starts_with('(') && closing(text) == Some(text.len().saturating_sub(1)) {
-            text = text
-                .get(1..text.len().saturating_sub(1))
-                .unwrap_or_default()
-                .trim();
-        }
-        let is_quantified = text.starts_with('!') || text.starts_with("forall ");
-        let body = match text.split_once('.') {
-            Some((_, body)) if is_quantified => body.trim(),
-            _ => text,
+    for conjunct in &parts.postcondition {
+        // The parentheses of the conjunct itself group nothing, so they cannot end the chain.
+        let (mut rest, mut indices, mut is_conjunct) = match &conjunct.form {
+            Form::Binder("!" | "forall", variables, body) => {
+                (body.as_ref(), names(variables), false)
+            }
+            _ => (*conjunct, Vec::new(), true),
         };
         // A result may sit behind several conditions in a row: `A ==> B ==> result`. A
         // quantifier without brackets reaches over the conditions after it, so they stay joined.
-        let mut rest = body;
         let mut open = String::new();
-        while let Some(at) = implication(rest) {
-            let words: Vec<&str> = rest
-                .get(..at)
-                .unwrap_or_default()
-                .split_whitespace()
-                .collect();
-            let condition = words.join(" ");
-            rest = rest.get(at + 3..).unwrap_or_default();
-            if condition.is_empty() || is_index_range(&condition) {
+        loop {
+            if rest.is_parenthesized && !is_conjunct {
+                break;
+            }
+            is_conjunct = false;
+            let (assumed, condition, next) = match &rest.form {
+                Form::Infix("==>", assumed, result) => (assumed, statement.text(assumed), result),
+                Form::Binder("!" | "forall", variables, body) => {
+                    let Form::Infix("==>", assumed, result) = &body.form else {
+                        break;
+                    };
+                    indices.extend(names(variables));
+                    let start = rest.span.start;
+                    let text = statement.text_between(start, assumed.span.end);
+                    (assumed, text, result)
+                }
+                _ => break,
+            };
+            rest = next;
+            if condition.is_empty() || is_index_range(assumed, &indices) {
                 continue;
             }
             let is_open = condition.starts_with("forall ") || condition.starts_with('!');
@@ -388,132 +444,128 @@ fn result_conditions(statement: &str) -> Vec<String> {
 }
 
 /// Returns the conditions `statement` puts on values before the routine runs.
-fn value_conditions(statement: &str, is_argument: &impl Fn(&str) -> bool) -> Vec<String> {
-    let plain = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+fn value_conditions(
+    statement: &Statement,
+    parts: &Parts<'_>,
+    is_argument: &impl Fn(&str) -> bool,
+) -> Vec<String> {
     let mut conditions = Vec::new();
-    for hypothesis in hypotheses(statement) {
+    for term in &parts.hypotheses {
+        let hypothesis = statement.source(term);
         let mut words = hypothesis.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
         let is_about_layout = hypothesis.contains("nonoverlapping")
             || hypothesis.contains("within_bounds")
             || hypothesis.contains("aligned")
             || hypothesis.trim_start().starts_with("LENGTH ");
         if !is_about_layout && !words.any(is_argument) && !hypothesis.trim().is_empty() {
-            conditions.push(plain(hypothesis));
+            conditions.push(statement.text(term));
         }
     }
-    let precondition = statement.split_once("ensures").and_then(|(_, after)| {
-        let body = after.get(after.find('(')?..)?;
-        body.get(1..closing(body)?)
-    });
-    for conjunct in conjuncts(precondition.unwrap_or_default()) {
-        let conjunct = plain(conjunct);
-        if !conjunct.is_empty() && !is_binding(&conjunct) {
+    for term in &parts.precondition {
+        let conjunct = statement.text(term);
+        if !conjunct.is_empty() && !is_binding(term, &parts.variables) {
             conditions.push(conjunct);
         }
     }
     conditions
 }
 
-/// Returns the argument a region `item` starts at, or an empty name for another address.
-fn base(item: &str) -> String {
-    let item = item.trim();
-    let is_wrapped = item.starts_with('(') && closing(item) == Some(item.len().saturating_sub(1));
-    let inner = if is_wrapped {
-        item.get(1..item.len().saturating_sub(1))
-            .unwrap_or_default()
-    } else {
-        item
+/// Returns the variable `term` names, through `val` and a type.
+fn pointer(term: &Term) -> Option<&str> {
+    let (function, operands) = term.application();
+    let term = match (function.name(), operands.as_slice()) {
+        (Some("val"), [value]) => *value,
+        _ => term,
     };
-    let mut depth = 0usize;
-    let comma = inner.char_indices().find(|(_, c)| {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-        *c == ',' && depth == 0
-    });
-    let head = comma.map_or(inner, |(at, _)| inner.get(..at).unwrap_or_default());
-    let head = head.trim();
-    let head = head.strip_prefix("val ").unwrap_or(head).trim();
-    let name = head.split(':').next().unwrap_or_default().trim();
-    let is_name = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    if is_name {
-        name.to_owned()
-    } else {
-        String::new()
+    let term = match &term.form {
+        Form::Typed(inner, _) => inner,
+        _ => term,
+    };
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    term.name().filter(|name| name.chars().all(is_plain))
+}
+
+/// Returns the pointer each region of `regions`, a list or a single region, starts at, or an
+/// empty name for another address.
+fn bases(regions: &Term) -> Vec<String> {
+    let base = |region: &Term| {
+        let start = match &region.form {
+            Form::Infix(",", start, _) => start,
+            _ => region,
+        };
+        pointer(start).unwrap_or_default().to_owned()
+    };
+    match &regions.form {
+        Form::List(items) => items.iter().map(base).collect(),
+        _ => vec![base(regions)],
     }
 }
 
-/// Returns the base of each region at the start of `text`, and the text after them.
-fn bases(text: &str) -> Option<(Vec<String>, &str)> {
-    let text = text.trim_start();
-    let end = closing(text)?;
-    let (group, rest) = (text.get(..=end)?, text.get(end + 1..)?);
-    let bases = match group.strip_prefix('[') {
-        Some(list) => list.strip_suffix(']')?.split(';').map(base).collect(),
-        None => vec![base(group)],
-    };
-    Some((bases, rest))
+/// Returns the regions `term` applies `nonoverlapping` to, if it is that relation.
+fn disjoint_regions(term: &Term) -> Option<Vec<&Term>> {
+    let (function, mut operands) = term.application();
+    match function.name()? {
+        "nonoverlapping" => Some(operands),
+        "nonoverlapping_modulo" => {
+            let Form::Infix("EXP", two, exponent) = &operands.first()?.form else {
+                return None;
+            };
+            if two.name() != Some("2") || exponent.name() != Some("64") {
+                return None;
+            }
+            operands.remove(0);
+            Some(operands)
+        }
+        _ => None,
+    }
 }
 
-/// Returns the pairs of bases a hypothesis with `nonoverlapping` keeps apart, and whether it
+/// Returns the pairs of pointers a hypothesis with `nonoverlapping` keeps apart, and whether it
 /// accepts equal pointers in their place.
-fn pairs(hypothesis: &str) -> Option<(Vec<(String, String)>, bool)> {
-    let mut text = hypothesis;
-    while let Some(inner) = text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
-        if closing(text) != Some(text.len() - 1) {
-            break;
-        }
-        text = inner.trim();
-    }
-    let (text, is_same_allowed) = match text.rsplit_once("\\/") {
-        Some((equal, rest)) if equal.contains('=') && !equal.contains("nonoverlapping") => {
-            (rest.trim(), true)
-        }
-        Some(_) => return None,
-        None => (text, false),
+fn pairs(hypothesis: &Term) -> Option<(Vec<(String, String)>, bool)> {
+    let (equal, apart) = match &hypothesis.form {
+        Form::Infix("\\/", equal, apart) => (Some(equal), apart.as_ref()),
+        _ => (None, hypothesis),
     };
-    let modulo = "nonoverlapping_modulo (2 EXP 64)";
     let ordered = |a: &String, b: &String| (a.clone().min(b.clone()), a.clone().max(b.clone()));
-    if let Some(rest) = text.strip_prefix("PAIRWISE") {
-        let rest = rest.trim_start();
-        let wrapped = format!("({modulo})");
-        let rest = rest
-            .strip_prefix(wrapped.as_str())
-            .or_else(|| rest.strip_prefix("nonoverlapping"))?;
-        let (items, rest) = bases(rest)?;
-        if !rest.trim().is_empty() {
-            return None;
-        }
-        let mut pairs = Vec::new();
-        for (at, a) in items.iter().enumerate() {
-            pairs.extend(items.iter().skip(at + 1).map(|b| ordered(a, b)));
-        }
-        return Some((pairs, is_same_allowed));
-    }
-    let (left, rest) = if let Some(rest) = text.strip_prefix("ALLPAIRS nonoverlapping") {
-        bases(rest)?
-    } else if let Some(rest) = text.strip_prefix("ALL") {
-        let rest = rest.trim_start();
-        let end = closing(rest)?;
-        let single = rest.get(1..end)?.trim().strip_prefix("nonoverlapping")?;
-        let (left, nothing) = bases(single)?;
-        if !nothing.trim().is_empty() {
-            return None;
-        }
-        (left, rest.get(end + 1..)?)
-    } else if let Some(rest) = text.strip_prefix(modulo) {
-        bases(rest)?
-    } else {
-        bases(text.strip_prefix("nonoverlapping")?)?
+    let cross = |left: &Term, right: &Term| {
+        let right = bases(right);
+        let left = bases(left);
+        let pairs = left
+            .iter()
+            .flat_map(|a| right.iter().map(|b| ordered(a, b)));
+        pairs.collect::<Vec<_>>()
     };
-    let (right, rest) = bases(rest)?;
-    if !rest.trim().is_empty() {
+    let (function, operands) = apart.application();
+    let relation = |at: usize| disjoint_regions(operands.get(at)?);
+    let pairs = match (function.name(), operands.as_slice()) {
+        (Some("PAIRWISE"), [_, list]) if relation(0)?.is_empty() => {
+            let items = bases(list);
+            let mut pairs = Vec::new();
+            for (at, a) in items.iter().enumerate() {
+                pairs.extend(items.iter().skip(at + 1).map(|b| ordered(a, b)));
+            }
+            pairs
+        }
+        (Some("ALLPAIRS"), [_, left, right]) if relation(0)?.is_empty() => cross(left, right),
+        (Some("ALL"), [_, list]) => match relation(0)?.as_slice() {
+            [region] => cross(region, list),
+            _ => return None,
+        },
+        _ => match disjoint_regions(apart)?.as_slice() {
+            [left, right] => cross(left, right),
+            _ => return None,
+        },
+    };
+    let Some(equal) = equal else {
+        return Some((pairs, false));
+    };
+    // An equality of other pointers would leave this pair free to overlap.
+    let Form::Infix("=", a, b) = &equal.form else {
         return None;
-    }
-    let cross = |a: &String| right.iter().map(|b| ordered(a, b)).collect::<Vec<_>>();
-    Some((left.iter().flat_map(cross).collect(), is_same_allowed))
+    };
+    let pair = ordered(&pointer(a)?.to_owned(), &pointer(b)?.to_owned());
+    (pairs == [pair]).then_some((pairs, true))
 }
 
 fn bound(hypothesis: &str) -> Option<Bound> {
@@ -545,8 +597,9 @@ mod tests {
 
     fn read(statement: &str, arguments: &[&str]) -> Regions {
         let arguments: Vec<String> = arguments.iter().map(|name| (*name).to_owned()).collect();
+        let statement = Statement::parse(statement).expect("the statement parses");
         let mut regions = Regions::default();
-        regions.read(statement, &arguments);
+        regions.read(&statement, &arguments);
         regions
     }
 
@@ -613,6 +666,18 @@ mod tests {
     }
 
     #[test]
+    fn alternative_of_equal_pointers_naming_another_pair_is_another_condition() {
+        let statement = "!p z m x y. (y = z \\/ nonoverlapping(x,8 * val m) (z,8 * val p))
+            ==> ensures arm (\\s. C_ARGUMENTS [p;z;m;x;y] s)";
+        let regions = read(statement, &["p", "z", "m", "x", "y"]);
+        assert!(regions.same_or_disjoint.is_empty() && regions.disjoint.is_empty());
+        assert_eq!(
+            regions.other,
+            ["(y = z \\/ nonoverlapping(x,8 * val m) (z,8 * val p))"]
+        );
+    }
+
+    #[test]
     fn list_form_pairs_the_single_region_with_each_of_the_list() {
         let statement =
             "!k z t a. ALL (nonoverlapping (t,24 * val k)) [(z,8 * val k); (a,8 * val k)]
@@ -634,13 +699,13 @@ mod tests {
                 .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
                 .collect()
         };
-        let statement = "!o t i. PAIRWISE nonoverlapping [(o, 16 * val n); (t, 16); (i, 16); (word_sub stackpointer (word 128), 128)] /\\
+        let statement = "!out t i. PAIRWISE nonoverlapping [(out, 16 * val n); (t, 16); (i, 16); (word_sub stackpointer (word 128), 128)] /\\
             nonoverlapping_modulo (2 EXP 64) (val t, 16) (val (word_sub stackpointer (word 0x60)), 0x70)
-            ==> ensures arm (\\s. C_ARGUMENTS [o;t;i;n] s)";
-        let regions = read(statement, &["o", "t", "i", "n"]);
+            ==> ensures arm (\\s. C_ARGUMENTS [out;t;i;n] s)";
+        let regions = read(statement, &["out", "t", "i", "n"]);
         assert_eq!(
             regions.disjoint,
-            owned(&[("i", "o"), ("i", "t"), ("o", "t")])
+            owned(&[("i", "out"), ("i", "t"), ("out", "t")])
         );
         assert!(regions.other.is_empty());
         let statement = "!z x a. ALL (nonoverlapping (word_sub stackpointer (word 32),32)) [word pc,0x1e4; z,8 * 4; x,8 * 4] /\\
@@ -653,7 +718,7 @@ mod tests {
 
     #[test]
     fn precondition_naming_the_memory_puts_no_condition_on_values() {
-        let statement = "!z x a pc. nonoverlapping (word pc,8) (z,32) /\\ LENGTH l = 4
+        let statement = "!z x a l v pc. nonoverlapping (word pc,8) (z,32) /\\ LENGTH l = 4
             ==> ensures arm (\\s. aligned_bytes_loaded s (word pc) f_mc /\\ read PC s = word pc /\\
                 C_ARGUMENTS [z; x] s /\\ bignum_from_memory (x,4) s = a /\\
                 read (memory :> bytes(x, 32)) s = num_of_wordlist l /\\
@@ -675,9 +740,21 @@ mod tests {
     }
 
     #[test]
+    fn memory_holding_a_constant_is_a_condition_on_values() {
+        let statement = "!z t rc pc. nonoverlapping (word pc,8) (z,32)
+            ==> ensures arm (\\s. C_ARGUMENTS [z; t] s /\\ bignum_from_memory (z,4) s = rc /\\
+                read (memory :> bytes(t,64)) s = round_constants)
+              (\\s. T)";
+        assert_eq!(
+            read(statement, &["z", "t"]).values,
+            ["read (memory :> bytes(t,64)) s = round_constants"]
+        );
+    }
+
+    #[test]
     fn chained_conditions_are_all_kept_and_index_ranges_are_dropped() {
         let statement = "!a. T ==> ensures x86 (\\s. C_ARGUMENTS [a] s) (\\s. (LENGTH l = 256 ==> (forall i. i < LENGTH l ==> val(EL i l) < 3329) ==> read a s = x) /\\ (forall i. i < 16 ==> forall j. j < 8 ==> abs(ival(f i j)) <= &2 pow 12 ==> read b s = y) /\\ (forall i. i < 256 ==> read c s = z))";
-        let conditions = result_conditions(statement);
+        let conditions = read(statement, &["a"]).results;
         let expected = [
             "LENGTH l = 256",
             "(forall i. i < LENGTH l ==> val(EL i l) < 3329)",
@@ -697,6 +774,47 @@ mod tests {
               (MAYCHANGE [PC])";
         let expected = ["a < p_256", "represents P1 t1 /\\ (P1 = P2 ==> P2 = NONE)"];
         assert_eq!(read(statement, &["z", "x"]).results, expected);
+    }
+
+    #[test]
+    fn hypotheses_two_statements_share_are_listed_once() {
+        let statement = Statement::parse(
+            "!z idx height width. val idx < val height /\\ 8 * val width < 2 EXP 64 /\\
+            val height < 2 EXP 32 /\\ 2 <= val width
+            ==> ensures arm (\\s. C_ARGUMENTS [z; idx; height; width] s)",
+        )
+        .expect("the statement parses");
+        let arguments = ["z", "idx", "height", "width"].map(str::to_owned);
+        let mut regions = Regions::default();
+        regions.read(&statement, &arguments);
+        regions.read(&statement, &arguments);
+        assert_eq!(
+            regions.other,
+            ["val idx < val height", "8 * val width < 2 EXP 64"]
+        );
+        assert_eq!(regions.bounds.len(), 2);
+    }
+
+    #[test]
+    fn comment_in_a_statement_is_not_a_condition() {
+        let statement = "!z pc. nonoverlapping (word pc,8) (z,32)
+            ==> ensures arm (\\s. // Assert that f is loaded at PC
+                aligned_bytes_loaded s (word pc) f_mc /\\
+                // f takes one argument
+                C_ARGUMENTS [z] s)
+              (\\s. bignum_from_memory (z,4) s = 0)";
+        assert_eq!(read(statement, &["z"]).values, Vec::<String>::new());
+    }
+
+    #[test]
+    fn range_of_a_quantified_index_is_no_condition_whatever_its_limit() {
+        let statement = "!z l k a p pc. nonoverlapping (word pc,8) (z,32)
+            ==> ensures arm (\\s. C_ARGUMENTS [z; k] s)
+              (\\s. let n = LENGTH l in
+                    (forall i. i < n ==> read (memory :> bytes32 (word_add z (word i))) s = EL i l) /\\
+                    (!i. i < val k DIV 128 ==> read (memory :> bytes8 (word_add z (word i))) s = word 0) /\\
+                    (a < p ==> bignum_from_memory (z,4) s = a))";
+        assert_eq!(read(statement, &["z", "k"]).results, ["a < p"]);
     }
 
     #[test]
@@ -725,6 +843,33 @@ mod tests {
             regions.unread,
             [("z".to_owned(), "8 * (val k + 1)".to_owned())]
         );
+        assert!(regions.sizes.is_empty());
+    }
+
+    #[test]
+    fn region_of_several_bignums_takes_the_words_of_all_of_them() {
+        let statement = "!p t q. ensures arm
+            (\\s. C_ARGUMENTS [p; t; q] s /\\ bignum_pair_from_memory (p,4) s = a /\\
+                 bignum_triple_from_memory (t,4) s = b /\\ bignum_pairpair_from_memory (q,4) s = c)
+            (\\s. T)";
+        let regions = read(statement, &["p", "t", "q"]);
+        let expected = [("p", 64), ("t", 96), ("q", 128)]
+            .map(|(name, bytes)| (name.to_owned(), size(bytes, &[])));
+        assert_eq!(regions.sizes, expected);
+    }
+
+    #[test]
+    fn region_in_a_form_of_unknown_unit_is_unread() {
+        let statement = "!k t. ensures arm
+            (\\s. C_ARGUMENTS [k; t] s /\\ wordlist_from_memory(k,11) s = rk /\\ frobnicate (t,8) s)
+            (\\s. T)";
+        let regions = read(statement, &["k", "t"]);
+        let expected = [
+            ("k", "wordlist_from_memory(k,11)"),
+            ("t", "frobnicate (t,8)"),
+        ]
+        .map(|(name, written)| (name.to_owned(), written.to_owned()));
+        assert_eq!(regions.unread, expected);
         assert!(regions.sizes.is_empty());
     }
 

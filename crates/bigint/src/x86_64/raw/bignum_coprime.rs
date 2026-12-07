@@ -49,8 +49,6 @@
 /// - `t` and `y` must not overlap.
 /// - `m` must be less than 144115188075855872.
 /// - `n` must be less than 144115188075855872.
-/// - `m` must be less than 144115188075855872.
-/// - `n` must be less than 144115188075855872.
 ///
 /// Proof: theorem `BIGNUM_COPRIME_SUBROUTINE_CORRECT` of s2n-bignum.
 #[must_use]
