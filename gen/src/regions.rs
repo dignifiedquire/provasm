@@ -100,7 +100,8 @@ impl Regions {
                 self.results.push(condition);
             }
         }
-        for hypothesis in parts.hypotheses.iter().map(|term| statement.source(term)) {
+        for term in &parts.hypotheses {
+            let hypothesis = statement.source(term);
             let words: Vec<&str> = hypothesis
                 .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
                 .collect();
@@ -110,7 +111,7 @@ impl Regions {
             let text: Vec<&str> = hypothesis.split_whitespace().collect();
             let text = text.join(" ");
             if hypothesis.contains("nonoverlapping") {
-                if let Some((pairs, is_same_allowed)) = pairs(hypothesis) {
+                if let Some((pairs, is_same_allowed)) = pairs(term) {
                     let both = pairs
                         .into_iter()
                         .filter(|(a, b)| is_argument(a) && is_argument(b));
@@ -477,106 +478,102 @@ fn value_conditions(
     conditions
 }
 
-/// Returns the argument a region `item` starts at, or an empty name for another address.
-fn base(item: &str) -> String {
-    let item = item.trim();
-    let is_wrapped = item.starts_with('(') && closing(item) == Some(item.len().saturating_sub(1));
-    let inner = if is_wrapped {
-        item.get(1..item.len().saturating_sub(1))
-            .unwrap_or_default()
-    } else {
-        item
+/// Returns the variable `term` names, through `val` and a type.
+fn pointer(term: &Term) -> Option<&str> {
+    let (function, operands) = term.application();
+    let term = match (function.name(), operands.as_slice()) {
+        (Some("val"), [value]) => *value,
+        _ => term,
     };
-    let mut depth = 0usize;
-    let comma = inner.char_indices().find(|(_, c)| {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-        *c == ',' && depth == 0
-    });
-    let head = comma.map_or(inner, |(at, _)| inner.get(..at).unwrap_or_default());
-    let head = head.trim();
-    let head = head.strip_prefix("val ").unwrap_or(head).trim();
-    let name = head.split(':').next().unwrap_or_default().trim();
-    let is_name = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    if is_name {
-        name.to_owned()
-    } else {
-        String::new()
+    let term = match &term.form {
+        Form::Typed(inner, _) => inner,
+        _ => term,
+    };
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    term.name().filter(|name| name.chars().all(is_plain))
+}
+
+/// Returns the pointer each region of `regions`, a list or a single region, starts at, or an
+/// empty name for another address.
+fn bases(regions: &Term) -> Vec<String> {
+    let base = |region: &Term| {
+        let start = match &region.form {
+            Form::Infix(",", start, _) => start,
+            _ => region,
+        };
+        pointer(start).unwrap_or_default().to_owned()
+    };
+    match &regions.form {
+        Form::List(items) => items.iter().map(base).collect(),
+        _ => vec![base(regions)],
     }
 }
 
-/// Returns the base of each region at the start of `text`, and the text after them.
-fn bases(text: &str) -> Option<(Vec<String>, &str)> {
-    let text = text.trim_start();
-    let end = closing(text)?;
-    let (group, rest) = (text.get(..=end)?, text.get(end + 1..)?);
-    let bases = match group.strip_prefix('[') {
-        Some(list) => list.strip_suffix(']')?.split(';').map(base).collect(),
-        None => vec![base(group)],
-    };
-    Some((bases, rest))
+/// Returns the regions `term` applies `nonoverlapping` to, if it is that relation.
+fn disjoint_regions(term: &Term) -> Option<Vec<&Term>> {
+    let (function, mut operands) = term.application();
+    match function.name()? {
+        "nonoverlapping" => Some(operands),
+        "nonoverlapping_modulo" => {
+            let Form::Infix("EXP", two, exponent) = &operands.first()?.form else {
+                return None;
+            };
+            if two.name() != Some("2") || exponent.name() != Some("64") {
+                return None;
+            }
+            operands.remove(0);
+            Some(operands)
+        }
+        _ => None,
+    }
 }
 
-/// Returns the pairs of bases a hypothesis with `nonoverlapping` keeps apart, and whether it
+/// Returns the pairs of pointers a hypothesis with `nonoverlapping` keeps apart, and whether it
 /// accepts equal pointers in their place.
-fn pairs(hypothesis: &str) -> Option<(Vec<(String, String)>, bool)> {
-    let mut text = hypothesis;
-    while let Some(inner) = text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
-        if closing(text) != Some(text.len() - 1) {
-            break;
-        }
-        text = inner.trim();
-    }
-    let (text, is_same_allowed) = match text.rsplit_once("\\/") {
-        Some((equal, rest)) if equal.contains('=') && !equal.contains("nonoverlapping") => {
-            (rest.trim(), true)
-        }
-        Some(_) => return None,
-        None => (text, false),
+fn pairs(hypothesis: &Term) -> Option<(Vec<(String, String)>, bool)> {
+    let (equal, apart) = match &hypothesis.form {
+        Form::Infix("\\/", equal, apart) => (Some(equal), apart.as_ref()),
+        _ => (None, hypothesis),
     };
-    let modulo = "nonoverlapping_modulo (2 EXP 64)";
     let ordered = |a: &String, b: &String| (a.clone().min(b.clone()), a.clone().max(b.clone()));
-    if let Some(rest) = text.strip_prefix("PAIRWISE") {
-        let rest = rest.trim_start();
-        let wrapped = format!("({modulo})");
-        let rest = rest
-            .strip_prefix(wrapped.as_str())
-            .or_else(|| rest.strip_prefix("nonoverlapping"))?;
-        let (items, rest) = bases(rest)?;
-        if !rest.trim().is_empty() {
-            return None;
-        }
-        let mut pairs = Vec::new();
-        for (at, a) in items.iter().enumerate() {
-            pairs.extend(items.iter().skip(at + 1).map(|b| ordered(a, b)));
-        }
-        return Some((pairs, is_same_allowed));
-    }
-    let (left, rest) = if let Some(rest) = text.strip_prefix("ALLPAIRS nonoverlapping") {
-        bases(rest)?
-    } else if let Some(rest) = text.strip_prefix("ALL") {
-        let rest = rest.trim_start();
-        let end = closing(rest)?;
-        let single = rest.get(1..end)?.trim().strip_prefix("nonoverlapping")?;
-        let (left, nothing) = bases(single)?;
-        if !nothing.trim().is_empty() {
-            return None;
-        }
-        (left, rest.get(end + 1..)?)
-    } else if let Some(rest) = text.strip_prefix(modulo) {
-        bases(rest)?
-    } else {
-        bases(text.strip_prefix("nonoverlapping")?)?
+    let cross = |left: &Term, right: &Term| {
+        let right = bases(right);
+        let left = bases(left);
+        let pairs = left
+            .iter()
+            .flat_map(|a| right.iter().map(|b| ordered(a, b)));
+        pairs.collect::<Vec<_>>()
     };
-    let (right, rest) = bases(rest)?;
-    if !rest.trim().is_empty() {
+    let (function, operands) = apart.application();
+    let relation = |at: usize| disjoint_regions(operands.get(at)?);
+    let pairs = match (function.name(), operands.as_slice()) {
+        (Some("PAIRWISE"), [_, list]) if relation(0)?.is_empty() => {
+            let items = bases(list);
+            let mut pairs = Vec::new();
+            for (at, a) in items.iter().enumerate() {
+                pairs.extend(items.iter().skip(at + 1).map(|b| ordered(a, b)));
+            }
+            pairs
+        }
+        (Some("ALLPAIRS"), [_, left, right]) if relation(0)?.is_empty() => cross(left, right),
+        (Some("ALL"), [_, list]) => match relation(0)?.as_slice() {
+            [region] => cross(region, list),
+            _ => return None,
+        },
+        _ => match disjoint_regions(apart)?.as_slice() {
+            [left, right] => cross(left, right),
+            _ => return None,
+        },
+    };
+    let Some(equal) = equal else {
+        return Some((pairs, false));
+    };
+    // An equality of other pointers would leave this pair free to overlap.
+    let Form::Infix("=", a, b) = &equal.form else {
         return None;
-    }
-    let cross = |a: &String| right.iter().map(|b| ordered(a, b)).collect::<Vec<_>>();
-    Some((left.iter().flat_map(cross).collect(), is_same_allowed))
+    };
+    let pair = ordered(&pointer(a)?.to_owned(), &pointer(b)?.to_owned());
+    (pairs == [pair]).then_some((pairs, true))
 }
 
 fn bound(hypothesis: &str) -> Option<Bound> {
@@ -674,6 +671,18 @@ mod tests {
         let regions = read(statement, &["p", "z", "m", "x"]);
         assert_eq!(regions.same_or_disjoint, [("x".to_owned(), "z".to_owned())]);
         assert!(regions.disjoint.is_empty() && regions.other.is_empty());
+    }
+
+    #[test]
+    fn alternative_of_equal_pointers_naming_another_pair_is_another_condition() {
+        let statement = "!p z m x y. (y = z \\/ nonoverlapping(x,8 * val m) (z,8 * val p))
+            ==> ensures arm (\\s. C_ARGUMENTS [p;z;m;x;y] s)";
+        let regions = read(statement, &["p", "z", "m", "x", "y"]);
+        assert!(regions.same_or_disjoint.is_empty() && regions.disjoint.is_empty());
+        assert_eq!(
+            regions.other,
+            ["(y = z \\/ nonoverlapping(x,8 * val m) (z,8 * val p))"]
+        );
     }
 
     #[test]
