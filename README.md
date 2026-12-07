@@ -1,15 +1,16 @@
 # provasm
 
-Formally verified assembly for cryptography, as Rust crates that build without a C compiler
-or an assembler.
+Formally verified assembly for cryptography, as Rust crates that build without any additional toolchains.
 
-The code and its proofs come from [s2n-bignum](https://github.com/awslabs/s2n-bignum). The
+**Status:** Experimental Nothing is published, and the interface will change.
+
+## Code Origin
+
+Most of the original code and its proofs come from [s2n-bignum](https://github.com/awslabs/s2n-bignum). The
 crates here are maintained independently of it.
 
-One crate also holds code from other sources, with less assurance: the `x86_64` part of
-`provasm-aes-gcm`. See [Code without a proof of its machine code](#code-without-a-proof-of-its-machine-code).
-
-The status is experimental. Nothing is published, and the interface will change.
+There is also some code with less assurance:
+ - the `x86_64` part of `provasm-aes-gcm`. See [Code without a proof of its machine code](#code-without-a-proof-of-its-machine-code).
 
 ## Crates
 
@@ -31,25 +32,6 @@ The status is experimental. Nothing is published, and the interface will change.
 | [`provasm-core`](crates/core) | Types shared by the crates above | none | 1.88 |
 | [`provasm-test-support`](crates/test-support) | Reference arithmetic for the tests | none | 1.88 |
 
-These are all families of s2n-bignum.
-
-## Code without a proof of its machine code
-
-s2n-bignum has no AES-GCM for `x86_64`. `provasm-aes-gcm` takes it from two other sources,
-and no theorem is about the machine code of either. Every function is `unsafe`.
-
-| Module | Functions | Source | Assurance |
-|---|---|---|---|
-| `provasm_aes_gcm::x86_64::raw` | 9 | Vale, the tool of HACL\*, from [hacl-packages](https://github.com/cryspen/hacl-packages) | A proof in F\* about a model of the instructions: correctness, memory safety and secret independence. The printer of the assembly text and the assembler are trusted. |
-| `provasm_aes_gcm::x86_64::unproved` | 24 | [Linux](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git) `arch/x86/crypto/aes-gcm-*.S` | No proof. Tested here against the Wycheproof and NIST CAVP vectors, and deployed in Linux. |
-
-The 24 functions without any proof are `aes_gcm_precompute_*`, `aes_gcm_aad_update_*`,
-`aes_gcm_enc_update_*`, `aes_gcm_dec_update_*`, `aes_gcm_enc_final_*` and `aes_gcm_dec_final_*`,
-each with the endings `aesni`, `aesni_avx`, `vaes_avx2` and `vaes_avx512`. The
-[README of the crate](crates/aes-gcm/README.md) and its manifest state the assurance of each
-routine. The checker compares the built code of these functions with objects assembled from
-the vendored sources.
-
 ## What it provides
 
 - **The proved machine code.** Each routine is a Rust naked function holding the upstream
@@ -62,6 +44,25 @@ the vendored sources.
   proved lengths and alignments. The crate supplies the constant tables the routines read.
 - **CPU tokens.** A routine needing a CPU extension takes a token. Only run-time detection
   or an `unsafe` constructor produces one.
+
+
+## Example
+
+```rust
+use provasm_ml_dsa::Aligned32;
+
+let mut polynomial = Aligned32([-1_i32; 256]);
+
+#[cfg(target_arch = "aarch64")]
+provasm_ml_dsa::aarch64::mldsa_caddq(&mut polynomial.0);
+
+#[cfg(target_arch = "x86_64")]
+if let Some(cpu) = provasm_ml_dsa::Avx2::detect() {
+    provasm_ml_dsa::x86_64::mldsa_caddq(&mut polynomial, cpu);
+}
+
+assert_eq!(polynomial.0[0], 8_380_416);
+```
 
 ## Coverage
 
@@ -122,25 +123,26 @@ on coefficients. For seven ML-DSA functions the proof does not cover two inputs 
 overlap. References cannot rule this out, and the documentation of each function carries
 the warning. Outside those conditions the result is unspecified.
 
-## Example
 
-```rust
-use provasm_ml_dsa::Aligned32;
+## Code without a proof of its machine code
 
-let mut polynomial = Aligned32([-1_i32; 256]);
+s2n-bignum has no AES-GCM for `x86_64`. `provasm-aes-gcm` takes it from two other sources,
+and no theorem is about the machine code of either. Every function is `unsafe`.
 
-#[cfg(target_arch = "aarch64")]
-provasm_ml_dsa::aarch64::mldsa_caddq(&mut polynomial.0);
+| Module | Functions | Source | Assurance |
+|---|---|---|---|
+| `provasm_aes_gcm::x86_64::raw` | 9 | Vale, the tool of HACL\*, from [hacl-packages](https://github.com/cryspen/hacl-packages) | A proof in F\* about a model of the instructions: correctness, memory safety and secret independence. The printer of the assembly text and the assembler are trusted. |
+| `provasm_aes_gcm::x86_64::unproved` | 24 | [Linux](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git) `arch/x86/crypto/aes-gcm-*.S` | No proof. Tested here against the Wycheproof and NIST CAVP vectors, and deployed in Linux. |
 
-#[cfg(target_arch = "x86_64")]
-if let Some(cpu) = provasm_ml_dsa::Avx2::detect() {
-    provasm_ml_dsa::x86_64::mldsa_caddq(&mut polynomial, cpu);
-}
+The 24 functions without any proof are `aes_gcm_precompute_*`, `aes_gcm_aad_update_*`,
+`aes_gcm_enc_update_*`, `aes_gcm_dec_update_*`, `aes_gcm_enc_final_*` and `aes_gcm_dec_final_*`,
+each with the endings `aesni`, `aesni_avx`, `vaes_avx2` and `vaes_avx512`. The
+[README of the crate](crates/aes-gcm/README.md) and its manifest state the assurance of each
+routine. The checker compares the built code of these functions with objects assembled from
+the vendored sources.
 
-assert_eq!(polynomial.0[0], 8_380_416);
-```
 
-## Layout
+## Repository Layout
 
 | Path | Content |
 |---|---|
@@ -153,32 +155,15 @@ assert_eq!(polynomial.0[0], 8_380_416);
 
 ## Working on it
 
-The tasks need [cargo-make](https://crates.io/crates/cargo-make) and
-[cargo-nextest](https://nexte.st).
+See [CONTRIBUTING.md].
 
-| Task | Command |
-|---|---|
-| Regenerate the library sources | `cargo run -p provasm-gen -- generate .` |
-| Compare the built bytes with the proved bytes | `cargo run -p provasm-gen -- check .` |
-| Format | `cargo make format` |
-| Lint | `cargo make clippy` |
-| Test | `cargo make test` |
+## License details
 
-The checker builds every generated crate for three aarch64 and three x86_64 targets: Linux, macOS and Windows. Install
-them with `rustup target add`. The checker also needs clang. With `REFERENCE_CC` set to a
-compiler using the GNU assembler, it assembles its reference objects with that one.
+- the originally assembly comes from s2n-bignum. It offers each file under several licences. Every
+generated file keeps the upstream header with its copyright notice and licence identifier. Files offered under Apache-2.0 only are left out, and the manifest lists them.
+- The `x86_64` AES-GCM assembly comes from hacl-packages, under MIT or Apache-2.0, and from Linux, under Apache-2.0 or BSD-2-Clause. [`thirdparty/hacl-packages`](thirdparty/hacl-packages) and [`thirdparty/linux`](thirdparty/linux) hold the files, their checksums and their licence texts, and every generated file states the notice of its source.
 
 ## Licence
 
 The code written for this repository is licensed under either of
 [Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
-
-The assembly comes from s2n-bignum. It offers each file under several licences. Every
-generated file keeps the upstream header with its copyright notice and licence
-identifier. Upstream files offered under Apache-2.0 only are left out, and the manifest
-lists them.
-
-The `x86_64` AES-GCM assembly comes from hacl-packages, under MIT or Apache-2.0, and from
-Linux, under Apache-2.0 or BSD-2-Clause. [`thirdparty/hacl-packages`](thirdparty/hacl-packages)
-and [`thirdparty/linux`](thirdparty/linux) hold the files, their checksums and their licence
-texts, and every generated file states the notice of its source.
