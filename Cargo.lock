@@ -682,7 +682,6 @@ dependencies = [
 name = "provasm-core"
 version = "0.0.0"
 dependencies = [
- "cpufeatures",
  "libc",
 ]
 

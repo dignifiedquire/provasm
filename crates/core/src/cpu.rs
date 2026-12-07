@@ -1,104 +1,41 @@
 //! Tokens showing that the CPU has an extension.
 
+#[cfg(target_arch = "aarch64")]
+mod aarch64;
 #[cfg(target_arch = "x86_64")]
-use core::sync::atomic::{AtomicU8, Ordering};
+mod x86_64;
 
-#[cfg(target_arch = "x86_64")]
-cpufeatures::new!(adx, "adx", "bmi2");
-#[cfg(target_arch = "x86_64")]
-cpufeatures::new!(avx2, "avx2", "bmi2", "popcnt", "sse4.1", "ssse3");
-#[cfg(target_arch = "x86_64")]
-cpufeatures::new!(aes_ni, "aes", "pclmulqdq", "sse4.1", "ssse3");
-#[cfg(target_arch = "x86_64")]
-cpufeatures::new!(aes_ni_avx, "aes", "avx", "pclmulqdq", "sse4.1", "ssse3");
-#[cfg(target_arch = "x86_64")]
-cpufeatures::new!(aes_ni_avx2, "aes", "avx2", "pclmulqdq");
-#[cfg(target_arch = "x86_64")]
-cpufeatures::new!(
-    aes_ni_avx512,
-    "aes",
-    "avx2",
-    "avx512bw",
-    "avx512f",
-    "avx512vl",
-    "bmi2",
-    "pclmulqdq"
-);
-#[cfg(all(
-    target_arch = "aarch64",
-    not(any(windows, target_os = "linux", target_os = "android"))
-))]
-cpufeatures::new!(aes, "aes");
-#[cfg(all(
-    target_arch = "aarch64",
-    not(any(windows, target_os = "linux", target_os = "android"))
-))]
-cpufeatures::new!(sha3, "sha3");
+use core::sync::atomic::{AtomicU32, Ordering};
 
-/// Returns whether the kernel reports every hardware capability of `mask`.
-// `cpufeatures` accepts a CPU having any one of the capabilities it groups under a name.
-#[cfg(all(
-    target_arch = "aarch64",
-    any(target_os = "linux", target_os = "android")
-))]
-fn has_capabilities(mask: libc::c_ulong) -> bool {
-    // SAFETY: the function takes a number and reads no memory of the caller.
-    let capabilities = unsafe { libc::getauxval(libc::AT_HWCAP) };
-    capabilities & mask == mask
-}
+#[cfg(target_arch = "aarch64")]
+use self::aarch64::{AES, PMULL, SHA3, read};
+#[cfg(target_arch = "x86_64")]
+use self::x86_64::{
+    ADX, AES, AVX, AVX2, AVX512BW, AVX512F, AVX512VL, BMI2, MOVBE, PCLMULQDQ, POPCNT, SSE41, SSSE3,
+    VAES, VPCLMULQDQ, read,
+};
 
-#[cfg(all(
-    target_arch = "aarch64",
-    any(target_os = "linux", target_os = "android")
-))]
-mod aes {
-    pub(super) fn get() -> bool {
-        super::has_capabilities(libc::HWCAP_AES | libc::HWCAP_PMULL)
+/// Marks a value of [`FEATURES`] as read from the CPU.
+const READ: u32 = 1 << 31;
+
+/// The features of the CPU, or 0 until they are read.
+static FEATURES: AtomicU32 = AtomicU32::new(0);
+
+/// Returns the features of the CPU, reading them on the first call.
+fn features() -> u32 {
+    match FEATURES.load(Ordering::Relaxed) {
+        0 => {
+            let features = read() | READ;
+            FEATURES.store(features, Ordering::Relaxed);
+            features
+        }
+        features => features,
     }
 }
 
-#[cfg(all(
-    target_arch = "aarch64",
-    any(target_os = "linux", target_os = "android")
-))]
-mod sha3 {
-    pub(super) fn get() -> bool {
-        super::has_capabilities(libc::HWCAP_SHA3)
-    }
-}
-
-// `cpufeatures` cannot ask Windows on `aarch64` and reports only what the build enables.
-#[cfg(all(target_arch = "aarch64", windows))]
-#[link(name = "kernel32")]
-unsafe extern "system" {
-    fn IsProcessorFeaturePresent(feature: u32) -> i32;
-}
-
-/// Returns whether Windows reports the processor feature of the given number.
-#[cfg(all(target_arch = "aarch64", windows))]
-fn has_feature(feature: u32) -> bool {
-    // SAFETY: the function takes a number and reads no memory of the caller.
-    unsafe { IsProcessorFeaturePresent(feature) != 0 }
-}
-
-#[cfg(all(target_arch = "aarch64", windows))]
-mod aes {
-    /// `PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE`: AES, PMULL, SHA-1 and SHA-2.
-    const CRYPTO: u32 = 30;
-
-    pub(super) fn get() -> bool {
-        super::has_feature(CRYPTO)
-    }
-}
-
-#[cfg(all(target_arch = "aarch64", windows))]
-mod sha3 {
-    /// `PF_ARM_SHA3_INSTRUCTIONS_AVAILABLE`.
-    const SHA3: u32 = 64;
-
-    pub(super) fn get() -> bool {
-        super::has_feature(SHA3)
-    }
+/// Returns whether the CPU has every feature of `needed`, or `true` if the build enables them.
+fn has(needed: u32, is_enabled: bool) -> bool {
+    is_enabled || features() & needed == needed
 }
 
 /// Shows that the CPU has ADX and BMI2.
@@ -108,10 +45,13 @@ pub struct Adx(());
 
 #[cfg(target_arch = "x86_64")]
 impl Adx {
+    const FEATURES: u32 = ADX | BMI2;
+
     /// Returns the token if the CPU has every extension it covers.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        adx::get().then_some(Self(()))
+        let is_enabled = cfg!(all(target_feature = "adx", target_feature = "bmi2"));
+        has(Self::FEATURES, is_enabled).then_some(Self(()))
     }
 
     /// Returns the token without looking at the CPU.
@@ -132,10 +72,19 @@ pub struct Avx2(());
 
 #[cfg(target_arch = "x86_64")]
 impl Avx2 {
+    const FEATURES: u32 = AVX2 | BMI2 | POPCNT | SSE41 | SSSE3;
+
     /// Returns the token if the CPU has every extension it covers.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        avx2::get().then_some(Self(()))
+        let is_enabled = cfg!(all(
+            target_feature = "avx2",
+            target_feature = "bmi2",
+            target_feature = "popcnt",
+            target_feature = "sse4.1",
+            target_feature = "ssse3"
+        ));
+        has(Self::FEATURES, is_enabled).then_some(Self(()))
     }
 
     /// Zeroes the upper halves of the vector registers, so later SSE code runs at full speed.
@@ -156,46 +105,6 @@ impl Avx2 {
     }
 }
 
-/// The bit of MOVBE in the register ECX of CPUID leaf 1.
-#[cfg(target_arch = "x86_64")]
-const MOVBE: u32 = 1 << 22;
-/// The bits of VAES and VPCLMULQDQ in the register ECX of CPUID leaf 7.
-#[cfg(target_arch = "x86_64")]
-const VAES_AND_VPCLMULQDQ: u32 = (1 << 9) | (1 << 10);
-
-/// Returns whether CPUID reports VAES and VPCLMULQDQ.
-#[cfg(target_arch = "x86_64")]
-fn has_vaes() -> bool {
-    cpuid_ecx(7) & VAES_AND_VPCLMULQDQ == VAES_AND_VPCLMULQDQ
-}
-
-/// Returns the register ECX of the CPUID leaf `leaf`, subleaf 0.
-#[cfg(target_arch = "x86_64")]
-fn cpuid_ecx(leaf: u32) -> u32 {
-    // `cpufeatures` has no MOVBE, and reports VAES and VPCLMULQDQ only where the operating
-    // system enables the 512-bit registers.
-    #[allow(unused_unsafe, reason = "the function is safe in later Rust versions")]
-    // SAFETY: every `x86_64` CPU has the CPUID instruction.
-    let result = unsafe { core::arch::x86_64::__cpuid_count(leaf, 0) };
-    result.ecx
-}
-
-/// Runs `probe` on the first call and returns its answer from `state` on later ones.
-#[cfg(target_arch = "x86_64")]
-fn cached(state: &AtomicU8, probe: fn() -> bool) -> bool {
-    const ABSENT: u8 = 1;
-    const PRESENT: u8 = 2;
-    match state.load(Ordering::Relaxed) {
-        0 => {
-            let is_present = probe();
-            let known = if is_present { PRESENT } else { ABSENT };
-            state.store(known, Ordering::Relaxed);
-            is_present
-        }
-        known => known == PRESENT,
-    }
-}
-
 /// Shows that the CPU has AES-NI, PCLMULQDQ, SSSE3 and SSE4.1.
 #[cfg(target_arch = "x86_64")]
 #[derive(Clone, Copy, Debug)]
@@ -203,10 +112,18 @@ pub struct AesNi(());
 
 #[cfg(target_arch = "x86_64")]
 impl AesNi {
+    const FEATURES: u32 = AES | PCLMULQDQ | SSE41 | SSSE3;
+
     /// Returns the token if the CPU has every extension it covers.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        aes_ni::get().then_some(Self(()))
+        let is_enabled = cfg!(all(
+            target_feature = "aes",
+            target_feature = "pclmulqdq",
+            target_feature = "sse4.1",
+            target_feature = "ssse3"
+        ));
+        has(Self::FEATURES, is_enabled).then_some(Self(()))
     }
 
     /// Returns the token without looking at the CPU.
@@ -227,10 +144,19 @@ pub struct AesNiAvx(());
 
 #[cfg(target_arch = "x86_64")]
 impl AesNiAvx {
+    const FEATURES: u32 = AES | AVX | PCLMULQDQ | SSE41 | SSSE3;
+
     /// Returns the token if the CPU has every extension it covers.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        aes_ni_avx::get().then_some(Self(()))
+        let is_enabled = cfg!(all(
+            target_feature = "aes",
+            target_feature = "avx",
+            target_feature = "pclmulqdq",
+            target_feature = "sse4.1",
+            target_feature = "ssse3"
+        ));
+        has(Self::FEATURES, is_enabled).then_some(Self(()))
     }
 
     /// Returns the token without looking at the CPU.
@@ -251,12 +177,20 @@ pub struct AesNiAvxMovbe(());
 
 #[cfg(target_arch = "x86_64")]
 impl AesNiAvxMovbe {
+    const FEATURES: u32 = AES | AVX | MOVBE | PCLMULQDQ | SSE41 | SSSE3;
+
     /// Returns the token if the CPU has every extension it covers.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        static STATE: AtomicU8 = AtomicU8::new(0);
-        let probe = || aes_ni_avx::get() && cpuid_ecx(1) & MOVBE == MOVBE;
-        cached(&STATE, probe).then_some(Self(()))
+        let is_enabled = cfg!(all(
+            target_feature = "aes",
+            target_feature = "avx",
+            target_feature = "movbe",
+            target_feature = "pclmulqdq",
+            target_feature = "sse4.1",
+            target_feature = "ssse3"
+        ));
+        has(Self::FEATURES, is_enabled).then_some(Self(()))
     }
 
     /// Returns the token without looking at the CPU.
@@ -277,12 +211,19 @@ pub struct VaesAvx2(());
 
 #[cfg(target_arch = "x86_64")]
 impl VaesAvx2 {
+    const FEATURES: u32 = VAES | VPCLMULQDQ | AVX2 | AES | PCLMULQDQ;
+
     /// Returns the token if the CPU has every extension it covers.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        static STATE: AtomicU8 = AtomicU8::new(0);
-        let probe = || aes_ni_avx2::get() && has_vaes();
-        cached(&STATE, probe).then_some(Self(()))
+        let is_enabled = cfg!(all(
+            target_feature = "vaes",
+            target_feature = "vpclmulqdq",
+            target_feature = "avx2",
+            target_feature = "aes",
+            target_feature = "pclmulqdq"
+        ));
+        has(Self::FEATURES, is_enabled).then_some(Self(()))
     }
 
     /// Returns the token without looking at the CPU.
@@ -303,12 +244,26 @@ pub struct VaesAvx512(());
 
 #[cfg(target_arch = "x86_64")]
 impl VaesAvx512 {
+    const FEATURES: u32 =
+        VAES | VPCLMULQDQ | AVX512F | AVX512BW | AVX512VL | BMI2 | AVX2 | AES | PCLMULQDQ;
+
     /// Returns the token if the CPU has every extension it covers.
+    ///
+    /// Returns `None` on Apple platforms unless the build enables the extensions.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        static STATE: AtomicU8 = AtomicU8::new(0);
-        let probe = || aes_ni_avx512::get() && has_vaes();
-        cached(&STATE, probe).then_some(Self(()))
+        let is_enabled = cfg!(all(
+            target_feature = "vaes",
+            target_feature = "vpclmulqdq",
+            target_feature = "avx512f",
+            target_feature = "avx512bw",
+            target_feature = "avx512vl",
+            target_feature = "bmi2",
+            target_feature = "avx2",
+            target_feature = "aes",
+            target_feature = "pclmulqdq"
+        ));
+        has(Self::FEATURES, is_enabled).then_some(Self(()))
     }
 
     /// Returns the token without looking at the CPU.
@@ -329,10 +284,12 @@ pub struct Sha3(());
 
 #[cfg(target_arch = "aarch64")]
 impl Sha3 {
+    const FEATURES: u32 = SHA3;
+
     /// Returns the token if the CPU has the SHA3 extension.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        sha3::get().then_some(Self(()))
+        has(Self::FEATURES, cfg!(target_feature = "sha3")).then_some(Self(()))
     }
 
     /// Returns the token without looking at the CPU.
@@ -353,10 +310,12 @@ pub struct Aes(());
 
 #[cfg(target_arch = "aarch64")]
 impl Aes {
+    const FEATURES: u32 = AES | PMULL;
+
     /// Returns the token if the CPU has the AES and PMULL instructions.
     #[must_use]
     pub fn detect() -> Option<Self> {
-        aes::get().then_some(Self(()))
+        has(Self::FEATURES, cfg!(target_feature = "aes")).then_some(Self(()))
     }
 
     /// Returns the token without looking at the CPU.
