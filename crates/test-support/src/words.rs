@@ -47,8 +47,14 @@ pub fn words<const N: usize>() -> impl Strategy<Value = [u64; N]> {
         1 => Just(u64::MAX),
     ];
     // A vector keeps the value tree of a long array off the stack of the test thread.
-    vec(word, N)
-        .prop_map(|words| core::array::from_fn(|i| words.get(i).copied().unwrap_or_default()))
+    let mixed = vec(word, N)
+        .prop_map(|words| core::array::from_fn(|i| words.get(i).copied().unwrap_or_default()));
+    // A whole array of one extreme word does not come up word by word.
+    prop_oneof![
+        14 => mixed,
+        1 => Just([0; N]),
+        1 => Just([u64::MAX; N]),
+    ]
 }
 
 /// Returns numbers below `modulus`, with those next to its ends more likely than by chance.
@@ -60,9 +66,12 @@ pub fn below<const N: usize>(modulus: &BigUint) -> impl Strategy<Value = [u64; N
     let top = less(modulus);
     let next = less(&top);
     let modulus = modulus.clone();
+    let one = BigUint::from(u8::from(modulus > BigUint::from(1u8)));
     prop_oneof![
         8 => words::<N>().prop_map(move |words| pack(&[&(number(&words) % &modulus)])),
         1 => Just(pack(&[&top])),
         1 => Just(pack(&[&next])),
+        1 => Just([0; N]),
+        1 => Just(pack(&[&one])),
     ]
 }

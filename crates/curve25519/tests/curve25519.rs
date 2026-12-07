@@ -550,7 +550,8 @@ proptest! {
         let inverse = unary(routines::bignum_inv_p25519, &x);
         prop_assert!(inverse < p());
         let expected = u8::from(number(&x) % p() != BigUint::ZERO);
-        prop_assert_eq!(number(&x) * inverse % p(), BigUint::from(expected));
+        prop_assert_eq!(number(&x) * &inverse % p(), BigUint::from(expected));
+        prop_assert!(expected == 1 || inverse == BigUint::ZERO);
     }
 
     #[test]
