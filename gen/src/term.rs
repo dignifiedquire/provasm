@@ -176,8 +176,8 @@ fn infix<'i>(name: &str) -> Option<Infix<Tokens<'i>, Term, ContextError>> {
             }
         };
     }
-    // Doubling keeps the right operand of a right associative operator off the level below.
-    // HOL Light and the libraries s2n-bignum loads declare these, s2n-bignum the last row.
+    // winnow takes a right operand at one below its operator's power, so every power is doubled.
+    // s2n-bignum declares the operators in the last row. HOL Light declares the rest.
     operators! {
         "<=>" => Right(2), "==>" => Right(4), "\\/" => Right(6), "/\\" => Right(8),
         "==" => Right(10), "===" => Right(10), "treal_eq" => Right(10), "IN" => Right(11),
