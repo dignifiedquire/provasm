@@ -328,10 +328,7 @@ pub fn mldsa_poly_use_hint_88(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]
 /// ```
 ///
 /// Calls [`raw::mldsa_polyz_unpack_17_arm`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `read(memory :> bytes(t,64)) s = num_of_wordlist mldsa_polyz_unpack_17_indices`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -348,10 +345,7 @@ pub fn mldsa_polyz_unpack_17_arm(r: &mut [i32; 256], b: &[u8; 576]) {
 /// ```
 ///
 /// Calls [`raw::mldsa_polyz_unpack_19_arm`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `read(memory :> bytes(t,64)) s = num_of_wordlist mldsa_polyz_unpack_19_indices`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -379,10 +373,7 @@ pub fn mldsa_polyz_unpack_19_arm(r: &mut [i32; 256], b: &[u8; 640]) {
 /// ```
 ///
 /// Calls [`raw::mldsa_rej_uniform_variable_time`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `read(memory :> bytes(table,256)) s = num_of_wordlist mldsa_rej_uniform_table`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -429,10 +420,7 @@ pub fn mldsa_rej_uniform_variable_time<const N: usize>(r: &mut [i32; 256], buf: 
 /// ```
 ///
 /// Calls [`raw::mldsa_rej_uniform_eta2_variable_time`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `read(memory :> bytes(table,4096)) s = num_of_wordlist mldsa_rej_uniform_eta_table`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -479,10 +467,7 @@ pub fn mldsa_rej_uniform_eta2_variable_time<const N: usize>(r: &mut [i32; 256], 
 /// ```
 ///
 /// Calls [`raw::mldsa_rej_uniform_eta4_variable_time`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `read(memory :> bytes(table,4096)) s = num_of_wordlist mldsa_rej_uniform_eta_table`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_ETA4_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.

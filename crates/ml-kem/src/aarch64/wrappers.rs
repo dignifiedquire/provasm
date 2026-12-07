@@ -152,10 +152,7 @@ pub fn mlkem_intt(a: &mut [i16; 256]) {
 /// ```
 ///
 /// Calls [`raw::mlkem_mulcache_compute`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `have_mulcache_zetas zetas zetas_twisted s`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -234,10 +231,7 @@ pub fn mlkem_reduce(a: &mut [i16; 256]) {
 /// ```
 ///
 /// Calls [`raw::mlkem_rej_uniform_variable_time`]. The argument types guarantee the lengths and alignments it requires.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `wordlist_from_memory(table,4096) s = mlkem_rej_uniform_table`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.

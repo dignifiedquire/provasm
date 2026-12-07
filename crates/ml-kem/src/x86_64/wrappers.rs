@@ -157,10 +157,7 @@ pub fn mlkem_frombytes(r: &mut Aligned32<[i16; 256]>, a: &[u8; 384], cpu: Avx2) 
 ///
 /// Calls [`raw::mlkem_intt_x86`]. The argument types guarantee the lengths and alignments it requires.
 /// Zeroes the upper halves of the vector registers afterwards.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
 /// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
@@ -191,10 +188,7 @@ pub fn mlkem_intt_x86(a: &mut Aligned32<[i16; 256]>, cpu: Avx2) {
 ///
 /// Calls [`raw::mlkem_mulcache_compute_x86`]. The argument types guarantee the lengths and alignments it requires.
 /// Zeroes the upper halves of the vector registers afterwards.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum.
 /// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
@@ -252,10 +246,7 @@ pub fn mlkem_reduce(a: &mut Aligned32<[i16; 256]>, cpu: Avx2) {
 ///
 /// Calls [`raw::mlkem_rej_uniform_variable_time`]. The argument types guarantee the lengths and alignments it requires.
 /// Zeroes the upper halves of the vector registers afterwards.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `wordlist_from_memory(table,4096) s = mlkem_rej_uniform_table`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.

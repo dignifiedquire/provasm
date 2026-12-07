@@ -21,10 +21,7 @@ use crate::Avx2;
 ///
 /// Calls [`raw::sha3_keccak4_f1600`]. The argument types guarantee the lengths and alignments it requires.
 /// Zeroes the upper halves of the vector registers afterwards.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `wordlist_from_memory(rc_pointer, 24) s = round_constants`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
 /// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
@@ -54,12 +51,7 @@ pub fn sha3_keccak4_f1600(a: &mut [u64; 100], cpu: Avx2) {
 ///
 /// Calls [`raw::sha3_keccak4_f1600_alt`]. The argument types guarantee the lengths and alignments it requires.
 /// Zeroes the upper halves of the vector registers afterwards.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `wordlist_from_memory(rc_pointer, 24) s = round_constants`
-/// - `wordlist_from_memory(rho8_ptr, 4) s = rho8_constant`
-/// - `wordlist_from_memory(rho56_ptr, 4) s = rho56_constant`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 /// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.

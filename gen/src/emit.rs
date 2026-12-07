@@ -215,15 +215,26 @@ fn overview(routine: &Routine) -> String {
 }
 
 /// Returns the doc lines listing the conditions on values, in the notation of the theorem.
-fn value_lines(routine: &Routine, is_raw: bool) -> String {
+fn value_lines(routine: &Routine, is_raw: bool, supplied: &[usize]) -> String {
     let regions = &routine.proof.regions;
+    // A safe function passes the tables of the crate, so it meets the conditions naming them.
+    let names = routine.proof.arguments.first();
+    let tables: Vec<&String> = supplied
+        .iter()
+        .filter_map(|position| names?.get(*position))
+        .collect();
+    let is_met = |condition: &&String| {
+        let mut words = condition.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
+        words.any(|word| tables.iter().any(|table| *table == word))
+    };
     // Without a timing and bounds theorem, a condition on values limits the whole proof, and
     // the raw function lists it under `# Safety`.
     let values = regions
         .values
         .iter()
         .filter(|_| routine.proof.is_safe || !is_raw);
-    let conditions: Vec<&String> = values.chain(&regions.results).collect();
+    let conditions = values.chain(&regions.results).filter(|c| !is_met(c));
+    let conditions: Vec<&String> = conditions.collect();
     if conditions.is_empty() && (regions.values.is_empty() || !is_raw) {
         return "/// The theorem states the result for every input value.\n".to_owned();
     }
@@ -239,6 +250,24 @@ fn value_lines(routine: &Routine, is_raw: bool) -> String {
 
 /// Returns the type of the region the argument at `position` points to, if the proof states one.
 fn extent(proof: &Proof, prototype: &Prototype, position: usize) -> Option<String> {
+    let has_header_length = matches!(
+        prototype.arguments.get(position)?.ty,
+        Type::Pointer { len: Some(_), .. }
+    );
+    let name = proof
+        .arguments
+        .first()
+        .and_then(|names| names.get(position));
+    let is_unread = name.is_some_and(|name| proof.regions.is_unread(name));
+    if is_unread && !has_header_length {
+        return None;
+    }
+    stated_extent(proof, prototype, position)
+}
+
+/// Returns the largest size the theorem states for the pointer at `position` in a form the
+/// generator reads, as a type. The theorem may state another region in a form it does not read.
+fn stated_extent(proof: &Proof, prototype: &Prototype, position: usize) -> Option<String> {
     let argument = prototype.arguments.get(position)?;
     let Type::Pointer { element, len, .. } = &argument.ty else {
         return None;
@@ -262,9 +291,6 @@ fn extent(proof: &Proof, prototype: &Prototype, position: usize) -> Option<Strin
             largest
         })
     })?;
-    if regions.is_unread(name) {
-        return None;
-    }
     let width = match *element {
         "u8" | "i8" => 1,
         "u16" | "i16" => 2,
@@ -315,10 +341,15 @@ fn requirements(routine: &Routine, tables: &[&Table]) -> Vec<String> {
             .collect();
         let mut line = match extent(&routine.proof, &routine.prototype, position) {
             Some(extent) => format!("`{param}` must be valid for {access} of `{extent}`"),
-            None if !unread.is_empty() => format!(
-                "`{param}` must be valid for {access} of the bytes the theorem gives as {}",
-                unread.join(" and ")
-            ),
+            None if !unread.is_empty() => {
+                let stated = stated_extent(&routine.proof, &routine.prototype, position);
+                let stated = stated.map(|extent| format!("`{extent}` and of "));
+                format!(
+                    "`{param}` must be valid for {access} of {}the bytes the theorem gives as {}",
+                    stated.unwrap_or_default(),
+                    unread.join(" and ")
+                )
+            }
             None => {
                 format!("`{param}` must be valid for {access} of the region the theorem states")
             }
@@ -431,7 +462,7 @@ fn routine_file(
         );
         let _ = writeln!(text, "///");
     }
-    text.push_str(&value_lines(routine, true));
+    text.push_str(&value_lines(routine, true, &[]));
     let _ = writeln!(text, "///");
     let _ = writeln!(text, "/// # Safety");
     let _ = writeln!(text, "///");
@@ -1086,7 +1117,7 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<Wrapper> {
             "/// Zeroes the upper halves of the vector registers afterwards."
         );
     }
-    text.push_str(&value_lines(routine, false));
+    text.push_str(&value_lines(routine, false, &supplied));
     let _ = writeln!(text, "///");
     let _ = writeln!(text, "/// Proof: theorem `{theorem}` of s2n-bignum.");
     let accesses = if routine.proof.is_safe {

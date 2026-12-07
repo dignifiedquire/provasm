@@ -176,7 +176,6 @@ pub fn mldsa_nttunpack(a: &mut Aligned32<[i32; 256]>, cpu: Avx2) {
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `wordlist_from_memory(consts,16) s = MAP (iword: int -> 32 word) mldsa_pointwise_consts`
 /// - `(forall i. i < 256 ==> abs(ival(x i)) <= &75423752)`
 /// - `(forall i. i < 256 ==> abs(ival(y i)) <= &75423752)`
 ///
@@ -225,7 +224,6 @@ pub fn mldsa_pointwise_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[i32; 25
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `wordlist_from_memory(consts,16) s = MAP (iword: int -> 32 word) mldsa_pointwise_acc_consts`
 /// - `(forall i. i < 1024 ==> abs(ival(x i)) <= &8380416)`
 /// - `(forall i. i < 1024 ==> abs(ival(y i)) <= &75423752)`
 ///
@@ -276,7 +274,6 @@ pub fn mldsa_pointwise_acc_l4_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `wordlist_from_memory(consts,16) s = MAP (iword: int -> 32 word) mldsa_pointwise_acc_consts`
 /// - `(forall i. i < 1280 ==> abs(ival(x i)) <= &8380416)`
 /// - `(forall i. i < 1280 ==> abs(ival(y i)) <= &75423752)`
 ///
@@ -327,7 +324,6 @@ pub fn mldsa_pointwise_acc_l5_x86(c: &mut Aligned32<[i32; 256]>, a: &Aligned32<[
 /// No condition on values is checked. The theorem states the result only if these
 /// hold, in its notation:
 ///
-/// - `wordlist_from_memory(consts,16) s = MAP (iword: int -> 32 word) mldsa_pointwise_acc_consts`
 /// - `(forall i. i < 1792 ==> abs(ival(x i)) <= &8380416)`
 /// - `(forall i. i < 1792 ==> abs(ival(y i)) <= &75423752)`
 ///
@@ -463,10 +459,7 @@ pub fn mldsa_polyz_unpack_19_x86(r: &mut Aligned32<[i32; 256]>, b: &[u8; 640], c
 ///
 /// Calls [`raw::mldsa_rej_uniform_variable_time_x86`]. The argument types guarantee the lengths and alignments it requires.
 /// Zeroes the upper halves of the vector registers afterwards.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `read(memory :> bytes(table,2048)) s = num_of_wordlist(mldsa_rej_uniform_table:byte list)`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -499,10 +492,7 @@ pub fn mldsa_rej_uniform_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 840], 
 ///
 /// Calls [`raw::mldsa_rej_uniform_eta2_variable_time_x86`]. The argument types guarantee the lengths and alignments it requires.
 /// Zeroes the upper halves of the vector registers afterwards.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `read(memory :> bytes(table,2048)) s = num_of_wordlist mldsa_rej_uniform_table`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.
@@ -535,10 +525,7 @@ pub fn mldsa_rej_uniform_eta2_variable_time_x86(r: &mut [i32; 256], buf: &[u8; 1
 ///
 /// Calls [`raw::mldsa_rej_uniform_eta4_variable_time_x86`]. The argument types guarantee the lengths and alignments it requires.
 /// Zeroes the upper halves of the vector registers afterwards.
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `read(memory :> bytes(table,2048)) s = num_of_wordlist mldsa_rej_uniform_table`
+/// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_ETA4_SUBROUTINE_CORRECT` of s2n-bignum.
 /// A timing and bounds theorem keeps every memory access in the arguments and the stack.

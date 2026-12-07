@@ -25,7 +25,7 @@
 /// # Safety
 ///
 /// - `z` must be valid for reads and writes of `[u64; k]`.
-/// - `x` must be valid for reads of the bytes the theorem gives as `8 * MIN (val n) (val k)`.
+/// - `x` must be valid for reads of `[u64; n]` and of the bytes the theorem gives as `8 * MIN (val n) (val k)`.
 /// - `x` and `z` must be equal or must not overlap.
 ///
 /// Proof: theorem `BIGNUM_COPY_SUBROUTINE_CORRECT` of s2n-bignum.

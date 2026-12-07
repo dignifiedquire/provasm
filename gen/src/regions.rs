@@ -111,7 +111,15 @@ impl Regions {
             let text: Vec<&str> = hypothesis.split_whitespace().collect();
             let text = text.join(" ");
             if hypothesis.contains("nonoverlapping") {
-                if let Some((pairs, is_same_allowed)) = pairs(term) {
+                // A region at an offset from an argument has no pair of whole arguments, so
+                // the hypothesis stays among the others.
+                let is_offset = |base: &String| {
+                    let names = base.strip_prefix(OFFSET).unwrap_or_default();
+                    names.split(' ').any(&is_argument)
+                };
+                let found = pairs(term)
+                    .filter(|(pairs, _)| !pairs.iter().any(|(a, b)| is_offset(a) || is_offset(b)));
+                if let Some((pairs, is_same_allowed)) = found {
                     let both = pairs
                         .into_iter()
                         .filter(|(a, b)| is_argument(a) && is_argument(b));
@@ -485,15 +493,30 @@ fn pointer(term: &Term) -> Option<&str> {
     term.name().filter(|name| name.chars().all(is_plain))
 }
 
-/// Returns the pointer each region of `regions`, a list or a single region, starts at, or an
-/// empty name for another address.
+/// The mark [`bases`] puts before the names of an address other than a plain pointer.
+const OFFSET: char = '?';
+
+/// Returns the pointer each region of `regions` starts at, or [`OFFSET`] and the names in its
+/// address. `regions` is a list or a single region.
 fn bases(regions: &Term) -> Vec<String> {
     let base = |region: &Term| {
         let start = match &region.form {
             Form::Infix(",", start, _) => start,
             _ => region,
         };
-        pointer(start).unwrap_or_default().to_owned()
+        match pointer(start) {
+            Some(name) => name.to_owned(),
+            // The names of another address follow the mark, so a region at an offset from an
+            // argument is not lost.
+            None => {
+                let names: Vec<&str> = start
+                    .subterms()
+                    .into_iter()
+                    .filter_map(Term::name)
+                    .collect();
+                format!("{OFFSET}{}", names.join(" "))
+            }
+        }
     };
     match &regions.form {
         Form::List(items) => items.iter().map(base).collect(),
@@ -663,6 +686,19 @@ mod tests {
         let regions = read(statement, &["p", "z", "m", "x"]);
         assert_eq!(regions.same_or_disjoint, [("x".to_owned(), "z".to_owned())]);
         assert!(regions.disjoint.is_empty() && regions.other.is_empty());
+    }
+
+    #[test]
+    fn overlap_with_a_region_at_an_offset_from_an_argument_is_another_condition() {
+        let statement = "!z x. nonoverlapping (word_add z (word 32),32) (x,8 * 4) /\\
+            nonoverlapping (word_sub stackpointer (word 64),64) (x,8 * 4)
+            ==> ensures arm (\\s. C_ARGUMENTS [z;x] s)";
+        let regions = read(statement, &["z", "x"]);
+        assert!(regions.disjoint.is_empty() && regions.same_or_disjoint.is_empty());
+        assert_eq!(
+            regions.other,
+            ["nonoverlapping (word_add z (word 32),32) (x,8 * 4)"]
+        );
     }
 
     #[test]
