@@ -9,7 +9,7 @@ use crate::{
     header::{Prototype, Type},
     proof::{Code, Proof},
     reads,
-    regions::Relation,
+    regions::{Regions, Relation, Size},
     source::{self, Arch, Exclusion, FAMILIES, Feature, License, Routine},
     tables::Table,
     vendored::{self, Origin},
@@ -265,6 +265,21 @@ fn extent(proof: &Proof, prototype: &Prototype, position: usize) -> Option<Strin
     stated_extent(proof, prototype, position)
 }
 
+/// Returns the largest of the sizes the theorem states for the argument `name`.
+fn largest_size<'a>(regions: &'a Regions, name: &str) -> Option<&'a Size> {
+    let mut sizes = regions.sizes.iter().filter(|(stated, _)| stated == name);
+    let (_, first) = sizes.next()?;
+    // A theorem may read a part of a region it states elsewhere in full, so the caller owes
+    // the largest of the sizes. Sizes in different lengths cannot be compared.
+    sizes.try_fold(first, |largest, (_, other)| {
+        (other.lengths == largest.lengths).then_some(if other.bytes > largest.bytes {
+            other
+        } else {
+            largest
+        })
+    })
+}
+
 /// Returns the largest size the theorem states for the pointer at `position` in a form the
 /// generator reads, as a type. The theorem may state another region in a form it does not read.
 fn stated_extent(proof: &Proof, prototype: &Prototype, position: usize) -> Option<String> {
@@ -278,19 +293,7 @@ fn stated_extent(proof: &Proof, prototype: &Prototype, position: usize) -> Optio
     let [names] = proof.arguments.as_slice() else {
         return None;
     };
-    let name = names.get(position)?;
-    let regions = &proof.regions;
-    let mut sizes = regions.sizes.iter().filter(|(stated, _)| stated == name);
-    let (_, first) = sizes.next()?;
-    // A theorem may read a part of a region it states elsewhere in full, so the caller owes
-    // the largest of the sizes. Sizes in different lengths cannot be compared.
-    let size = sizes.try_fold(first, |largest, (_, other)| {
-        (other.lengths == largest.lengths).then_some(if other.bytes > largest.bytes {
-            other
-        } else {
-            largest
-        })
-    })?;
+    let size = largest_size(&proof.regions, names.get(position)?)?;
     let width = match *element {
         "u8" | "i8" => 1,
         "u16" | "i16" => 2,
@@ -742,6 +745,8 @@ struct Shape {
     rows: Vec<(usize, u64)>,
     /// The conditions on the const parameters.
     conditions: Vec<String>,
+    /// The bounds the theorem puts on a const parameter, by its name.
+    bounds: Vec<(String, Relation, u64)>,
 }
 
 /// Returns the shape the proof states for the pointers the header gives no length.
@@ -762,9 +767,8 @@ fn shape(proof: &Proof, prototype: &Prototype) -> Option<Shape> {
             continue;
         };
         let name = names.get(at)?;
-        let mut sizes = regions.sizes.iter().filter(|(stated, _)| stated == name);
-        let (_, size) = sizes.next()?;
-        if sizes.any(|(_, other)| other != size) || regions.is_unread(name) {
+        let size = largest_size(regions, name)?;
+        if regions.is_unread(name) {
             return None;
         }
         let width = match *element {
@@ -817,6 +821,9 @@ fn shape(proof: &Proof, prototype: &Prototype) -> Option<Shape> {
         let length = position(&bound.length)?;
         let (_, parameter) = shape.lengths.iter().find(|(at, _)| *at == length)?;
         let value = bound.value;
+        shape
+            .bounds
+            .push((parameter.clone(), bound.relation, value));
         shape.conditions.push(match bound.relation {
             Relation::Less => format!("{parameter} < {value}"),
             Relation::AtMost => format!("{parameter} <= {value}"),
@@ -966,6 +973,8 @@ pub(crate) struct Wrapper {
     pub(crate) has_result: bool,
     /// The multiple and the minimum of the length of a byte buffer, if the function takes one.
     pub(crate) buffer: Option<(u64, u64)>,
+    /// The bounds on a const parameter that is no byte buffer, by its name.
+    pub(crate) bounds: Vec<(String, Relation, u64)>,
 }
 
 fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<Wrapper> {
@@ -1215,6 +1224,7 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<Wrapper> {
         params,
         has_result: !result.is_empty(),
         buffer: buffer.map(|buffer| (buffer.multiple, buffer.minimum)),
+        bounds: shape.map(|shape| shape.bounds).unwrap_or_default(),
     })
 }
 
@@ -1841,7 +1851,7 @@ mod tests {
             .collect();
         let statement = format!("!a. {hypotheses} ==> ensures arm (\\s. C_ARGUMENTS [] s)");
         let statement = crate::proof::Statement::parse(&statement).expect("the statement parses");
-        let mut regions = crate::regions::Regions::default();
+        let mut regions = Regions::default();
         regions.read(&statement, &names);
         let proof = Proof {
             narrowed: Vec::new(),
@@ -1895,8 +1905,19 @@ mod tests {
             arrays: owned(&[(1, "K"), (2, "K"), (3, "K")]),
             rows: vec![(3, 3)],
             conditions: vec!["K < 144115188075855872".to_owned()],
+            bounds: vec![("K".to_owned(), Relation::Less, 144_115_188_075_855_872)],
         };
         assert_eq!(shape(&proof, &prototype), Some(expected));
+    }
+
+    #[test]
+    fn shape_takes_the_largest_size_stated_for_an_array_read_in_part() {
+        let hypotheses = "nonoverlapping (x,8 * val k) (z,8 * 2 * val k) /\\ nonoverlapping (t,8 * val k) (z,8 * val k) /\\ 8 divides val k";
+        let (proof, prototype) = setup_bignum(hypotheses, &MODINV);
+        let shape = shape(&proof, &prototype).unwrap();
+        assert_eq!(shape.rows, [(1, 2)]);
+        assert_eq!(shape.conditions, ["K.is_multiple_of(8)"]);
+        assert_eq!(shape.bounds, [("K".to_owned(), Relation::MultipleOf, 8)]);
     }
 
     #[test]
@@ -1923,7 +1944,7 @@ mod tests {
         let sizes = "nonoverlapping (t,8 * 3 * val k) (z,8 * val k) /\\ nonoverlapping (x,8 * val k) (z,8 * val k)";
         let refused = [
             format!("{sizes} /\\ val k < val z"),
-            format!("{sizes} /\\ nonoverlapping (x,8 * val k) (x,16 * val k)"),
+            format!("{sizes} /\\ nonoverlapping (x,64) (z,8 * val k)"),
             format!("{sizes} /\\ nonoverlapping (t,8 * MAX (val k) 2) (z,8 * val k)"),
             "nonoverlapping (t,8 * val k) (z,8 * val k)".to_owned(),
         ];
@@ -2004,7 +2025,7 @@ mod tests {
             is_correct: true,
             is_safe: true,
             theorems: Vec::new(),
-            regions: crate::regions::Regions::default(),
+            regions: Regions::default(),
             arguments: vec![names.clone()],
             alignments: Vec::new(),
             lengths: vec![length],

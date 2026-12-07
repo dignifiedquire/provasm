@@ -3,6 +3,35 @@
 use super::raw;
 use crate::Adx;
 
+/// Extended Montgomery reduce in 8-digit blocks, results in input-output buffer.
+///
+/// ```text
+/// Inputs z[2*k], m[k], w; outputs function return (extra result bit) and z[2*k]
+///
+/// Functionally equivalent to bignum_emontredc (see that file for more detail).
+/// But in general assumes that the input k is a multiple of 8.
+/// ```
+///
+/// Calls [`raw::bignum_emontredc_8n`]. The argument types guarantee the lengths and alignments it requires.
+/// No condition on values is checked. The theorem states the result only if these
+/// hold, in its notation:
+///
+/// - `(n * val w + 1 == 0) (mod (2 EXP 64))`
+///
+/// Proof: theorem `BIGNUM_EMONTREDC_8N_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
+///
+/// Fails to compile unless `K.is_multiple_of(8)`.
+#[must_use]
+pub fn bignum_emontredc_8n<const K: usize>(z: &mut [[u64; K]; 2], m: &[u64; K], w: u64, _cpu: Adx) -> u64 {
+    const { assert!(K.is_multiple_of(8)) };
+    #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
+    let k = K as u64;
+    // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
+    // `_cpu` shows that the CPU has ADX and BMI2.
+    unsafe { raw::bignum_emontredc_8n(k, z.as_flattened_mut().as_mut_ptr(), m.as_ptr(), w) }
+}
+
 /// Multiply z := x \* y.
 ///
 /// ```text

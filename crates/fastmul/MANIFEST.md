@@ -33,7 +33,7 @@ Columns:
 
 | Architecture | Routine | Origin | Functional proof | Timing and bounds proof | Variable time | Bytes | Notice | Rust function | CPU | Assurance |
 |---|---|---|---|---|---|---|---|---|---|---|
-| aarch64 | `bignum_emontredc_8n` | s2n-bignum | yes | yes | no | 3468 listed | no | raw |  | HOL Light theorem `BIGNUM_EMONTREDC_8N_SUBROUTINE_CORRECT` |
+| aarch64 | `bignum_emontredc_8n` | s2n-bignum | yes | yes | no | 3468 listed | no | safe |  | HOL Light theorem `BIGNUM_EMONTREDC_8N_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_emontredc_8n_cdiff` | s2n-bignum | yes | no | no | from the object file | yes | raw |  | HOL Light theorem `BIGNUM_EMONTREDC_8N_CDIFF_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_kmul_16_32` | s2n-bignum | yes | yes | no | 2932 listed | no | safe |  | HOL Light theorem `BIGNUM_KMUL_16_32_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_kmul_32_64` | s2n-bignum | yes | yes | no | 4816 listed | no | safe |  | HOL Light theorem `BIGNUM_KMUL_32_64_SUBROUTINE_CORRECT` |
@@ -51,7 +51,7 @@ Columns:
 | aarch64 | `bignum_sqr_6_12_alt` | s2n-bignum | yes | no | no | 408 listed | no | safe |  | HOL Light theorem `BIGNUM_SQR_6_12_ALT_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_sqr_8_16` | s2n-bignum | yes | no | no | 1476 listed | no | safe |  | HOL Light theorem `BIGNUM_SQR_8_16_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_sqr_8_16_alt` | s2n-bignum | yes | no | no | 700 listed | no | safe |  | HOL Light theorem `BIGNUM_SQR_8_16_ALT_SUBROUTINE_CORRECT` |
-| x86_64 | `bignum_emontredc_8n` | s2n-bignum | yes | no | no | 2870 listed | no | raw | Adx | HOL Light theorem `BIGNUM_EMONTREDC_8N_SUBROUTINE_CORRECT` |
+| x86_64 | `bignum_emontredc_8n` | s2n-bignum | yes | no | no | 2870 listed | no | safe | Adx | HOL Light theorem `BIGNUM_EMONTREDC_8N_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_kmul_16_32` | s2n-bignum | yes | no | no | 5172 listed | no | safe | Adx | HOL Light theorem `BIGNUM_KMUL_16_32_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_kmul_32_64` | s2n-bignum | yes | no | no | 8759 listed | no | safe | Adx | HOL Light theorem `BIGNUM_KMUL_32_64_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_ksqr_16_32` | s2n-bignum | yes | no | no | 3462 listed | no | safe | Adx | HOL Light theorem `BIGNUM_KSQR_16_32_SUBROUTINE_CORRECT` |

@@ -60,7 +60,7 @@ Columns:
 | aarch64 | `bignum_digit` | s2n-bignum | yes | no | no | 44 listed | no | safe |  | HOL Light theorem `BIGNUM_DIGIT_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_digitsize` | s2n-bignum | yes | no | no | 44 listed | no | safe |  | HOL Light theorem `BIGNUM_DIGITSIZE_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_divmod10` | s2n-bignum | yes | no | no | 76 listed | no | safe |  | HOL Light theorem `BIGNUM_DIVMOD10_SUBROUTINE_CORRECT` |
-| aarch64 | `bignum_emontredc` | s2n-bignum | yes | no | no | 144 listed | no | raw |  | HOL Light theorem `BIGNUM_EMONTREDC_SUBROUTINE_CORRECT` |
+| aarch64 | `bignum_emontredc` | s2n-bignum | yes | no | no | 144 listed | no | safe |  | HOL Light theorem `BIGNUM_EMONTREDC_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_eq` | s2n-bignum | yes | no | no | 96 listed | no | safe |  | HOL Light theorem `BIGNUM_EQ_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_even` | s2n-bignum | yes | no | no | 20 listed | no | safe |  | HOL Light theorem `BIGNUM_EVEN_SUBROUTINE_CORRECT` |
 | aarch64 | `bignum_ge` | s2n-bignum | yes | yes | no | 136 listed | no | safe |  | HOL Light theorem `BIGNUM_GE_SUBROUTINE_CORRECT` |
@@ -131,7 +131,7 @@ Columns:
 | x86_64 | `bignum_digit` | s2n-bignum | yes | no | no | 35 listed | no | safe |  | HOL Light theorem `BIGNUM_DIGIT_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_digitsize` | s2n-bignum | yes | no | no | 35 listed | no | safe |  | HOL Light theorem `BIGNUM_DIGITSIZE_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_divmod10` | s2n-bignum | yes | no | no | 86 listed | no | safe |  | HOL Light theorem `BIGNUM_DIVMOD10_SUBROUTINE_CORRECT` |
-| x86_64 | `bignum_emontredc` | s2n-bignum | yes | no | no | 152 listed | no | raw |  | HOL Light theorem `BIGNUM_EMONTREDC_SUBROUTINE_CORRECT` |
+| x86_64 | `bignum_emontredc` | s2n-bignum | yes | no | no | 152 listed | no | safe |  | HOL Light theorem `BIGNUM_EMONTREDC_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_eq` | s2n-bignum | yes | no | no | 71 listed | no | safe |  | HOL Light theorem `BIGNUM_EQ_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_even` | s2n-bignum | yes | no | no | 22 listed | no | safe |  | HOL Light theorem `BIGNUM_EVEN_SUBROUTINE_CORRECT` |
 | x86_64 | `bignum_ge` | s2n-bignum | yes | no | no | 112 listed | no | safe |  | HOL Light theorem `BIGNUM_GE_SUBROUTINE_CORRECT` |

@@ -420,6 +420,26 @@ mod aarch64 {
         }
     }
 
+    fn check_bignum_emontredc<const K: usize>(edge: Edge, bytes: &[u8], scalars: [u64; 1]) {
+        let mut z = Placed::<[[u64; K]; 2]>::new(edge, bytes, 0);
+        let m = Placed::<[u64; K]>::new(edge, bytes, 1);
+        let _ = bignum_emontredc(&mut z, &m, scalars[0]);
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(CASES))]
+        #[test]
+        fn bignum_emontredc_stays_in_its_arguments(bytes in pattern(), scalars in scalars::<1>()) {
+            for edge in [Edge::Start, Edge::End] {
+                check_bignum_emontredc::<0>(edge, &bytes, scalars);
+                check_bignum_emontredc::<1>(edge, &bytes, scalars);
+                check_bignum_emontredc::<2>(edge, &bytes, scalars);
+                check_bignum_emontredc::<5>(edge, &bytes, scalars);
+                check_bignum_emontredc::<9>(edge, &bytes, scalars);
+            }
+        }
+    }
+
     fn check_bignum_eq<const M: usize, const N: usize>(edge: Edge, bytes: &[u8]) {
         let x = Placed::<[u64; M]>::new(edge, bytes, 0);
         let y = Placed::<[u64; N]>::new(edge, bytes, 1);
@@ -1547,6 +1567,26 @@ mod x86_64 {
                 check_bignum_divmod10::<2>(edge, &bytes);
                 check_bignum_divmod10::<5>(edge, &bytes);
                 check_bignum_divmod10::<9>(edge, &bytes);
+            }
+        }
+    }
+
+    fn check_bignum_emontredc<const K: usize>(edge: Edge, bytes: &[u8], scalars: [u64; 1]) {
+        let mut z = Placed::<[[u64; K]; 2]>::new(edge, bytes, 0);
+        let m = Placed::<[u64; K]>::new(edge, bytes, 1);
+        let _ = bignum_emontredc(&mut z, &m, scalars[0]);
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(CASES))]
+        #[test]
+        fn bignum_emontredc_stays_in_its_arguments(bytes in pattern(), scalars in scalars::<1>()) {
+            for edge in [Edge::Start, Edge::End] {
+                check_bignum_emontredc::<0>(edge, &bytes, scalars);
+                check_bignum_emontredc::<1>(edge, &bytes, scalars);
+                check_bignum_emontredc::<2>(edge, &bytes, scalars);
+                check_bignum_emontredc::<5>(edge, &bytes, scalars);
+                check_bignum_emontredc::<9>(edge, &bytes, scalars);
             }
         }
     }

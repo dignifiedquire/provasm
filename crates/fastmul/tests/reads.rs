@@ -8,9 +8,29 @@
 mod aarch64 {
     use proptest::prelude::*;
     use provasm_fastmul::aarch64::*;
-    use provasm_test_support::{Edge, Placed, pattern};
+    use provasm_test_support::{Edge, Placed, pattern, scalars};
 
     const CASES: u32 = 32;
+
+    fn check_bignum_emontredc_8n<const K: usize>(edge: Edge, bytes: &[u8], scalars: [u64; 1]) {
+        let mut z = Placed::<[[u64; K]; 2]>::new(edge, bytes, 0);
+        let m = Placed::<[u64; K]>::new(edge, bytes, 1);
+        let _ = bignum_emontredc_8n(&mut z, &m, scalars[0]);
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(CASES))]
+        #[test]
+        fn bignum_emontredc_8n_stays_in_its_arguments(bytes in pattern(), scalars in scalars::<1>()) {
+            for edge in [Edge::Start, Edge::End] {
+                check_bignum_emontredc_8n::<0>(edge, &bytes, scalars);
+                check_bignum_emontredc_8n::<8>(edge, &bytes, scalars);
+                check_bignum_emontredc_8n::<16>(edge, &bytes, scalars);
+                check_bignum_emontredc_8n::<40>(edge, &bytes, scalars);
+                check_bignum_emontredc_8n::<72>(edge, &bytes, scalars);
+            }
+        }
+    }
 
     fn check_bignum_kmul_16_32(edge: Edge, bytes: &[u8]) {
         let mut z = Placed::<[u64; 32]>::new(edge, bytes, 0);
@@ -286,9 +306,30 @@ mod aarch64 {
 mod x86_64 {
     use proptest::prelude::*;
     use provasm_fastmul::{x86_64::*, Adx};
-    use provasm_test_support::{Edge, Placed, pattern};
+    use provasm_test_support::{Edge, Placed, pattern, scalars};
 
     const CASES: u32 = 32;
+
+    fn check_bignum_emontredc_8n<const K: usize>(edge: Edge, bytes: &[u8], scalars: [u64; 1]) {
+        let mut z = Placed::<[[u64; K]; 2]>::new(edge, bytes, 0);
+        let m = Placed::<[u64; K]>::new(edge, bytes, 1);
+        let cpu = Adx::detect().expect("the CPU runs the routines under test");
+        let _ = bignum_emontredc_8n(&mut z, &m, scalars[0], cpu);
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(CASES))]
+        #[test]
+        fn bignum_emontredc_8n_stays_in_its_arguments(bytes in pattern(), scalars in scalars::<1>()) {
+            for edge in [Edge::Start, Edge::End] {
+                check_bignum_emontredc_8n::<0>(edge, &bytes, scalars);
+                check_bignum_emontredc_8n::<8>(edge, &bytes, scalars);
+                check_bignum_emontredc_8n::<16>(edge, &bytes, scalars);
+                check_bignum_emontredc_8n::<40>(edge, &bytes, scalars);
+                check_bignum_emontredc_8n::<72>(edge, &bytes, scalars);
+            }
+        }
+    }
 
     fn check_bignum_kmul_16_32(edge: Edge, bytes: &[u8]) {
         let mut z = Placed::<[u64; 32]>::new(edge, bytes, 0);
