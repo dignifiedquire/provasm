@@ -108,31 +108,31 @@ impl Regions {
             let text: Vec<&str> = hypothesis.split_whitespace().collect();
             let text = text.join(" ");
             if hypothesis.contains("nonoverlapping") {
-                match pairs(hypothesis) {
-                    Some((pairs, is_same_allowed)) => {
-                        let both = pairs
-                            .into_iter()
-                            .filter(|(a, b)| is_argument(a) && is_argument(b));
-                        if is_same_allowed {
-                            self.same_or_disjoint.extend(both);
-                        } else {
-                            self.disjoint.extend(both);
-                        }
+                if let Some((pairs, is_same_allowed)) = pairs(hypothesis) {
+                    let both = pairs
+                        .into_iter()
+                        .filter(|(a, b)| is_argument(a) && is_argument(b));
+                    if is_same_allowed {
+                        self.same_or_disjoint.extend(both);
+                    } else {
+                        self.disjoint.extend(both);
                     }
-                    None => self.other.push(text),
+                    continue;
                 }
             } else if let Some(bound) = bound(hypothesis).filter(|b| is_argument(&b.length)) {
-                self.bounds.push(bound);
-            } else {
+                if !self.bounds.contains(&bound) {
+                    self.bounds.push(bound);
+                }
+                continue;
+            }
+            if !self.other.contains(&text) {
                 self.other.push(text);
             }
         }
-        self.bounds.dedup();
         for pairs in [&mut self.disjoint, &mut self.same_or_disjoint] {
             pairs.sort();
             pairs.dedup();
         }
-        self.other.dedup();
     }
 }
 
@@ -716,6 +716,25 @@ mod tests {
               (MAYCHANGE [PC])";
         let expected = ["a < p_256", "represents P1 t1 /\\ (P1 = P2 ==> P2 = NONE)"];
         assert_eq!(read(statement, &["z", "x"]).results, expected);
+    }
+
+    #[test]
+    fn hypotheses_two_statements_share_are_listed_once() {
+        let statement = Statement::parse(
+            "!z idx height width. val idx < val height /\\ 8 * val width < 2 EXP 64 /\\
+            val height < 2 EXP 32 /\\ 2 <= val width
+            ==> ensures arm (\\s. C_ARGUMENTS [z; idx; height; width] s)",
+        )
+        .expect("the statement parses");
+        let arguments = ["z", "idx", "height", "width"].map(str::to_owned);
+        let mut regions = Regions::default();
+        regions.read(&statement, &arguments);
+        regions.read(&statement, &arguments);
+        assert_eq!(
+            regions.other,
+            ["val idx < val height", "8 * val width < 2 EXP 64"]
+        );
+        assert_eq!(regions.bounds.len(), 2);
     }
 
     #[test]

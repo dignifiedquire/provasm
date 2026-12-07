@@ -59,8 +59,6 @@
 /// - `table` must be valid for reads of the bytes the theorem gives as `len`.
 /// - `blocksize` must be at least 2.
 /// - `blocksize` must be at most 31.
-/// - `blocksize` must be at least 2.
-/// - `blocksize` must be at most 31.
 ///
 /// Proof: theorem `P256_SCALARMULBASE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

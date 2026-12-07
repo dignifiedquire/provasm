@@ -39,8 +39,6 @@
 /// - `table` and `z` must not overlap.
 /// - The theorem also assumes `8 * val width < 2 EXP 64`.
 /// - The theorem also assumes `val idx < val height`.
-/// - The theorem also assumes `8 * val width < 2 EXP 64`.
-/// - The theorem also assumes `val idx < val height`.
 ///
 /// Proof: theorem `BIGNUM_COPY_ROW_FROM_TABLE_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]
