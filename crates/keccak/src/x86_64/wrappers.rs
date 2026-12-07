@@ -24,6 +24,7 @@ use crate::Avx2;
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn sha3_keccak4_f1600(a: &mut [u64; 100], cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::ROUND_CONSTANTS` holds the constants.
@@ -53,6 +54,7 @@ pub fn sha3_keccak4_f1600(a: &mut [u64; 100], cpu: Avx2) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `SHA3_KECCAK4_F1600_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn sha3_keccak4_f1600_alt(a: &mut [u64; 100], cpu: Avx2) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::ROUND_CONSTANTS` holds the constants.

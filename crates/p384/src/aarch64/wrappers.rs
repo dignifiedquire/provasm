@@ -15,6 +15,7 @@ use super::raw;
 /// - `m < p_384 /\ n < p_384`
 ///
 /// Proof: theorem `BIGNUM_ADD_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_add_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_add_p384(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -37,6 +38,7 @@ pub fn bignum_add_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_BIGENDIAN_6_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_bigendian_6(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_bigendian_6(z.as_mut_ptr(), x.as_ptr()) }
@@ -59,6 +61,7 @@ pub fn bignum_bigendian_6(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_FROMBEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_frombebytes_6(z: &mut [u64; 6], x: &[u8; 48]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_frombebytes_6(z.as_mut_ptr(), x.as_ptr()) }
@@ -81,6 +84,7 @@ pub fn bignum_frombebytes_6(z: &mut [u64; 6], x: &[u8; 48]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOBEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_tobebytes_6(z: &mut [u8; 48], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tobebytes_6(z.as_mut_ptr(), x.as_ptr()) }
@@ -99,6 +103,7 @@ pub fn bignum_tobebytes_6(z: &mut [u8; 48], x: &[u64; 6]) {
 /// - `a < p_384`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_cmul_p384(z: &mut [u64; 6], c: u64, x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmul_p384(z.as_mut_ptr(), c, x.as_ptr()) }
@@ -117,6 +122,7 @@ pub fn bignum_cmul_p384(z: &mut [u64; 6], c: u64, x: &[u64; 6]) {
 /// - `a < p_384`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_cmul_p384_alt(z: &mut [u64; 6], c: u64, x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmul_p384_alt(z.as_mut_ptr(), c, x.as_ptr()) }
@@ -135,6 +141,7 @@ pub fn bignum_cmul_p384_alt(z: &mut [u64; 6], c: u64, x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DEAMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_deamont_p384(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_deamont_p384(z.as_mut_ptr(), x.as_ptr()) }
@@ -153,6 +160,7 @@ pub fn bignum_deamont_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DEAMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_deamont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_deamont_p384_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -174,6 +182,7 @@ pub fn bignum_deamont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
 /// - `a < p_384`
 ///
 /// Proof: theorem `BIGNUM_DEMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_demont_p384(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_demont_p384(z.as_mut_ptr(), x.as_ptr()) }
@@ -195,6 +204,7 @@ pub fn bignum_demont_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// - `a < p_384`
 ///
 /// Proof: theorem `BIGNUM_DEMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_demont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_demont_p384_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -213,6 +223,7 @@ pub fn bignum_demont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
 /// - `n < p_384`
 ///
 /// Proof: theorem `BIGNUM_DOUBLE_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_double_p384(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_double_p384(z.as_mut_ptr(), x.as_ptr()) }
@@ -231,6 +242,7 @@ pub fn bignum_double_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// - `n < p_384`
 ///
 /// Proof: theorem `BIGNUM_HALF_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_half_p384(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_half_p384(z.as_mut_ptr(), x.as_ptr()) }
@@ -252,6 +264,7 @@ pub fn bignum_half_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_INV_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_inv_p384(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_inv_p384(z.as_mut_ptr(), x.as_ptr()) }
@@ -274,6 +287,7 @@ pub fn bignum_inv_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_LITTLEENDIAN_6_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_littleendian_6(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_littleendian_6(z.as_mut_ptr(), x.as_ptr()) }
@@ -296,6 +310,7 @@ pub fn bignum_littleendian_6(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_FROMLEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_fromlebytes_6(z: &mut [u64; 6], x: &[u8; 48]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_fromlebytes_6(z.as_mut_ptr(), x.as_ptr()) }
@@ -318,6 +333,7 @@ pub fn bignum_fromlebytes_6(z: &mut [u64; 6], x: &[u8; 48]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOLEBYTES_6_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_tolebytes_6(z: &mut [u8; 48], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tolebytes_6(z.as_mut_ptr(), x.as_ptr()) }
@@ -335,6 +351,7 @@ pub fn bignum_tolebytes_6(z: &mut [u8; 48], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_n384<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -354,6 +371,7 @@ pub fn bignum_mod_n384<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_n384_alt<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -373,6 +391,7 @@ pub fn bignum_mod_n384_alt<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N384_6_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_n384_6(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_n384_6(z.as_mut_ptr(), x.as_ptr()) }
@@ -388,6 +407,7 @@ pub fn bignum_mod_n384_6(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_p384<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -405,6 +425,7 @@ pub fn bignum_mod_p384<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_p384_alt<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -422,6 +443,7 @@ pub fn bignum_mod_p384_alt<const K: usize>(z: &mut [u64; 6], x: &[u64; K]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_P384_6_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_p384_6(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_p384_6(z.as_mut_ptr(), x.as_ptr()) }
@@ -448,6 +470,7 @@ pub fn bignum_mod_p384_6(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MONTINV_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_montinv_p384(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montinv_p384(z.as_mut_ptr(), x.as_ptr()) }
@@ -470,6 +493,7 @@ pub fn bignum_montinv_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// - `a * b <= 2 EXP 384 * p_384`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_montmul_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montmul_p384(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -492,6 +516,7 @@ pub fn bignum_montmul_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
 /// - `a * b <= 2 EXP 384 * p_384`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_montmul_p384_alt(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montmul_p384_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -513,6 +538,7 @@ pub fn bignum_montmul_p384_alt(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
 /// - `a EXP 2 <= 2 EXP 384 * p_384`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_montsqr_p384(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montsqr_p384(z.as_mut_ptr(), x.as_ptr()) }
@@ -534,6 +560,7 @@ pub fn bignum_montsqr_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// - `a EXP 2 <= 2 EXP 384 * p_384`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_P384_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_montsqr_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montsqr_p384_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -551,6 +578,7 @@ pub fn bignum_montsqr_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUX_6_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mux_6(p: u64, z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mux_6(p, z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -569,6 +597,7 @@ pub fn bignum_mux_6(p: u64, z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
 /// - `n <= p_384`
 ///
 /// Proof: theorem `BIGNUM_NEG_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_neg_p384(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_neg_p384(z.as_mut_ptr(), x.as_ptr()) }
@@ -584,6 +613,7 @@ pub fn bignum_neg_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_NONZERO_6_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 #[must_use]
 pub fn bignum_nonzero_6(x: &[u64; 6]) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
@@ -603,6 +633,7 @@ pub fn bignum_nonzero_6(x: &[u64; 6]) -> u64 {
 /// - `n < p_384`
 ///
 /// Proof: theorem `BIGNUM_OPTNEG_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_optneg_p384(z: &mut [u64; 6], p: u64, x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_optneg_p384(z.as_mut_ptr(), p, x.as_ptr()) }
@@ -621,6 +652,7 @@ pub fn bignum_optneg_p384(z: &mut [u64; 6], p: u64, x: &[u64; 6]) {
 /// - `m < p_384 /\ n < p_384`
 ///
 /// Proof: theorem `BIGNUM_SUB_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_sub_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sub_p384(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -636,6 +668,7 @@ pub fn bignum_sub_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_tomont_p384(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tomont_p384(z.as_mut_ptr(), x.as_ptr()) }
@@ -651,6 +684,7 @@ pub fn bignum_tomont_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOMONT_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_tomont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tomont_p384_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -669,6 +703,7 @@ pub fn bignum_tomont_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_triple_p384(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_triple_p384(z.as_mut_ptr(), x.as_ptr()) }
@@ -687,6 +722,7 @@ pub fn bignum_triple_p384(z: &mut [u64; 6], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_P384_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_triple_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_triple_p384_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -709,6 +745,7 @@ pub fn bignum_triple_p384_alt(z: &mut [u64; 6], x: &[u64; 6]) {
 /// - `represents_p384 P1 t1 /\ represents_p384 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `P384_MONTJADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p384_montjadd(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 18]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjadd(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
@@ -731,6 +768,7 @@ pub fn p384_montjadd(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 18]) {
 /// - `represents_p384 P1 t1 /\ represents_p384 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `P384_MONTJADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p384_montjadd_alt(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 18]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
@@ -753,6 +791,7 @@ pub fn p384_montjadd_alt(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 18]) {
 /// - `represents_p384 P t1`
 ///
 /// Proof: theorem `P384_MONTJDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p384_montjdouble(p3: &mut [u64; 18], p1: &[u64; 18]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjdouble(p3.as_mut_ptr(), p1.as_ptr()) }
@@ -775,6 +814,7 @@ pub fn p384_montjdouble(p3: &mut [u64; 18], p1: &[u64; 18]) {
 /// - `represents_p384 P t1`
 ///
 /// Proof: theorem `P384_MONTJDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p384_montjdouble_alt(p3: &mut [u64; 18], p1: &[u64; 18]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjdouble_alt(p3.as_mut_ptr(), p1.as_ptr()) }
@@ -799,6 +839,7 @@ pub fn p384_montjdouble_alt(p3: &mut [u64; 18], p1: &[u64; 18]) {
 /// - `represents_p384 P1 t1 /\ represents2_p384 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `P384_MONTJMIXADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn p384_montjmixadd(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 12]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjmixadd(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
@@ -823,6 +864,7 @@ pub fn p384_montjmixadd(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 12]) {
 /// - `represents_p384 P1 t1 /\ represents2_p384 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `P384_MONTJMIXADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn p384_montjmixadd_alt(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 12]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjmixadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
@@ -854,6 +896,7 @@ pub fn p384_montjmixadd_alt(p3: &mut [u64; 18], p1: &[u64; 18], p2: &[u64; 12]) 
 /// - `P IN group_carrier p384_group /\ represents_p384 P xyz`
 ///
 /// Proof: theorem `P384_MONTJSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p384_montjscalarmul(res: &mut [u64; 18], scalar: &[u64; 6], point: &[u64; 18]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjscalarmul(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
@@ -885,6 +928,7 @@ pub fn p384_montjscalarmul(res: &mut [u64; 18], scalar: &[u64; 6], point: &[u64;
 /// - `P IN group_carrier p384_group /\ represents_p384 P xyz`
 ///
 /// Proof: theorem `P384_MONTJSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p384_montjscalarmul_alt(res: &mut [u64; 18], scalar: &[u64; 6], point: &[u64; 18]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p384_montjscalarmul_alt(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }

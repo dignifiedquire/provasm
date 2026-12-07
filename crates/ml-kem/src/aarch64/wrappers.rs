@@ -32,6 +32,7 @@ use super::{raw, tables};
 /// - `(forall i. i < 256 ==> abs(ival(x0 i)) <= &2 pow 12 /\ abs(ival(x1 i)) <= &2 pow 12)`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mlkem_basemul_k2(r: &mut [i16; 256], a: &[i16; 512], b: &[i16; 512], bt: &[i16; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mlkem_basemul_k2(r.as_mut_ptr(), a.as_ptr(), b.as_ptr(), bt.as_ptr()) }
@@ -67,6 +68,7 @@ pub fn mlkem_basemul_k2(r: &mut [i16; 256], a: &[i16; 512], b: &[i16; 512], bt: 
 /// - `(forall i. i < 256 ==> abs(ival(x0 i)) <= &2 pow 12 /\ abs(ival(x1 i)) <= &2 pow 12 /\ abs(ival(x2 i)) <= &2 pow 12)`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K3_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mlkem_basemul_k3(r: &mut [i16; 256], a: &[i16; 768], b: &[i16; 768], bt: &[i16; 384]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mlkem_basemul_k3(r.as_mut_ptr(), a.as_ptr(), b.as_ptr(), bt.as_ptr()) }
@@ -102,6 +104,7 @@ pub fn mlkem_basemul_k3(r: &mut [i16; 256], a: &[i16; 768], b: &[i16; 768], bt: 
 /// - `(forall i. i < 256 ==> abs(ival(x0 i)) <= &2 pow 12 /\ abs(ival(x1 i)) <= &2 pow 12 /\ abs(ival(x2 i)) <= &2 pow 12 /\ abs(ival(x3 i)) <= &2 pow 12)`
 ///
 /// Proof: theorem `MLKEM_BASEMUL_K4_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mlkem_basemul_k4(r: &mut [i16; 256], a: &[i16; 1024], b: &[i16; 1024], bt: &[i16; 512]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mlkem_basemul_k4(r.as_mut_ptr(), a.as_ptr(), b.as_ptr(), bt.as_ptr()) }
@@ -126,6 +129,7 @@ pub fn mlkem_basemul_k4(r: &mut [i16; 256], a: &[i16; 1024], b: &[i16; 1024], bt
 /// - `zetas_01234 = MAP iword intt_zetas_layer01234 /\ zetas_56 = MAP iword intt_zetas_layer56`
 ///
 /// Proof: theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mlkem_intt(a: &mut [i16; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::INTT_ZETAS_LAYER01234` holds the constants.
@@ -159,6 +163,7 @@ pub fn mlkem_intt(a: &mut [i16; 256]) {
 /// - `// Odd coefficients have been multiplied with // respective root of unity forall i. i < 128`
 ///
 /// Proof: theorem `MLKEM_MULCACHE_COMPUTE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mlkem_mulcache_compute(x: &mut [i16; 128], a: &[i16; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::MULCACHE_ZETAS` holds the constants.
@@ -184,6 +189,7 @@ pub fn mlkem_mulcache_compute(x: &mut [i16; 128], a: &[i16; 256]) {
 /// - `zetas_01234 = MAP iword ntt_zetas_layer01234 /\ zetas_56 = MAP iword ntt_zetas_layer56 /\ (forall i. i < 256 ==> abs(ival(x i)) <= &8191)`
 ///
 /// Proof: theorem `MLKEM_NTT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mlkem_ntt(a: &mut [i16; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::NTT_ZETAS_LAYER01234` holds the constants.
@@ -206,6 +212,7 @@ pub fn mlkem_ntt(a: &mut [i16; 256]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mlkem_reduce(a: &mut [i16; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mlkem_reduce(a.as_mut_ptr()) }
@@ -235,6 +242,7 @@ pub fn mlkem_reduce(a: &mut [i16; 256]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLKEM_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 ///
 /// Fails to compile unless `N.is_multiple_of(24)`.
 #[must_use]
@@ -266,6 +274,7 @@ pub fn mlkem_rej_uniform_variable_time<const N: usize>(r: &mut [i16; 256], buf: 
 /// - `LENGTH l = 256`
 ///
 /// Proof: theorem `MLKEM_TOBYTES_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mlkem_tobytes(r: &mut [u8; 384], a: &[i16; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mlkem_tobytes(r.as_mut_ptr(), a.as_ptr()) }
@@ -290,6 +299,7 @@ pub fn mlkem_tobytes(r: &mut [u8; 384], a: &[i16; 256]) {
 /// - `// poly_tomont takes one argument, the base pointer C_ARGUMENTS [ptr] s`
 ///
 /// Proof: theorem `MLKEM_TOMONT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mlkem_tomont(a: &mut [i16; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mlkem_tomont(a.as_mut_ptr()) }

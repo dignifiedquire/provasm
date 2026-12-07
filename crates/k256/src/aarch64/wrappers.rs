@@ -15,6 +15,7 @@ use super::raw;
 /// - `m < p_256k1 /\ n < p_256k1`
 ///
 /// Proof: theorem `BIGNUM_ADD_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_add_p256k1(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_add_p256k1(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -33,6 +34,7 @@ pub fn bignum_add_p256k1(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// - `a < p_256k1`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_cmul_p256k1(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmul_p256k1(z.as_mut_ptr(), c, x.as_ptr()) }
@@ -51,6 +53,7 @@ pub fn bignum_cmul_p256k1(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
 /// - `a < p_256k1`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_cmul_p256k1_alt(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmul_p256k1_alt(z.as_mut_ptr(), c, x.as_ptr()) }
@@ -69,6 +72,7 @@ pub fn bignum_cmul_p256k1_alt(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DEAMONT_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_deamont_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_deamont_p256k1(z.as_mut_ptr(), x.as_ptr()) }
@@ -90,6 +94,7 @@ pub fn bignum_deamont_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `a < p_256k1`
 ///
 /// Proof: theorem `BIGNUM_DEMONT_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_demont_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_demont_p256k1(z.as_mut_ptr(), x.as_ptr()) }
@@ -108,6 +113,7 @@ pub fn bignum_demont_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `n < p_256k1`
 ///
 /// Proof: theorem `BIGNUM_DOUBLE_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_double_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_double_p256k1(z.as_mut_ptr(), x.as_ptr()) }
@@ -126,6 +132,7 @@ pub fn bignum_double_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `n < p_256k1`
 ///
 /// Proof: theorem `BIGNUM_HALF_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_half_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_half_p256k1(z.as_mut_ptr(), x.as_ptr()) }
@@ -143,6 +150,7 @@ pub fn bignum_half_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_n256k1<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -162,6 +170,7 @@ pub fn bignum_mod_n256k1<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N256K1_4_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_n256k1_4(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_n256k1_4(z.as_mut_ptr(), x.as_ptr()) }
@@ -177,6 +186,7 @@ pub fn bignum_mod_n256k1_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_p256k1<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -194,6 +204,7 @@ pub fn bignum_mod_p256k1<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_P256K1_4_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_p256k1_4(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_p256k1_4(z.as_mut_ptr(), x.as_ptr()) }
@@ -216,6 +227,7 @@ pub fn bignum_mod_p256k1_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `a * b <= 2 EXP 256 * p_256k1`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montmul_p256k1(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montmul_p256k1(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -238,6 +250,7 @@ pub fn bignum_montmul_p256k1(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// - `a * b <= 2 EXP 256 * p_256k1`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_P256K1_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montmul_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montmul_p256k1_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -259,6 +272,7 @@ pub fn bignum_montmul_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// - `a EXP 2 <= 2 EXP 256 * p_256k1`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montsqr_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montsqr_p256k1(z.as_mut_ptr(), x.as_ptr()) }
@@ -280,6 +294,7 @@ pub fn bignum_montsqr_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `a EXP 2 <= 2 EXP 256 * p_256k1`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_P256K1_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montsqr_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montsqr_p256k1_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -295,6 +310,7 @@ pub fn bignum_montsqr_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mul_p256k1(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul_p256k1(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -310,6 +326,7 @@ pub fn bignum_mul_p256k1(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_P256K1_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mul_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul_p256k1_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -328,6 +345,7 @@ pub fn bignum_mul_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// - `n <= p_256k1`
 ///
 /// Proof: theorem `BIGNUM_NEG_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_neg_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_neg_p256k1(z.as_mut_ptr(), x.as_ptr()) }
@@ -346,6 +364,7 @@ pub fn bignum_neg_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `n < p_256k1`
 ///
 /// Proof: theorem `BIGNUM_OPTNEG_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_optneg_p256k1(z: &mut [u64; 4], p: u64, x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_optneg_p256k1(z.as_mut_ptr(), p, x.as_ptr()) }
@@ -361,6 +380,7 @@ pub fn bignum_optneg_p256k1(z: &mut [u64; 4], p: u64, x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_sqr_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr_p256k1(z.as_mut_ptr(), x.as_ptr()) }
@@ -376,6 +396,7 @@ pub fn bignum_sqr_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_P256K1_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_sqr_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr_p256k1_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -394,6 +415,7 @@ pub fn bignum_sqr_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `m < p_256k1 /\ n < p_256k1`
 ///
 /// Proof: theorem `BIGNUM_SUB_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_sub_p256k1(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sub_p256k1(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -409,6 +431,7 @@ pub fn bignum_sub_p256k1(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOMONT_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_tomont_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tomont_p256k1(z.as_mut_ptr(), x.as_ptr()) }
@@ -424,6 +447,7 @@ pub fn bignum_tomont_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOMONT_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_tomont_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tomont_p256k1_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -442,6 +466,7 @@ pub fn bignum_tomont_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_triple_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_triple_p256k1(z.as_mut_ptr(), x.as_ptr()) }
@@ -460,6 +485,7 @@ pub fn bignum_triple_p256k1(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_P256K1_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_triple_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_triple_p256k1_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -485,6 +511,7 @@ pub fn bignum_triple_p256k1_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `represents_p256k1 P1 t1 /\ represents_p256k1 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `SECP256K1_JADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn secp256k1_jadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::secp256k1_jadd(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
@@ -510,6 +537,7 @@ pub fn secp256k1_jadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12]) {
 /// - `represents_p256k1 P1 t1 /\ represents_p256k1 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `SECP256K1_JADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn secp256k1_jadd_alt(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::secp256k1_jadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
@@ -533,6 +561,7 @@ pub fn secp256k1_jadd_alt(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12]) {
 /// - `represents_p256k1 P t1`
 ///
 /// Proof: theorem `SECP256K1_JDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn secp256k1_jdouble(p3: &mut [u64; 12], p1: &[u64; 12]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::secp256k1_jdouble(p3.as_mut_ptr(), p1.as_ptr()) }
@@ -556,6 +585,7 @@ pub fn secp256k1_jdouble(p3: &mut [u64; 12], p1: &[u64; 12]) {
 /// - `represents_p256k1 P t1`
 ///
 /// Proof: theorem `SECP256K1_JDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn secp256k1_jdouble_alt(p3: &mut [u64; 12], p1: &[u64; 12]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::secp256k1_jdouble_alt(p3.as_mut_ptr(), p1.as_ptr()) }
@@ -583,6 +613,7 @@ pub fn secp256k1_jdouble_alt(p3: &mut [u64; 12], p1: &[u64; 12]) {
 /// - `represents_p256k1 P1 t1 /\ represents2_p256k1 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `SECP256K1_JMIXADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn secp256k1_jmixadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 8]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::secp256k1_jmixadd(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
@@ -610,6 +641,7 @@ pub fn secp256k1_jmixadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 8]) {
 /// - `represents_p256k1 P1 t1 /\ represents2_p256k1 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `SECP256K1_JMIXADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn secp256k1_jmixadd_alt(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 8]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::secp256k1_jmixadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }

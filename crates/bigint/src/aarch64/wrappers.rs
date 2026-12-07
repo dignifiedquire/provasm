@@ -16,6 +16,7 @@ use super::raw;
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_ADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_add<const P: usize, const M: usize, const N: usize>(z: &mut [u64; P], x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -44,6 +45,7 @@ pub fn bignum_add<const P: usize, const M: usize, const N: usize>(z: &mut [u64; 
 /// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_AMONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_amontifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -68,6 +70,7 @@ pub fn bignum_amontifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut
 /// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_AMONTMUL_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_amontmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -92,6 +95,7 @@ pub fn bignum_amontmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64;
 /// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_AMONTSQR_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_amontsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -115,6 +119,7 @@ pub fn bignum_amontsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64;
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_BITFIELD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_bitfield<const K: usize>(x: &[u64; K], n: u64, l: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -138,6 +143,7 @@ pub fn bignum_bitfield<const K: usize>(x: &[u64; K], n: u64, l: u64) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_BITSIZE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_bitsize<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -163,6 +169,7 @@ pub fn bignum_bitsize<const K: usize>(x: &[u64; K]) -> u64 {
 /// - `~(val m = 0)`
 ///
 /// Proof: theorem `BIGNUM_CDIV_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_cdiv<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], m: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -191,6 +198,7 @@ pub fn bignum_cdiv<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N
 /// - `~(val m = 0) /\ val m divides a`
 ///
 /// Proof: theorem `BIGNUM_CDIV_EXACT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_cdiv_exact<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], m: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -212,6 +220,7 @@ pub fn bignum_cdiv_exact<const K: usize, const N: usize>(z: &mut [u64; K], x: &[
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_CLD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_cld<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -235,6 +244,7 @@ pub fn bignum_cld<const K: usize>(x: &[u64; K]) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_CLZ_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_clz<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -263,6 +273,7 @@ pub fn bignum_clz<const K: usize>(x: &[u64; K]) -> u64 {
 /// - `val n <= val p`
 ///
 /// Proof: theorem `BIGNUM_CMADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_cmadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -292,6 +303,7 @@ pub fn bignum_cmadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y:
 /// - `val n <= val p`
 ///
 /// Proof: theorem `BIGNUM_CMNEGADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_cmnegadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -317,6 +329,7 @@ pub fn bignum_cmnegadd<const K: usize, const N: usize>(z: &mut [u64; K], c: u64,
 /// - `~(val m = 0)`
 ///
 /// Proof: theorem `BIGNUM_CMOD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_cmod<const K: usize>(x: &[u64; K], m: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -347,6 +360,7 @@ pub fn bignum_cmod<const K: usize>(x: &[u64; K], m: u64) -> u64 {
 /// - `p = n`
 ///
 /// Proof: theorem `BIGNUM_CMUL_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_cmul<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -369,6 +383,7 @@ pub fn bignum_cmul<const K: usize, const N: usize>(z: &mut [u64; K], c: u64, y: 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_CTD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_ctd<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -392,6 +407,7 @@ pub fn bignum_ctd<const K: usize>(x: &[u64; K]) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_CTZ_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_ctz<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -417,6 +433,7 @@ pub fn bignum_ctz<const K: usize>(x: &[u64; K]) -> u64 {
 /// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_DEMONT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_demont<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -438,6 +455,7 @@ pub fn bignum_demont<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DIGIT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_digit<const K: usize>(x: &[u64; K], n: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -458,6 +476,7 @@ pub fn bignum_digit<const K: usize>(x: &[u64; K], n: u64) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DIGITSIZE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_digitsize<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -476,6 +495,7 @@ pub fn bignum_digitsize<const K: usize>(x: &[u64; K]) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DIVMOD10_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_divmod10<const K: usize>(z: &mut [u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -494,6 +514,7 @@ pub fn bignum_divmod10<const K: usize>(z: &mut [u64; K]) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_EQ_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_eq<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -514,6 +535,7 @@ pub fn bignum_eq<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_EVEN_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_even<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -532,6 +554,7 @@ pub fn bignum_even<const K: usize>(x: &[u64; K]) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_GE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 #[must_use]
 pub fn bignum_ge<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -552,6 +575,7 @@ pub fn bignum_ge<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_GT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_gt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -572,6 +596,7 @@ pub fn bignum_gt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_ISZERO_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_iszero<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -590,6 +615,7 @@ pub fn bignum_iszero<const K: usize>(x: &[u64; K]) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_LE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_le<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -610,6 +636,7 @@ pub fn bignum_le<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_LT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_lt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -637,6 +664,7 @@ pub fn bignum_lt<const M: usize, const N: usize>(x: &[u64; M], y: &[u64; N]) -> 
 /// - `val m + val n <= val p`
 ///
 /// Proof: theorem `BIGNUM_MADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_madd<const K: usize, const M: usize, const N: usize>(z: &mut [u64; K], x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -662,6 +690,7 @@ pub fn bignum_madd<const K: usize, const M: usize, const N: usize>(z: &mut [u64;
 /// - `a < n`
 ///
 /// Proof: theorem `BIGNUM_MODDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_moddouble<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -684,6 +713,7 @@ pub fn bignum_moddouble<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64
 /// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_MODEXP_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 ///
 /// Fails to compile unless `K < 288230376151711744`.
 pub fn bignum_modexp<const K: usize>(z: &mut [u64; K], a: &[u64; K], p: &[u64; K], m: &[u64; K], t: &mut [[u64; K]; 3]) {
@@ -713,6 +743,7 @@ pub fn bignum_modexp<const K: usize>(z: &mut [u64; K], a: &[u64; K], p: &[u64; K
 /// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_MODIFIER_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_modifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -737,6 +768,7 @@ pub fn bignum_modifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [
 /// - `coprime(a,b) /\ ODD b /\ ~(b = 1)`
 ///
 /// Proof: theorem `BIGNUM_MODINV_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 ///
 /// Fails to compile unless `K < 144115188075855872`.
 pub fn bignum_modinv<const K: usize>(z: &mut [u64; K], a: &[u64; K], b: &[u64; K], t: &mut [[u64; K]; 3]) {
@@ -760,6 +792,7 @@ pub fn bignum_modinv<const K: usize>(z: &mut [u64; K], a: &[u64; K], b: &[u64; K
 /// - `a <= n`
 ///
 /// Proof: theorem `BIGNUM_MODOPTNEG_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_modoptneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -785,6 +818,7 @@ pub fn bignum_modoptneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K], 
 /// - `ODD n`
 ///
 /// Proof: theorem `BIGNUM_MONTIFIER_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut [u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -808,6 +842,7 @@ pub fn bignum_montifier<const K: usize>(z: &mut [u64; K], m: &[u64; K], t: &mut 
 /// - `ODD n /\ a * b <= 2 EXP (64 * val k) * n`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -831,6 +866,7 @@ pub fn bignum_montmul<const K: usize>(z: &mut [u64; K], x: &[u64; K], y: &[u64; 
 /// - `ODD n /\ a EXP 2 <= 2 EXP (64 * val k) * n`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -851,6 +887,7 @@ pub fn bignum_montsqr<const K: usize>(z: &mut [u64; K], x: &[u64; K], m: &[u64; 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_mul<const K: usize, const M: usize, const N: usize>(z: &mut [u64; K], x: &[u64; M], y: &[u64; N]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -874,6 +911,7 @@ pub fn bignum_mul<const K: usize, const M: usize, const N: usize>(z: &mut [u64; 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MULADD10_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_muladd10<const K: usize>(z: &mut [u64; K], d: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -894,6 +932,7 @@ pub fn bignum_muladd10<const K: usize>(z: &mut [u64; K], d: u64) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUX_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mux<const K: usize>(p: u64, z: &mut [u64; K], x: &[u64; K], y: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -917,6 +956,7 @@ pub fn bignum_mux<const K: usize>(p: u64, z: &mut [u64; K], x: &[u64; K], y: &[u
 /// - `val i < 16`
 ///
 /// Proof: theorem `BIGNUM_MUX16_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mux16<const K: usize>(z: &mut [u64; K], xs: &[[u64; K]; 16], i: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -943,6 +983,7 @@ pub fn bignum_mux16<const K: usize>(z: &mut [u64; K], xs: &[[u64; K]; 16], i: u6
 /// - `ODD m`
 ///
 /// Proof: theorem `BIGNUM_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_negmodinv<const K: usize>(z: &mut [u64; K], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -960,6 +1001,7 @@ pub fn bignum_negmodinv<const K: usize>(z: &mut [u64; K], x: &[u64; K]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_NONZERO_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_nonzero<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -983,6 +1025,7 @@ pub fn bignum_nonzero<const K: usize>(x: &[u64; K]) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_NORMALIZE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_normalize<const K: usize>(z: &mut [u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -1001,6 +1044,7 @@ pub fn bignum_normalize<const K: usize>(z: &mut [u64; K]) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_ODD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_odd<const K: usize>(x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -1022,6 +1066,7 @@ pub fn bignum_odd<const K: usize>(x: &[u64; K]) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_OF_WORD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_of_word<const K: usize>(z: &mut [u64; K], n: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -1042,6 +1087,7 @@ pub fn bignum_of_word<const K: usize>(z: &mut [u64; K], n: u64) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_OPTADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_optadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -1063,6 +1109,7 @@ pub fn bignum_optadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_OPTNEG_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_optneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -1084,6 +1131,7 @@ pub fn bignum_optneg<const K: usize>(z: &mut [u64; K], p: u64, x: &[u64; K]) -> 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_OPTSUB_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 #[must_use]
 pub fn bignum_optsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -1112,6 +1160,7 @@ pub fn bignum_optsub<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_OPTSUBADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_optsubadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, y: &[u64; K]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -1132,6 +1181,7 @@ pub fn bignum_optsubadd<const K: usize>(z: &mut [u64; K], x: &[u64; K], p: u64, 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_POW2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_pow2<const K: usize>(z: &mut [u64; K], n: u64) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -1156,6 +1206,7 @@ pub fn bignum_pow2<const K: usize>(z: &mut [u64; K], n: u64) {
 /// - `p = n`
 ///
 /// Proof: theorem `BIGNUM_SHL_SMALL_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_shl_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], c: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -1180,6 +1231,7 @@ pub fn bignum_shl_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SHR_SMALL_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_shr_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N], c: u64) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -1203,6 +1255,7 @@ pub fn bignum_shr_small<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_sqr<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -1226,6 +1279,7 @@ pub fn bignum_sqr<const K: usize, const N: usize>(z: &mut [u64; K], x: &[u64; N]
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SUB_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn bignum_sub<const P: usize, const M: usize, const N: usize>(z: &mut [u64; P], x: &[u64; M], y: &[u64; N]) -> u64 {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
@@ -1248,6 +1302,7 @@ pub fn bignum_sub<const P: usize, const M: usize, const N: usize>(z: &mut [u64; 
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_BYTEREVERSE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn word_bytereverse(a: u64) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
@@ -1264,6 +1319,7 @@ pub fn word_bytereverse(a: u64) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_CLZ_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn word_clz(a: u64) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
@@ -1280,6 +1336,7 @@ pub fn word_clz(a: u64) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_CTZ_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn word_ctz(a: u64) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
@@ -1296,6 +1353,7 @@ pub fn word_ctz(a: u64) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_MAX_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn word_max(a: u64, b: u64) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
@@ -1312,6 +1370,7 @@ pub fn word_max(a: u64, b: u64) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_MIN_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn word_min(a: u64, b: u64) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
@@ -1336,6 +1395,7 @@ pub fn word_min(a: u64, b: u64) -> u64 {
 /// - `ODD(val a)`
 ///
 /// Proof: theorem `WORD_NEGMODINV_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn word_negmodinv(a: u64) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
@@ -1352,6 +1412,7 @@ pub fn word_negmodinv(a: u64) -> u64 {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `WORD_POPCOUNT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn word_popcount(a: u64) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
@@ -1376,6 +1437,7 @@ pub fn word_popcount(a: u64) -> u64 {
 /// - `bit 63 a`
 ///
 /// Proof: theorem `WORD_RECIP_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 #[must_use]
 pub fn word_recip(a: u64) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.

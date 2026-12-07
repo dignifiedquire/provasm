@@ -25,7 +25,9 @@ Columns:
 - *Rust function*: `safe` if the crate has a safe function whose types carry the
   lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`
   function exists. A routine whose theorem limits the values of its inputs is `raw`
-  unless a timing and bounds theorem proves its memory accesses for every value.
+  unless a timing and bounds theorem proves its memory accesses for every value. For a
+  `safe` routine without that theorem, the proof bounds the writes and states the result,
+  and `tests/reads.rs` checks the reads.
 - *CPU*: the extension the code needs beyond the base instruction set.
 - *Assurance*: what the correctness of the routine rests on.
 

@@ -15,6 +15,7 @@ use super::{raw, tables};
 /// - `(forall i. i < 256 ==> abs(ival(x i)) < &8380417)`
 ///
 /// Proof: theorem `MLDSA_CADDQ_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mldsa_caddq(a: &mut [i32; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mldsa_caddq(a.as_mut_ptr()) }
@@ -34,6 +35,7 @@ pub fn mldsa_caddq(a: &mut [i32; 256]) {
 /// - `(forall i. i < 256 ==> abs(ival(x i)) < &2 pow 31)`
 ///
 /// Proof: theorem `MLDSA_CHKNORM_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 #[must_use]
 pub fn mldsa_chknorm(a: &[i32; 256], bound: u64) -> u64 {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
@@ -53,6 +55,7 @@ pub fn mldsa_chknorm(a: &[i32; 256], bound: u64) -> u64 {
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
 ///
 /// Proof: theorem `MLDSA_DECOMPOSE_32_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mldsa_decompose_32(a1: &mut [i32; 256], a0: &mut [i32; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mldsa_decompose_32(a1.as_mut_ptr(), a0.as_mut_ptr()) }
@@ -71,6 +74,7 @@ pub fn mldsa_decompose_32(a1: &mut [i32; 256], a0: &mut [i32; 256]) {
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417)`
 ///
 /// Proof: theorem `MLDSA_DECOMPOSE_88_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mldsa_decompose_88(a1: &mut [i32; 256], a0: &mut [i32; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mldsa_decompose_88(a1.as_mut_ptr(), a0.as_mut_ptr()) }
@@ -89,6 +93,7 @@ pub fn mldsa_decompose_88(a1: &mut [i32; 256], a0: &mut [i32; 256]) {
 /// - `zetas_78 = MAP iword zetas_layer78 /\ zetas_123456 = MAP iword zetas_layer123456 /\ (forall i. i < 256 ==> abs(ival(x i)) <= &8380416)`
 ///
 /// Proof: theorem `MLDSA_INTT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mldsa_intt_arm(a: &mut [i32; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::ZETAS_LAYER78` holds the constants.
@@ -109,6 +114,7 @@ pub fn mldsa_intt_arm(a: &mut [i32; 256]) {
 /// - `zetas_012345 = MAP iword ntt_zetas_layer012345 /\ zetas_67 = MAP iword ntt_zetas_layer67 /\ (forall i. i < 256 ==> abs(ival(x i)) <= &8380416)`
 ///
 /// Proof: theorem `MLDSA_NTT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mldsa_ntt_arm(a: &mut [i32; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::NTT_ZETAS_LAYER012345` holds the constants.
@@ -141,6 +147,7 @@ pub fn mldsa_ntt_arm(a: &mut [i32; 256]) {
 /// - `(forall i. i < 256 ==> abs(ival(y i)) <= &75423752)`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mldsa_pointwise(r: &mut [i32; 256], a: &[i32; 256], b: &[i32; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mldsa_pointwise(r.as_mut_ptr(), a.as_ptr(), b.as_ptr()) }
@@ -175,6 +182,7 @@ pub fn mldsa_pointwise(r: &mut [i32; 256], a: &[i32; 256], b: &[i32; 256]) {
 /// - `(forall i. i < 1024 ==> abs(ival(y i)) <= &75423752)`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L4_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 ///
 /// The proof does not cover `a` and `b` overlapping.
 pub fn mldsa_pointwise_acc_l4(r: &mut [i32; 256], a: &[i32; 1024], b: &[i32; 1024]) {
@@ -211,6 +219,7 @@ pub fn mldsa_pointwise_acc_l4(r: &mut [i32; 256], a: &[i32; 1024], b: &[i32; 102
 /// - `(forall i. i < 1280 ==> abs(ival(y i)) <= &75423752)`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L5_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 ///
 /// The proof does not cover `a` and `b` overlapping.
 pub fn mldsa_pointwise_acc_l5(r: &mut [i32; 256], a: &[i32; 1280], b: &[i32; 1280]) {
@@ -247,6 +256,7 @@ pub fn mldsa_pointwise_acc_l5(r: &mut [i32; 256], a: &[i32; 1280], b: &[i32; 128
 /// - `(forall i. i < 1792 ==> abs(ival(y i)) <= &75423752)`
 ///
 /// Proof: theorem `MLDSA_POINTWISE_ACC_L7_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 ///
 /// The proof does not cover `a` and `b` overlapping.
 pub fn mldsa_pointwise_acc_l7(r: &mut [i32; 256], a: &[i32; 1792], b: &[i32; 1792]) {
@@ -276,6 +286,7 @@ pub fn mldsa_pointwise_acc_l7(r: &mut [i32; 256], a: &[i32; 1792], b: &[i32; 179
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417) /\ (forall i. i < 256 ==> val(y i:int32) <= 1)`
 ///
 /// Proof: theorem `MLDSA_USE_HINT_32_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mldsa_poly_use_hint_32(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mldsa_poly_use_hint_32(b.as_mut_ptr(), a.as_ptr(), h.as_ptr()) }
@@ -304,6 +315,7 @@ pub fn mldsa_poly_use_hint_32(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]
 /// - `(forall i. i < 256 ==> val(x i:int32) < 8380417) /\ (forall i. i < 256 ==> val(y i:int32) <= 1)`
 ///
 /// Proof: theorem `MLDSA_USE_HINT_88_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mldsa_poly_use_hint_88(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::mldsa_poly_use_hint_88(b.as_mut_ptr(), a.as_ptr(), h.as_ptr()) }
@@ -319,6 +331,7 @@ pub fn mldsa_poly_use_hint_88(b: &mut [i32; 256], a: &[i32; 256], h: &[i32; 256]
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_17_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mldsa_polyz_unpack_17_arm(r: &mut [i32; 256], b: &[u8; 576]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::MLDSA_POLYZ_UNPACK_17_INDICES` holds the constants.
@@ -335,6 +348,7 @@ pub fn mldsa_polyz_unpack_17_arm(r: &mut [i32; 256], b: &[u8; 576]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_POLYZ_UNPACK_19_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn mldsa_polyz_unpack_19_arm(r: &mut [i32; 256], b: &[u8; 640]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `tables::MLDSA_POLYZ_UNPACK_19_INDICES` holds the constants.
@@ -362,6 +376,7 @@ pub fn mldsa_polyz_unpack_19_arm(r: &mut [i32; 256], b: &[u8; 640]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 ///
 /// Fails to compile unless `N.is_multiple_of(24)`.
 #[must_use]
@@ -411,6 +426,7 @@ pub fn mldsa_rej_uniform_variable_time<const N: usize>(r: &mut [i32; 256], buf: 
 /// - `i < outlen`
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_ETA2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 ///
 /// Fails to compile unless `N.is_multiple_of(8) && N >= 8`.
 #[must_use]
@@ -460,6 +476,7 @@ pub fn mldsa_rej_uniform_eta2_variable_time<const N: usize>(r: &mut [i32; 256], 
 /// - `i < outlen`
 ///
 /// Proof: theorem `MLDSA_REJ_UNIFORM_ETA4_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 ///
 /// Fails to compile unless `N.is_multiple_of(8) && N >= 8`.
 #[must_use]

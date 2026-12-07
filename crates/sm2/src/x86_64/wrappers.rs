@@ -16,6 +16,7 @@ use crate::Adx;
 /// - `m < p_sm2 /\ n < p_sm2`
 ///
 /// Proof: theorem `BIGNUM_ADD_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_add_sm2(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_add_sm2(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -34,6 +35,7 @@ pub fn bignum_add_sm2(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// - `a < p_sm2`
 ///
 /// Proof: theorem `BIGNUM_CMUL_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_cmul_sm2(z: &mut [u64; 4], c: u64, x: &[u64; 4], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -53,6 +55,7 @@ pub fn bignum_cmul_sm2(z: &mut [u64; 4], c: u64, x: &[u64; 4], _cpu: Adx) {
 /// - `a < p_sm2`
 ///
 /// Proof: theorem `BIGNUM_CMUL_SM2_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_cmul_sm2_alt(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmul_sm2_alt(z.as_mut_ptr(), c, x.as_ptr()) }
@@ -71,6 +74,7 @@ pub fn bignum_cmul_sm2_alt(z: &mut [u64; 4], c: u64, x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DEAMONT_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_deamont_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_deamont_sm2(z.as_mut_ptr(), x.as_ptr()) }
@@ -92,6 +96,7 @@ pub fn bignum_deamont_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `a < p_sm2`
 ///
 /// Proof: theorem `BIGNUM_DEMONT_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_demont_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_demont_sm2(z.as_mut_ptr(), x.as_ptr()) }
@@ -110,6 +115,7 @@ pub fn bignum_demont_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `n < p_sm2`
 ///
 /// Proof: theorem `BIGNUM_DOUBLE_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_double_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_double_sm2(z.as_mut_ptr(), x.as_ptr()) }
@@ -128,6 +134,7 @@ pub fn bignum_double_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `n < p_sm2`
 ///
 /// Proof: theorem `BIGNUM_HALF_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_half_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_half_sm2(z.as_mut_ptr(), x.as_ptr()) }
@@ -149,6 +156,7 @@ pub fn bignum_half_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_INV_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_inv_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_inv_sm2(z.as_mut_ptr(), x.as_ptr()) }
@@ -166,6 +174,7 @@ pub fn bignum_inv_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_NSM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_nsm2<const K: usize>(z: &mut [u64; 4], x: &[u64; K], _cpu: Adx) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -186,6 +195,7 @@ pub fn bignum_mod_nsm2<const K: usize>(z: &mut [u64; 4], x: &[u64; K], _cpu: Adx
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_NSM2_4_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_nsm2_4(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_nsm2_4(z.as_mut_ptr(), x.as_ptr()) }
@@ -203,6 +213,7 @@ pub fn bignum_mod_nsm2_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_NSM2_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_nsm2_alt<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -220,6 +231,7 @@ pub fn bignum_mod_nsm2_alt<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_sm2<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
     #[allow(clippy::as_conversions, reason = "usize is at most 64 bits wide")]
     let k = K as u64;
@@ -237,6 +249,7 @@ pub fn bignum_mod_sm2<const K: usize>(z: &mut [u64; 4], x: &[u64; K]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_SM2_4_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mod_sm2_4(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_sm2_4(z.as_mut_ptr(), x.as_ptr()) }
@@ -263,6 +276,7 @@ pub fn bignum_mod_sm2_4(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MONTINV_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montinv_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montinv_sm2(z.as_mut_ptr(), x.as_ptr()) }
@@ -285,6 +299,7 @@ pub fn bignum_montinv_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `a * b <= 2 EXP 256 * p_sm2`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montmul_sm2(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -308,6 +323,7 @@ pub fn bignum_montmul_sm2(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4], _cpu: Ad
 /// - `a * b <= 2 EXP 256 * p_sm2`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_SM2_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montmul_sm2_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montmul_sm2_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -329,6 +345,7 @@ pub fn bignum_montmul_sm2_alt(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// - `a EXP 2 <= 2 EXP 256 * p_sm2`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montsqr_sm2(z: &mut [u64; 4], x: &[u64; 4], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -351,6 +368,7 @@ pub fn bignum_montsqr_sm2(z: &mut [u64; 4], x: &[u64; 4], _cpu: Adx) {
 /// - `a EXP 2 <= 2 EXP 256 * p_sm2`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_SM2_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montsqr_sm2_alt(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montsqr_sm2_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -369,6 +387,7 @@ pub fn bignum_montsqr_sm2_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `n <= p_sm2`
 ///
 /// Proof: theorem `BIGNUM_NEG_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_neg_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_neg_sm2(z.as_mut_ptr(), x.as_ptr()) }
@@ -387,6 +406,7 @@ pub fn bignum_neg_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `n < p_sm2`
 ///
 /// Proof: theorem `BIGNUM_OPTNEG_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_optneg_sm2(z: &mut [u64; 4], p: u64, x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_optneg_sm2(z.as_mut_ptr(), p, x.as_ptr()) }
@@ -405,6 +425,7 @@ pub fn bignum_optneg_sm2(z: &mut [u64; 4], p: u64, x: &[u64; 4]) {
 /// - `m < p_sm2 /\ n < p_sm2`
 ///
 /// Proof: theorem `BIGNUM_SUB_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_sub_sm2(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sub_sm2(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -420,6 +441,7 @@ pub fn bignum_sub_sm2(z: &mut [u64; 4], x: &[u64; 4], y: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOMONT_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_tomont_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tomont_sm2(z.as_mut_ptr(), x.as_ptr()) }
@@ -438,6 +460,7 @@ pub fn bignum_tomont_sm2(z: &mut [u64; 4], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_SM2_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_triple_sm2(z: &mut [u64; 4], x: &[u64; 4], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -457,6 +480,7 @@ pub fn bignum_triple_sm2(z: &mut [u64; 4], x: &[u64; 4], _cpu: Adx) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_SM2_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_triple_sm2_alt(z: &mut [u64; 4], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_triple_sm2_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -479,6 +503,7 @@ pub fn bignum_triple_sm2_alt(z: &mut [u64; 4], x: &[u64; 4]) {
 /// - `represents_sm2 P1 t1 /\ represents_sm2 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `SM2_MONTJADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn sm2_montjadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -502,6 +527,7 @@ pub fn sm2_montjadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12], _cpu: Ad
 /// - `represents_sm2 P1 t1 /\ represents_sm2 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `SM2_MONTJADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn sm2_montjadd_alt(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::sm2_montjadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
@@ -524,6 +550,7 @@ pub fn sm2_montjadd_alt(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 12]) {
 /// - `represents_sm2 P t1`
 ///
 /// Proof: theorem `SM2_MONTJDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn sm2_montjdouble(p3: &mut [u64; 12], p1: &[u64; 12], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -547,6 +574,7 @@ pub fn sm2_montjdouble(p3: &mut [u64; 12], p1: &[u64; 12], _cpu: Adx) {
 /// - `represents_sm2 P t1`
 ///
 /// Proof: theorem `SM2_MONTJDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn sm2_montjdouble_alt(p3: &mut [u64; 12], p1: &[u64; 12]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::sm2_montjdouble_alt(p3.as_mut_ptr(), p1.as_ptr()) }
@@ -571,6 +599,7 @@ pub fn sm2_montjdouble_alt(p3: &mut [u64; 12], p1: &[u64; 12]) {
 /// - `represents_sm2 P1 t1 /\ represents2_sm2 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `SM2_MONTJMIXADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn sm2_montjmixadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 8], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -596,6 +625,7 @@ pub fn sm2_montjmixadd(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 8], _cpu: 
 /// - `represents_sm2 P1 t1 /\ represents2_sm2 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `SM2_MONTJMIXADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn sm2_montjmixadd_alt(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 8]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::sm2_montjmixadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
@@ -627,6 +657,7 @@ pub fn sm2_montjmixadd_alt(p3: &mut [u64; 12], p1: &[u64; 12], p2: &[u64; 8]) {
 /// - `P IN group_carrier sm2_group /\ represents_sm2 P xyz`
 ///
 /// Proof: theorem `SM2_MONTJSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn sm2_montjscalarmul(res: &mut [u64; 12], scalar: &[u64; 4], point: &[u64; 12], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -659,6 +690,7 @@ pub fn sm2_montjscalarmul(res: &mut [u64; 12], scalar: &[u64; 4], point: &[u64; 
 /// - `P IN group_carrier sm2_group /\ represents_sm2 P xyz`
 ///
 /// Proof: theorem `SM2_MONTJSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn sm2_montjscalarmul_alt(res: &mut [u64; 12], scalar: &[u64; 4], point: &[u64; 12]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::sm2_montjscalarmul_alt(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }

@@ -94,8 +94,15 @@ The upstream proofs are written in HOL Light and are about bytes of machine code
 
 - **Functional proof.** Every routine has a theorem stating its result under conditions on
   its arguments.
-- **Timing and bounds proof.** Most routines also have a theorem stating constant time and
-  memory safety. The manifest shows which do not.
+- **Timing and bounds proof.** About a quarter of the routines also have a theorem stating
+  constant time and that every memory access, reads included, stays in the arguments and the
+  stack. The manifest shows which.
+- **Reads.** A functional theorem bounds what a routine writes and states its result. It does
+  not bound what the routine reads, because a read changes no state in the model. For the
+  safe functions without a timing and bounds theorem, a generated test (`tests/reads.rs` in
+  each crate) calls the function with every argument placed directly before, and then
+  directly after, inaccessible memory, so a read outside an argument faults. That is a test
+  over the inputs it tries, not a proof.
 - **Table addresses.** Fourteen `provasm-curve25519` routines refer to a table by address. Their
   theorems hold for any address the instruction can reach, and the linker fails otherwise.
 - **Object files.** Thirteen aarch64 proofs load their bytes from the object file the
@@ -106,9 +113,11 @@ The upstream proofs are written in HOL Light and are about bytes of machine code
   are ordinary Rust code. Tests cover them, proofs do not.
 
 A safe function guarantees the lengths and alignments the theorem asks for, and that no
-output overlaps another argument. A routine gets one only if its memory safety is proved for
-every input value: either it has a timing and bounds theorem, or its functional theorem puts
-no condition on the values in the caller's buffers. Otherwise only the raw function exists. It does not check conditions on values, such as a bound
+output overlaps another argument. A routine gets one only if no input value falls outside
+its proof: either it has a timing and bounds theorem, or its functional theorem puts no
+condition on the values in the caller's buffers. Otherwise only the raw function exists. In
+the second case the writes and the result are proved for every input, and the reads are
+tested, as said above. A safe function does not check conditions on values, such as a bound
 on coefficients. For seven ML-DSA functions the proof does not cover two inputs that
 overlap. References cannot rule this out, and the documentation of each function carries
 the warning. Outside those conditions the result is unspecified.

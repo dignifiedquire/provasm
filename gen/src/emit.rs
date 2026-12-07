@@ -985,6 +985,12 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<Wrapper> {
     text.push_str(&value_lines(routine));
     let _ = writeln!(text, "///");
     let _ = writeln!(text, "/// Proof: theorem `{theorem}` of s2n-bignum.");
+    let accesses = if routine.proof.is_safe {
+        "/// A timing and bounds theorem keeps every memory access in the arguments and the stack."
+    } else {
+        "/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads."
+    };
+    let _ = writeln!(text, "{accesses}");
     let stated = match (&buffer, &shape) {
         (Some(buffer), _) => conditions(*buffer),
         (None, Some(shape)) => shape.conditions.clone(),
@@ -1188,7 +1194,9 @@ fn manifest(
         "- *Rust function*: `safe` if the crate has a safe function whose types carry the",
         "  lengths, alignments and CPU extension the code needs; `raw` if only the `unsafe`",
         "  function exists. A routine whose theorem limits the values of its inputs is `raw`",
-        "  unless a timing and bounds theorem proves its memory accesses for every value.",
+        "  unless a timing and bounds theorem proves its memory accesses for every value. For a",
+        "  `safe` routine without that theorem, the proof bounds the writes and states the result,",
+        "  and `tests/reads.rs` checks the reads.",
         "- *CPU*: the extension the code needs beyond the base instruction set.",
         "- *Assurance*: what the correctness of the routine rests on.\n",
     ];

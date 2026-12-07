@@ -16,6 +16,7 @@ use crate::Adx;
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_KMUL_16_32_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_kmul_16_32(z: &mut [u64; 32], x: &[u64; 16], y: &[u64; 16], t: &mut [u64; 32], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -37,6 +38,7 @@ pub fn bignum_kmul_16_32(z: &mut [u64; 32], x: &[u64; 16], y: &[u64; 16], t: &mu
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_KMUL_32_64_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_kmul_32_64(z: &mut [u64; 64], x: &[u64; 32], y: &[u64; 32], t: &mut [u64; 96], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -56,6 +58,7 @@ pub fn bignum_kmul_32_64(z: &mut [u64; 64], x: &[u64; 32], y: &[u64; 32], t: &mu
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_KSQR_16_32_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_ksqr_16_32(z: &mut [u64; 32], x: &[u64; 16], t: &mut [u64; 24], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -77,6 +80,7 @@ pub fn bignum_ksqr_16_32(z: &mut [u64; 32], x: &[u64; 16], t: &mut [u64; 24], _c
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_KSQR_32_64_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_ksqr_32_64(z: &mut [u64; 64], x: &[u64; 32], t: &mut [u64; 72], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -93,6 +97,7 @@ pub fn bignum_ksqr_32_64(z: &mut [u64; 64], x: &[u64; 32], t: &mut [u64; 72], _c
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_4_8_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mul_4_8(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -109,6 +114,7 @@ pub fn bignum_mul_4_8(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4], _cpu: Adx) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_4_8_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mul_4_8_alt(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul_4_8_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -124,6 +130,7 @@ pub fn bignum_mul_4_8_alt(z: &mut [u64; 8], x: &[u64; 4], y: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_6_12_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mul_6_12(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -140,6 +147,7 @@ pub fn bignum_mul_6_12(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6], _cpu: Adx)
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_6_12_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mul_6_12_alt(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul_6_12_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -155,6 +163,7 @@ pub fn bignum_mul_6_12_alt(z: &mut [u64; 12], x: &[u64; 6], y: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_8_16_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mul_8_16(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -171,6 +180,7 @@ pub fn bignum_mul_8_16(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8], _cpu: Adx)
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MUL_8_16_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_mul_8_16_alt(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul_8_16_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -186,6 +196,7 @@ pub fn bignum_mul_8_16_alt(z: &mut [u64; 16], x: &[u64; 8], y: &[u64; 8]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_4_8_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_sqr_4_8(z: &mut [u64; 8], x: &[u64; 4], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -202,6 +213,7 @@ pub fn bignum_sqr_4_8(z: &mut [u64; 8], x: &[u64; 4], _cpu: Adx) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_4_8_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_sqr_4_8_alt(z: &mut [u64; 8], x: &[u64; 4]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr_4_8_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -217,6 +229,7 @@ pub fn bignum_sqr_4_8_alt(z: &mut [u64; 8], x: &[u64; 4]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_6_12_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_sqr_6_12(z: &mut [u64; 12], x: &[u64; 6], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -233,6 +246,7 @@ pub fn bignum_sqr_6_12(z: &mut [u64; 12], x: &[u64; 6], _cpu: Adx) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_6_12_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_sqr_6_12_alt(z: &mut [u64; 12], x: &[u64; 6]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr_6_12_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -248,6 +262,7 @@ pub fn bignum_sqr_6_12_alt(z: &mut [u64; 12], x: &[u64; 6]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_8_16_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_sqr_8_16(z: &mut [u64; 16], x: &[u64; 8], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -264,6 +279,7 @@ pub fn bignum_sqr_8_16(z: &mut [u64; 16], x: &[u64; 8], _cpu: Adx) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_SQR_8_16_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_sqr_8_16_alt(z: &mut [u64; 16], x: &[u64; 8]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr_8_16_alt(z.as_mut_ptr(), x.as_ptr()) }

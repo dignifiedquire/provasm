@@ -16,6 +16,7 @@ use crate::Adx;
 /// - `m < p_521 /\ n < p_521`
 ///
 /// Proof: theorem `BIGNUM_ADD_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_add_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_add_p521(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -34,6 +35,7 @@ pub fn bignum_add_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
 /// - `a < p_521`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_cmul_p521(z: &mut [u64; 9], c: u64, x: &[u64; 9], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -53,6 +55,7 @@ pub fn bignum_cmul_p521(z: &mut [u64; 9], c: u64, x: &[u64; 9], _cpu: Adx) {
 /// - `a < p_521`
 ///
 /// Proof: theorem `BIGNUM_CMUL_P521_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_cmul_p521_alt(z: &mut [u64; 9], c: u64, x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_cmul_p521_alt(z.as_mut_ptr(), c, x.as_ptr()) }
@@ -71,6 +74,7 @@ pub fn bignum_cmul_p521_alt(z: &mut [u64; 9], c: u64, x: &[u64; 9]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_DEAMONT_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_deamont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_deamont_p521(z.as_mut_ptr(), x.as_ptr()) }
@@ -92,6 +96,7 @@ pub fn bignum_deamont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_DEMONT_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_demont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_demont_p521(z.as_mut_ptr(), x.as_ptr()) }
@@ -110,6 +115,7 @@ pub fn bignum_demont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_DOUBLE_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_double_p521(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_double_p521(z.as_mut_ptr(), x.as_ptr()) }
@@ -130,6 +136,7 @@ pub fn bignum_double_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_FROMLEBYTES_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_fromlebytes_p521(z: &mut [u64; 9], x: &[u8; 66]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_fromlebytes_p521(z.as_mut_ptr(), x.as_ptr()) }
@@ -148,6 +155,7 @@ pub fn bignum_fromlebytes_p521(z: &mut [u64; 9], x: &[u8; 66]) {
 /// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_HALF_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_half_p521(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_half_p521(z.as_mut_ptr(), x.as_ptr()) }
@@ -167,6 +175,7 @@ pub fn bignum_half_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_INV_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_inv_p521(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_inv_p521(z.as_mut_ptr(), x.as_ptr()) }
@@ -184,6 +193,7 @@ pub fn bignum_inv_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N521_9_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_mod_n521_9(z: &mut [u64; 9], x: &[u64; 9], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -202,6 +212,7 @@ pub fn bignum_mod_n521_9(z: &mut [u64; 9], x: &[u64; 9], _cpu: Adx) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_N521_9_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_mod_n521_9_alt(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_n521_9_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -217,6 +228,7 @@ pub fn bignum_mod_n521_9_alt(z: &mut [u64; 9], x: &[u64; 9]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_MOD_P521_9_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_mod_p521_9(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mod_p521_9(z.as_mut_ptr(), x.as_ptr()) }
@@ -240,6 +252,7 @@ pub fn bignum_mod_p521_9(z: &mut [u64; 9], x: &[u64; 9]) {
 /// - `a < p_521 /\ b < p_521`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montmul_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -264,6 +277,7 @@ pub fn bignum_montmul_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9], _cpu: A
 /// - `a < p_521 /\ b < p_521`
 ///
 /// Proof: theorem `BIGNUM_MONTMUL_P521_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montmul_p521_alt(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montmul_p521_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -287,6 +301,7 @@ pub fn bignum_montmul_p521_alt(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
 /// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montsqr_p521(z: &mut [u64; 9], x: &[u64; 9], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -311,6 +326,7 @@ pub fn bignum_montsqr_p521(z: &mut [u64; 9], x: &[u64; 9], _cpu: Adx) {
 /// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_MONTSQR_P521_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_montsqr_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_montsqr_p521_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -329,6 +345,7 @@ pub fn bignum_montsqr_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
 /// - `a < p_521 /\ b < p_521`
 ///
 /// Proof: theorem `BIGNUM_MUL_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_mul_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -348,6 +365,7 @@ pub fn bignum_mul_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9], _cpu: Adx) 
 /// - `a < p_521 /\ b < p_521`
 ///
 /// Proof: theorem `BIGNUM_MUL_P521_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_mul_p521_alt(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_mul_p521_alt(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -366,6 +384,7 @@ pub fn bignum_mul_p521_alt(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
 /// - `n <= p_521`
 ///
 /// Proof: theorem `BIGNUM_NEG_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_neg_p521(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_neg_p521(z.as_mut_ptr(), x.as_ptr()) }
@@ -384,6 +403,7 @@ pub fn bignum_neg_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_OPTNEG_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_optneg_p521(z: &mut [u64; 9], p: u64, x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_optneg_p521(z.as_mut_ptr(), p, x.as_ptr()) }
@@ -402,6 +422,7 @@ pub fn bignum_optneg_p521(z: &mut [u64; 9], p: u64, x: &[u64; 9]) {
 /// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_SQR_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_sqr_p521(z: &mut [u64; 9], x: &[u64; 9], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -421,6 +442,7 @@ pub fn bignum_sqr_p521(z: &mut [u64; 9], x: &[u64; 9], _cpu: Adx) {
 /// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_SQR_P521_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_sqr_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sqr_p521_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -439,6 +461,7 @@ pub fn bignum_sqr_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
 /// - `m < p_521 /\ n < p_521`
 ///
 /// Proof: theorem `BIGNUM_SUB_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_sub_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_sub_p521(z.as_mut_ptr(), x.as_ptr(), y.as_ptr()) }
@@ -459,6 +482,7 @@ pub fn bignum_sub_p521(z: &mut [u64; 9], x: &[u64; 9], y: &[u64; 9]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOLEBYTES_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn bignum_tolebytes_p521(z: &mut [u8; 66], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tolebytes_p521(z.as_mut_ptr(), x.as_ptr()) }
@@ -474,6 +498,7 @@ pub fn bignum_tolebytes_p521(z: &mut [u8; 66], x: &[u64; 9]) {
 /// The theorem states the result for every input value.
 ///
 /// Proof: theorem `BIGNUM_TOMONT_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_tomont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_tomont_p521(z.as_mut_ptr(), x.as_ptr()) }
@@ -492,6 +517,7 @@ pub fn bignum_tomont_p521(z: &mut [u64; 9], x: &[u64; 9]) {
 /// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_P521_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_triple_p521(z: &mut [u64; 9], x: &[u64; 9], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -511,6 +537,7 @@ pub fn bignum_triple_p521(z: &mut [u64; 9], x: &[u64; 9], _cpu: Adx) {
 /// - `n < p_521`
 ///
 /// Proof: theorem `BIGNUM_TRIPLE_P521_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn bignum_triple_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::bignum_triple_p521_alt(z.as_mut_ptr(), x.as_ptr()) }
@@ -536,6 +563,7 @@ pub fn bignum_triple_p521_alt(z: &mut [u64; 9], x: &[u64; 9]) {
 /// - `represents_p521 P1 t1 /\ represents_p521 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `P521_JADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p521_jadd(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 27], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -562,6 +590,7 @@ pub fn p521_jadd(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 27], _cpu: Adx) 
 /// - `represents_p521 P1 t1 /\ represents_p521 P2 t2 /\ (P1 = P2 ==> P2 = NONE)`
 ///
 /// Proof: theorem `P521_JADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p521_jadd_alt(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 27]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p521_jadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
@@ -585,6 +614,7 @@ pub fn p521_jadd_alt(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 27]) {
 /// - `represents_p521 P t1`
 ///
 /// Proof: theorem `P521_JDOUBLE_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p521_jdouble(p3: &mut [u64; 27], p1: &[u64; 27], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -609,6 +639,7 @@ pub fn p521_jdouble(p3: &mut [u64; 27], p1: &[u64; 27], _cpu: Adx) {
 /// - `represents_p521 P t1`
 ///
 /// Proof: theorem `P521_JDOUBLE_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p521_jdouble_alt(p3: &mut [u64; 27], p1: &[u64; 27]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p521_jdouble_alt(p3.as_mut_ptr(), p1.as_ptr()) }
@@ -636,6 +667,7 @@ pub fn p521_jdouble_alt(p3: &mut [u64; 27], p1: &[u64; 27]) {
 /// - `represents_p521 P1 t1 /\ represents2_p521 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `P521_JMIXADD_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn p521_jmixadd(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 18], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -664,6 +696,7 @@ pub fn p521_jmixadd(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 18], _cpu: Ad
 /// - `represents_p521 P1 t1 /\ represents2_p521 P2 t2 /\ ~(P1 = P2)`
 ///
 /// Proof: theorem `P521_JMIXADD_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// The theorem bounds the writes, not the reads. `tests/reads.rs` checks the reads.
 pub fn p521_jmixadd_alt(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 18]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p521_jmixadd_alt(p3.as_mut_ptr(), p1.as_ptr(), p2.as_ptr()) }
@@ -693,6 +726,7 @@ pub fn p521_jmixadd_alt(p3: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 18]) {
 /// - `P IN group_carrier p521_group /\ represents_p521 P xyz`
 ///
 /// Proof: theorem `P521_JSCALARMUL_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p521_jscalarmul(res: &mut [u64; 27], scalar: &[u64; 9], point: &[u64; 27], _cpu: Adx) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     // `_cpu` shows that the CPU has ADX and BMI2.
@@ -723,6 +757,7 @@ pub fn p521_jscalarmul(res: &mut [u64; 27], scalar: &[u64; 9], point: &[u64; 27]
 /// - `P IN group_carrier p521_group /\ represents_p521 P xyz`
 ///
 /// Proof: theorem `P521_JSCALARMUL_ALT_SUBROUTINE_CORRECT` of s2n-bignum.
+/// A timing and bounds theorem keeps every memory access in the arguments and the stack.
 pub fn p521_jscalarmul_alt(res: &mut [u64; 27], scalar: &[u64; 9], point: &[u64; 27]) {
     // SAFETY: each reference is valid for its array, and no `&mut` overlaps another argument.
     unsafe { raw::p521_jscalarmul_alt(res.as_mut_ptr(), scalar.as_ptr(), point.as_ptr()) }
