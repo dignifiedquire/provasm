@@ -61,24 +61,26 @@ impl Regions {
     /// Adds what `statement` states about `arguments`.
     pub(crate) fn read(&mut self, statement: &Statement, arguments: &[String]) {
         let is_argument = |name: &str| arguments.iter().any(|argument| argument == name);
-        for (pair, unit) in regions(&statement.term) {
-            let Form::Infix(",", base, size) = &pair.form else {
+        for region in regions(&statement.term) {
+            let Form::Infix(",", base, size) = &region.pair.form else {
                 continue;
             };
             let Some(name) = base.name().filter(|name| is_argument(name)) else {
                 continue;
             };
-            match parse_size(size, unit, arguments) {
+            let parsed = region
+                .unit
+                .and_then(|unit| parse_size(size, unit, arguments));
+            match parsed {
                 Some(size) if !self.sizes.contains(&(name.to_owned(), size.clone())) => {
                     self.sizes.push((name.to_owned(), size));
                 }
                 Some(_) => {}
                 None => {
-                    let size = statement.source(size);
-                    let bytes = if unit == 1 {
-                        size.to_owned()
-                    } else {
-                        format!("{unit} * ({size})")
+                    let bytes = match region.unit {
+                        Some(1) => statement.source(size).to_owned(),
+                        Some(unit) => format!("{unit} * ({})", statement.source(size)),
+                        None => statement.text(region.within),
                     };
                     let entry = (name.to_owned(), bytes);
                     if !self.unread.contains(&entry) {
@@ -136,27 +138,70 @@ impl Regions {
     }
 }
 
-/// Returns each pair in parentheses in `term`, with the bytes a unit of its size stands for.
-fn regions(term: &Term) -> Vec<(&Term, u64)> {
+/// A pair in parentheses that may give the region of a pointer.
+struct Region<'t> {
+    pair: &'t Term,
+    /// The application taking the pair, or the pair outside one.
+    within: &'t Term,
+    /// The bytes a unit of the size stands for, if the application is a known form.
+    unit: Option<u64>,
+}
+
+/// Returns each pair in parentheses in `term`.
+fn regions(term: &Term) -> Vec<Region<'_>> {
     let mut regions = Vec::new();
-    add_regions(term, 1, &mut regions);
+    add_regions(term, term, None, &mut regions);
     regions
 }
 
-fn add_regions<'t>(term: &'t Term, unit: u64, regions: &mut Vec<(&'t Term, u64)>) {
+fn add_regions<'t>(
+    term: &'t Term,
+    within: &'t Term,
+    unit: Option<u64>,
+    regions: &mut Vec<Region<'t>>,
+) {
     if term.is_parenthesized && matches!(term.form, Form::Infix(",", ..)) {
-        regions.push((term, unit));
+        regions.push(Region {
+            pair: term,
+            within,
+            unit,
+        });
     }
-    if let Form::Apply(function, argument) = &term.form {
-        let is_in_words = function
-            .name()
-            .is_some_and(|name| name.ends_with("bignum_from_memory") || name.ends_with("bignum"));
-        add_regions(function, 1, regions);
-        add_regions(argument, if is_in_words { 8 } else { 1 }, regions);
-        return;
+    match &term.form {
+        Form::Apply(function, argument) => {
+            let unit = function.application().0.name().and_then(bytes_per_unit);
+            add_regions(function, function, None, regions);
+            add_regions(argument, term, unit, regions);
+        }
+        Form::List(items) => {
+            for item in items {
+                add_regions(item, within, unit, regions);
+            }
+        }
+        _ => {
+            for child in term.children() {
+                add_regions(child, child, None, regions);
+            }
+        }
     }
-    for child in term.children() {
-        add_regions(child, 1, regions);
+}
+
+/// Returns the bytes a unit of the size of a region `function` takes stands for, if known.
+fn bytes_per_unit(function: &str) -> Option<u64> {
+    match function {
+        "bytes"
+        | "bytelist"
+        | "nonoverlapping"
+        | "nonoverlapping_modulo"
+        | "ALL"
+        | "ALLPAIRS"
+        | "PAIRWISE" => Some(1),
+        "bignum" | "bignum_from_memory" => Some(8),
+        "bignum_pair_from_memory" => Some(16),
+        "bignum_triple_from_memory" => Some(24),
+        "bignum_quadruple_from_memory" | "bignum_pairpair_from_memory" => Some(32),
+        // The unit of `wordlist_from_memory` is the width of the words of its list.
+        _ => None,
     }
 }
 
@@ -785,6 +830,33 @@ mod tests {
             regions.unread,
             [("z".to_owned(), "8 * (val k + 1)".to_owned())]
         );
+        assert!(regions.sizes.is_empty());
+    }
+
+    #[test]
+    fn region_of_several_bignums_takes_the_words_of_all_of_them() {
+        let statement = "!p t q. ensures arm
+            (\\s. C_ARGUMENTS [p; t; q] s /\\ bignum_pair_from_memory (p,4) s = a /\\
+                 bignum_triple_from_memory (t,4) s = b /\\ bignum_pairpair_from_memory (q,4) s = c)
+            (\\s. T)";
+        let regions = read(statement, &["p", "t", "q"]);
+        let expected = [("p", 64), ("t", 96), ("q", 128)]
+            .map(|(name, bytes)| (name.to_owned(), size(bytes, &[])));
+        assert_eq!(regions.sizes, expected);
+    }
+
+    #[test]
+    fn region_in_a_form_of_unknown_unit_is_unread() {
+        let statement = "!k t. ensures arm
+            (\\s. C_ARGUMENTS [k; t] s /\\ wordlist_from_memory(k,11) s = rk /\\ frobnicate (t,8) s)
+            (\\s. T)";
+        let regions = read(statement, &["k", "t"]);
+        let expected = [
+            ("k", "wordlist_from_memory(k,11)"),
+            ("t", "frobnicate (t,8)"),
+        ]
+        .map(|(name, written)| (name.to_owned(), written.to_owned()));
+        assert_eq!(regions.unread, expected);
         assert!(regions.sizes.is_empty());
     }
 
