@@ -7,10 +7,7 @@ license.workspace = true
 description = "Types shared by the provasm crates"
 readme = "README.md"
 
-[target.'cfg(not(all(target_arch = "aarch64", windows)))'.dependencies]
-cpufeatures = "0.3"
-
-[target.'cfg(all(target_arch = "aarch64", any(target_os = "linux", target_os = "android")))'.dependencies]
+[target.'cfg(all(target_arch = "aarch64", any(target_os = "linux", target_os = "android", target_os = "freebsd", target_vendor = "apple")))'.dependencies]
 libc = { version = "0.2", default-features = false }
 
 [lints]
