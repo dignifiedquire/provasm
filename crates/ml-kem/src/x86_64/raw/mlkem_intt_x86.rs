@@ -33,16 +33,13 @@
 /// repo or our "tests/test.c".
 /// ```
 ///
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full`
 ///
 /// # Safety
 ///
 /// - `a` must be valid for reads and writes of `[i16; 256]` and aligned to 32 bytes.
 /// - `qdata` must be valid for reads of `[i16; 624]` and aligned to 32 bytes, and hold the values of [`QDATA_FULL`](super::super::tables::QDATA_FULL).
 /// - `a` and `qdata` must not overlap.
+/// - `wordlist_from_memory(zetas, 624) s = MAP (iword: int -> 16 word) qdata_full` must hold, in the notation of the theorem. Nothing is proved otherwise.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
 /// Proof: theorem `MLKEM_INTT_SUBROUTINE_CORRECT` of s2n-bignum.

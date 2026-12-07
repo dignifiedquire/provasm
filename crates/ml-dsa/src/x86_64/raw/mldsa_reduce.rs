@@ -43,14 +43,11 @@
 /// coefficient range comfortably satisfies this.
 /// ```
 ///
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `(forall i. i < 256 ==> ival(x i) <= &0x7fbfffff)`
 ///
 /// # Safety
 ///
 /// - `a` must be valid for reads and writes of `[i32; 256]` and aligned to 32 bytes.
+/// - `(forall i. i < 256 ==> ival(x i) <= &0x7fbfffff)` must hold, in the notation of the theorem. Nothing is proved otherwise.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
 /// Proof: theorem `MLDSA_REDUCE_SUBROUTINE_CORRECT` of s2n-bignum.

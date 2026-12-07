@@ -215,11 +215,20 @@ fn overview(routine: &Routine) -> String {
 }
 
 /// Returns the doc lines listing the conditions on values, in the notation of the theorem.
-fn value_lines(routine: &Routine) -> String {
+fn value_lines(routine: &Routine, is_raw: bool) -> String {
     let regions = &routine.proof.regions;
-    let conditions: Vec<&String> = regions.values.iter().chain(&regions.results).collect();
-    if conditions.is_empty() {
+    // Without a timing and bounds theorem, a condition on values limits the whole proof, and
+    // the raw function lists it under `# Safety`.
+    let values = regions
+        .values
+        .iter()
+        .filter(|_| routine.proof.is_safe || !is_raw);
+    let conditions: Vec<&String> = values.chain(&regions.results).collect();
+    if conditions.is_empty() && (regions.values.is_empty() || !is_raw) {
         return "/// The theorem states the result for every input value.\n".to_owned();
+    }
+    if conditions.is_empty() {
+        return String::new();
     }
     let mut text = "/// No condition on values is checked. The theorem states the result only if these\n/// hold, in its notation:\n///\n".to_owned();
     for condition in conditions {
@@ -357,6 +366,13 @@ fn requirements(routine: &Routine, tables: &[&Table]) -> Vec<String> {
             });
         }
     }
+    if !routine.proof.is_safe {
+        for condition in &regions.values {
+            lines.push(format!(
+                "`{condition}` must hold, in the notation of the theorem. Nothing is proved otherwise."
+            ));
+        }
+    }
     for (position, narrow) in &routine.proof.narrowed {
         let Some(argument) = routine.prototype.arguments.get(*position) else {
             continue;
@@ -415,7 +431,7 @@ fn routine_file(
         );
         let _ = writeln!(text, "///");
     }
-    text.push_str(&value_lines(routine));
+    text.push_str(&value_lines(routine, true));
     let _ = writeln!(text, "///");
     let _ = writeln!(text, "/// # Safety");
     let _ = writeln!(text, "///");
@@ -1005,7 +1021,7 @@ fn wrapper(routine: &Routine, tables: &[&Table]) -> Option<Wrapper> {
             "/// Zeroes the upper halves of the vector registers afterwards."
         );
     }
-    text.push_str(&value_lines(routine));
+    text.push_str(&value_lines(routine, false));
     let _ = writeln!(text, "///");
     let _ = writeln!(text, "/// Proof: theorem `{theorem}` of s2n-bignum.");
     let accesses = if routine.proof.is_safe {

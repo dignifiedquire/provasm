@@ -23,12 +23,7 @@
 /// Inputs in[length], length, key1[244], key2[244], iv[16]; output out[length]
 /// ```
 ///
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `byte_list_at ct ct_ptr len s`
-/// - `set_key_schedule s key1_ptr k00 k01 k02 k03 k04 k05 k06 k07 k08 k09 k0a k0b k0c k0d k0e`
-/// - `set_key_schedule s key2_ptr k10 k11 k12 k13 k14 k15 k16 k17 k18 k19 k1a k1b k1c k1d k1e`
+/// The theorem states the result for every input value.
 ///
 /// # Safety
 ///

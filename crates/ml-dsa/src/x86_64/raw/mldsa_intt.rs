@@ -55,17 +55,14 @@
 /// resistance. The transform operates in the ring R_Q = Z_Q[x]/(x^256 + 1).
 /// ```
 ///
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `wordlist_from_memory(zetas,624) s = MAP (iword: int -> 32 word) mldsa_complete_qdata`
-/// - `(forall i. i < 256 ==> abs(ival(x i)) <= &8380416)`
 ///
 /// # Safety
 ///
 /// - `a` must be valid for reads and writes of `[i32; 256]` and aligned to 32 bytes.
 /// - `zetas` must be valid for reads of `[i32; 624]` and aligned to 32 bytes, and hold the values of [`MLDSA_COMPLETE_QDATA`](super::super::tables::MLDSA_COMPLETE_QDATA).
 /// - `a` and `zetas` must not overlap.
+/// - `wordlist_from_memory(zetas,624) s = MAP (iword: int -> 32 word) mldsa_complete_qdata` must hold, in the notation of the theorem. Nothing is proved otherwise.
+/// - `(forall i. i < 256 ==> abs(ival(x i)) <= &8380416)` must hold, in the notation of the theorem. Nothing is proved otherwise.
 /// - The CPU must have AVX2, BMI2, POPCNT, SSE4.1 and SSSE3.
 ///
 /// Proof: theorem `MLDSA_INTT_SUBROUTINE_CORRECT` of s2n-bignum.

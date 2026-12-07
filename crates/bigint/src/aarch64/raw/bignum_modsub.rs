@@ -21,11 +21,6 @@
 /// Inputs x[k], y[k], m[k]; output z[k]
 /// ```
 ///
-/// No condition on values is checked. The theorem states the result only if these
-/// hold, in its notation:
-///
-/// - `a < n`
-/// - `b < n`
 ///
 /// # Safety
 ///
@@ -36,6 +31,8 @@
 /// - `m` and `z` must not overlap.
 /// - `x` and `z` must be equal or must not overlap.
 /// - `y` and `z` must be equal or must not overlap.
+/// - `a < n` must hold, in the notation of the theorem. Nothing is proved otherwise.
+/// - `b < n` must hold, in the notation of the theorem. Nothing is proved otherwise.
 ///
 /// Proof: theorem `BIGNUM_MODSUB_SUBROUTINE_CORRECT` of s2n-bignum.
 #[unsafe(naked)]

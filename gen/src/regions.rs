@@ -267,6 +267,9 @@ fn is_binding(conjunct: &str) -> bool {
         "WINDOWS_C_ARGUMENTS ",
         "aligned_bytes_loaded ",
         "bytes_loaded ",
+        // These two name what the memory holds at the start.
+        "byte_list_at ",
+        "set_key_schedule ",
     ];
     if machine.iter().any(|prefix| text.starts_with(prefix)) {
         return true;
